@@ -19,6 +19,7 @@ import io.github.samarthshubham.payer.service.ClaimSubmitService;
 import io.github.samarthshubham.payer.service.ClientCredentialsService;
 import io.github.samarthshubham.payer.service.DirectoryService;
 import io.github.samarthshubham.payer.service.MemberService;
+import io.github.samarthshubham.payer.service.PriorAuthMetricsService;
 import io.github.samarthshubham.payer.service.PriorAuthQueueService;
 import io.github.samarthshubham.payer.service.PriorAuthReviewService;
 import io.github.samarthshubham.payer.service.TokenService;
@@ -91,6 +92,7 @@ class AuthorizationMatrixTest {
           json("GET", "/api/directory", null, null, STAFF),
           json("GET", "/api/members?name=Nair", null, null, STAFF),
           json("GET", "/api/members/member-a", null, null, STAFF),
+          json("GET", "/api/metrics/prior-auth?period=30d", null, null, STAFF),
           json("GET", "/api/prior-auths?status=pended", null, null, STAFF),
           json("GET", "/api/prior-auths/claim-a", null, null, STAFF),
           json(
@@ -143,6 +145,7 @@ class AuthorizationMatrixTest {
   @MockitoBean private ClientCredentialsService clientCredentialsService;
   @MockitoBean private MemberService memberService;
   @MockitoBean private DirectoryService directoryService;
+  @MockitoBean private PriorAuthMetricsService priorAuthMetricsService;
   @MockitoBean private PriorAuthQueueService priorAuthQueueService;
   @MockitoBean private PriorAuthReviewService priorAuthReviewService;
   @MockitoBean private CrdHookService crdHookService;

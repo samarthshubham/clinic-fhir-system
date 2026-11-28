@@ -1,0 +1,9 @@
+.app-metrics__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr));
+  gap: 16px;
+}
+
+mat-card-content {
+  padding-top: 12px;
+}
