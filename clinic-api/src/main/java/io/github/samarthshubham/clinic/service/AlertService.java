@@ -69,7 +69,9 @@ public class AlertService {
                     .exactly()
                     .codings(
                         new Coding().setSystem(FlagMapper.ALERT_IDENTIFIER_SYSTEM),
-                        new Coding().setSystem(FlagMapper.PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM)));
+                        new Coding().setSystem(FlagMapper.PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM),
+                        new Coding()
+                            .setSystem(FlagMapper.DOCUMENT_REQUEST_ALERT_IDENTIFIER_SYSTEM)));
     if (status != null) {
       query =
           query.and(

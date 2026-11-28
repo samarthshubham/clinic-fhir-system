@@ -28,6 +28,7 @@ export default defineConfig({
       primaryApp: 'clinician',
       clinicianUrl: 'http://localhost:4200',
       patientUrl: 'http://localhost:4300',
+      payerUrl: 'http://localhost:4400',
     },
     async setupNodeEvents(on, config) {
       await addCucumberPreprocessorPlugin(on, config, {
@@ -43,7 +44,11 @@ export default defineConfig({
       on('task', e2eTasks);
       on('before:run', async () => {
         await beforeRunHandler(config);
-        await waitForUrls(['http://localhost:4200', 'http://localhost:4300']);
+        await waitForUrls([
+          'http://localhost:4200',
+          'http://localhost:4300',
+          'http://localhost:4400',
+        ]);
         await sweepBeforeRun({ payer: true });
       });
       on('after:run', async (results) => {

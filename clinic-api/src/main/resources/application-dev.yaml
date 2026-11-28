@@ -4,6 +4,9 @@ clinic:
   payer:
     decision-webhook-secret: ${PAS_DECISION_WEBHOOK_SECRET:dev-only-pas-decision-webhook-secret}
     client-secret: ${CLINIC_PAYER_CLIENT_SECRET:dev-only-clinic-api-client-secret}
+  cdex:
+    submission-url: ${CDEX_PAYER_SUBMISSION_URL:http://localhost:9095/fhir/Claim/$submit-attachment}
+    system-secret: ${CDEX_SYSTEM_SECRET:dev-only-cdex-key-local-payer-clinic-012345}
   auth:
     jwt-secret: ${CLINIC_JWT_SECRET:dev-only-jwt-secret-change-me-in-prod-0123456789}
     users:

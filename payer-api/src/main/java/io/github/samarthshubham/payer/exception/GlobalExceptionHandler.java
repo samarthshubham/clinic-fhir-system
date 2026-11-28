@@ -28,6 +28,13 @@ public class GlobalExceptionHandler {
     return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(409, ex.getMessage()));
   }
 
+  @ExceptionHandler(CdexDeliveryException.class)
+  public ResponseEntity<ErrorResponse> handleCdexDelivery(CdexDeliveryException ex) {
+    return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+        .body(
+            new ErrorResponse(502, "The clinic could not accept the document request. Try again."));
+  }
+
   @ExceptionHandler(FhirClientConnectionException.class)
   public ResponseEntity<ErrorResponse> handleFhirConnectionError(FhirClientConnectionException ex) {
     return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)

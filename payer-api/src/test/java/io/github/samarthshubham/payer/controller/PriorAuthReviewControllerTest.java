@@ -103,6 +103,6 @@ class PriorAuthReviewControllerTest {
 
   private static PriorAuthReviewResponse response(boolean pended) {
     return new PriorAuthReviewResponse(
-        "claim-1", "PHP-PA-1", null, pended, List.of(), List.of(), List.of());
+        "claim-1", "PHP-PA-1", null, pended, false, false, List.of(), List.of(), List.of());
   }
 }

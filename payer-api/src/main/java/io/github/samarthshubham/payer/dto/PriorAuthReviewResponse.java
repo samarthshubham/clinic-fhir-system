@@ -7,6 +7,8 @@ public record PriorAuthReviewResponse(
     String authorizationReference,
     String disposition,
     boolean pended,
+    boolean canRequestDocuments,
+    boolean documentsRequested,
     List<ClaimLine> lines,
     List<Answer> answers,
     List<Attachment> attachments) {

@@ -95,6 +95,28 @@ describe('InboxComponent', () => {
     expect(text(fixture)).toContain('Systolic BP above 180 mmHg');
   });
 
+  it('shows the document request and the chart link', async () => {
+    alerts.next({
+      items: [
+        {
+          ...alert('request-4827', 'p1'),
+          observationId: null,
+          type: 'prior-auth-document-request',
+          reason: 'Prior authorization documents requested',
+        },
+      ],
+      total: 1,
+    });
+    const fixture = await render();
+    expect(text(fixture)).toContain('Document request');
+    expect(text(fixture)).toContain('Prior authorization documents requested');
+    expect(
+      fixture.nativeElement
+        .querySelector('.inbox__patient')
+        .getAttribute('href'),
+    ).toBe('/patients/p1');
+  });
+
   it('labels a prior authorization decision with its own alert type', async () => {
     alerts.next({
       items: [

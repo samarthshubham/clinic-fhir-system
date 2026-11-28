@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.samarthshubham.clinic.config.AuthProperties;
 import io.github.samarthshubham.clinic.config.SecurityConfig;
+import io.github.samarthshubham.clinic.interop.CdexTaskEndpoint;
 import io.github.samarthshubham.clinic.service.AlertService;
 import io.github.samarthshubham.clinic.service.AppointmentService;
 import io.github.samarthshubham.clinic.service.AuthService;
@@ -45,6 +46,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -54,7 +57,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@WebMvcTest
+@WebMvcTest(
+    excludeFilters =
+        @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = CdexTaskEndpoint.class))
 @Import(SecurityConfig.class)
 class AuthorizationMatrixTest {
 

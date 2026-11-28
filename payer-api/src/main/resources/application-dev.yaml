@@ -5,6 +5,11 @@ payer:
   pas:
     decision-webhook-url: ${PAS_DECISION_WEBHOOK_URL:http://host.docker.internal:9090/api/alerts/prior-auth-subscription}
     decision-webhook-secret: ${PAS_DECISION_WEBHOOK_SECRET:dev-only-pas-decision-webhook-secret}
+  cdex:
+    clinic-url: ${CDEX_CLINIC_URL:http://localhost:9090}
+    clinic-npi: ${CDEX_CLINIC_NPI:1987654328}
+    submission-url: ${CDEX_PAYER_SUBMISSION_URL:http://localhost:9095/fhir/Claim/$submit-attachment}
+    system-secret: ${CDEX_SYSTEM_SECRET:dev-only-cdex-key-local-payer-clinic-012345}
   auth:
     jwt-secret: ${PAYER_JWT_SECRET:dev-only-payer-jwt-secret-change-me-0123456789}
     users:

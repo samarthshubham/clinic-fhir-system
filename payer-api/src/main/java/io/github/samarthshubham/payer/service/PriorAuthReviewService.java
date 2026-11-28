@@ -52,6 +52,7 @@ public class PriorAuthReviewService {
   private final PriorAuthAdjudicator adjudicator;
   private final SlaClock clock;
   private final PriorAuthDecisionMetrics decisionMetrics;
+  private final CdexRequestService documentRequests;
 
   public PriorAuthReviewService(
       IGenericClient fhirClient,
@@ -60,7 +61,8 @@ public class PriorAuthReviewService {
       PriorAuthReviewMapper mapper,
       PriorAuthAdjudicator adjudicator,
       SlaClock clock,
-      PriorAuthDecisionMetrics decisionMetrics) {
+      PriorAuthDecisionMetrics decisionMetrics,
+      CdexRequestService documentRequests) {
     this.fhirClient = fhirClient;
     this.fhirContext = fhirContext;
     this.inquiry = inquiry;
@@ -68,6 +70,7 @@ public class PriorAuthReviewService {
     this.adjudicator = adjudicator;
     this.clock = clock;
     this.decisionMetrics = decisionMetrics;
+    this.documentRequests = documentRequests;
   }
 
   public PriorAuthReviewResponse review(String claimId) {
@@ -75,7 +78,16 @@ public class PriorAuthReviewService {
     return toResponse(review.claim(), review.response());
   }
 
-  public PriorAuthReviewResponse decide(
+  public synchronized PriorAuthReviewResponse requestDocuments(String claimId) {
+    Review review = loadReview(claimId);
+    if (pendingActions(review.response()).isEmpty()) {
+      throw new PriorAuthConflictException();
+    }
+    documentRequests.request(review.claim(), review.response());
+    return toResponse(review.claim(), review.response());
+  }
+
+  public synchronized PriorAuthReviewResponse decide(
       String claimId, PriorAuthDecisionRequest request, String reviewer) {
     Review review = loadReview(claimId);
     ClaimResponse updated = review.response().copy();
@@ -141,6 +153,8 @@ public class PriorAuthReviewService {
         claim,
         response,
         !pendingActions(response).isEmpty(),
+        documentRequests.canRequest(claim, response),
+        documentRequests.requested(claim),
         questionnaires,
         documents,
         claim.getItem().stream().map(item -> adjudicator.rule(item.getProductOrService())).toList(),

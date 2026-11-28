@@ -9,6 +9,7 @@ public record ClinicianAlert(
 
   public enum Kind {
     HIGH_SYSTOLIC_BP,
-    PRIOR_AUTH_DECISION
+    PRIOR_AUTH_DECISION,
+    PRIOR_AUTH_DOCUMENT_REQUEST
   }
 }

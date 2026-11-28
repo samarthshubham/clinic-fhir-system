@@ -30,6 +30,7 @@ import org.hl7.fhir.r4.model.Claim;
 import org.hl7.fhir.r4.model.ClaimResponse;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.Task;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -58,11 +59,11 @@ class PasDecisionServiceTest {
     Bundle inquiry = (Bundle) stored.getEntryFirstRep().getResource();
     Claim claim = PasInquiryRequest.claim(inquiry);
 
-    assertThat(stored.getIdentifier().getSystem()).isEqualTo(PasDecisionService.TRACKING_SYSTEM);
+    assertThat(stored.getIdentifier().getSystem()).isEqualTo(PasDecisionService.RECORD_SYSTEM);
     assertThat(fhir.conditionalCreates())
         .containsExactly(
             "Bundle?identifier="
-                + PasDecisionService.TRACKING_SYSTEM
+                + PasDecisionService.RECORD_SYSTEM
                 + "|"
                 + stored.getIdentifier().getValue());
     assertThat(inquiry.getEntry())
@@ -213,6 +214,33 @@ class PasDecisionServiceTest {
     assertThat(service.listByPatient("other-patient")).isEmpty();
     fhir.givenSearchResult(Bundle.class, searchPage(tracked));
     assertThat(service.findByOrder(expected.orderId())).contains(expected);
+  }
+
+  @Test
+  void matchesDocumentRequestsToTheStoredMemberProviderAndAuthorization() {
+    Bundle stored = trackPended();
+    var response = (ClaimResponse) stored.getEntry().get(1).getResource();
+    String request = response.getPreAuthRef() + "-documents";
+    fhir.givenSearchResult(Bundle.class, searchPage(stored));
+    assertThat(service.documentRequestPatient("PX-PA-0001", request, "PHP-10003", "1987654328"))
+        .contains("Patient/gerald-horton");
+    assertThat(service.documentRequestPatient("PX-PA-0001", request, "other-member", "1987654328"))
+        .isEmpty();
+    assertThat(service.documentRequestPatient("PX-PA-0001", request, "PHP-10003", "wrong-provider"))
+        .isEmpty();
+    assertThat(
+            service.documentRequestPatient(
+                "PX-PA-0001", "another-request", "PHP-10003", "1987654328"))
+        .isEmpty();
+    assertThat(service.documentRequestPatient("PX-PA-other", request, "PHP-10003", "1987654328"))
+        .isEmpty();
+
+    fhir.givenSearchResult(
+        Task.class, FhirClientStub.bundleOf(new Task().setStatus(Task.TaskStatus.REQUESTED)));
+    assertThat(service.findByOrder("0001").orElseThrow().status())
+        .isEqualTo(Status.DOCUMENTS_REQUESTED);
+    assertThat(service.listByPatient("gerald-horton").getFirst().status())
+        .isEqualTo(Status.DOCUMENTS_REQUESTED);
   }
 
   @Test

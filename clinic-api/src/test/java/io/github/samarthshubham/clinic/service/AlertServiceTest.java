@@ -93,6 +93,8 @@ class AlertServiceTest {
                 + FlagMapper.ALERT_IDENTIFIER_SYSTEM
                 + "|,"
                 + FlagMapper.PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM
+                + "|,"
+                + FlagMapper.DOCUMENT_REQUEST_ALERT_IDENTIFIER_SYSTEM
                 + "|",
             "_tag=" + FlagMapper.ALERT_STATUS_TAG_SYSTEM + "|active",
             "_sort=-date");

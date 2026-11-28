@@ -13,7 +13,9 @@
     <ul class="inbox__list">
       @for (row of rows(); track row.alert.id) {
         <li class="inbox__item">
-          @if (row.alert.type === 'prior-auth-decision') {
+          @if (row.alert.type === 'prior-auth-document-request') {
+            <span class="cp-status-badge--info">Document request</span>
+          } @else if (row.alert.type === 'prior-auth-decision') {
             <span class="cp-status-badge--info">Prior authorization</span>
           } @else {
             <span class="cp-status-badge--critical">High BP</span>

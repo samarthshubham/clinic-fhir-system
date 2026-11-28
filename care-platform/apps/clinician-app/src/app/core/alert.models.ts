@@ -2,7 +2,11 @@ export interface AlertResponse {
   id: string;
   patientId: string | null;
   observationId: string | null;
-  type?: 'high-systolic-bp' | 'prior-auth-decision' | null;
+  type?:
+    | 'high-systolic-bp'
+    | 'prior-auth-decision'
+    | 'prior-auth-document-request'
+    | null;
   reason: string | null;
   raisedAt: string | null;
   status: 'active' | 'inactive' | null;

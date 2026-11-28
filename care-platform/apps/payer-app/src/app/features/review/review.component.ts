@@ -35,6 +35,8 @@ interface PriorAuthReview {
   authorizationReference: string | null;
   disposition: string | null;
   pended: boolean;
+  canRequestDocuments: boolean;
+  documentsRequested: boolean;
   lines: {
     sequence: number;
     service: string | null;
@@ -59,10 +61,11 @@ interface PriorAuthReview {
 }
 
 type Decision = 'APPROVE' | 'DENY' | 'PEND';
+type Action = Decision | 'REQUEST_DOCUMENTS';
 
 interface Submission {
   claimId: string;
-  decision: Decision;
+  decision: Action;
   reasonCode?: string;
   reasonText?: string;
 }
@@ -129,11 +132,21 @@ export class CpPriorAuthReviewComponent {
 
   readonly result = toSignal(
     this.submissions.pipe(
-      exhaustMap(({ claimId, ...body }) =>
-        this.http
-          .post<PriorAuthReview>(reviewUrl(claimId) + '/decision', body)
+      exhaustMap(({ claimId, ...body }) => {
+        const requesting = body.decision === 'REQUEST_DOCUMENTS';
+        return this.http
+          .post<PriorAuthReview>(
+            reviewUrl(claimId) +
+              (requesting ? '/document-request' : '/decision'),
+            requesting ? null : body,
+          )
           .pipe(
-            map((review) => ({ status: 'saved' as const, claimId, review })),
+            map((review) => ({
+              status: 'saved' as const,
+              claimId,
+              review,
+              requesting,
+            })),
             catchError((error) =>
               of({
                 status: 'error' as const,
@@ -141,12 +154,14 @@ export class CpPriorAuthReviewComponent {
                 message:
                   error.status === 409
                     ? 'This request is no longer available for this decision. Return to the queue to refresh it.'
-                    : 'Could not save the decision. Try again.',
+                    : requesting
+                      ? 'Could not request documents. Try again.'
+                      : 'Could not save the decision. Try again.',
               }),
             ),
             startWith({ status: 'saving' as const, claimId }),
-          ),
-      ),
+          );
+      }),
     ),
   );
 
@@ -169,9 +184,14 @@ export class CpPriorAuthReviewComponent {
       : null;
   });
 
-  submit(decision: Decision): void {
+  submit(decision: Action): void {
     const review = this.review();
     if (!review || review === 'error' || !review.pended || !this.canDecide())
+      return;
+    if (
+      decision === 'REQUEST_DOCUMENTS' &&
+      (!review.canRequestDocuments || review.documentsRequested)
+    )
       return;
     if (decision === 'DENY') {
       this.denial.markAllAsTouched();

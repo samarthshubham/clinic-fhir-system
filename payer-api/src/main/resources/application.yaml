@@ -13,6 +13,12 @@ payer:
   pas:
     decision-webhook-url: ${PAS_DECISION_WEBHOOK_URL:}
     decision-webhook-secret: ${PAS_DECISION_WEBHOOK_SECRET:}
+  cdex:
+    clinic-url: ${CDEX_CLINIC_URL:}
+    clinic-npi: ${CDEX_CLINIC_NPI:}
+    payer-id: ${CDEX_PAYER_ID:PHP01}
+    submission-url: ${CDEX_PAYER_SUBMISSION_URL:}
+    system-secret: ${CDEX_SYSTEM_SECRET:}
   auth:
     jwt-secret: ${PAYER_JWT_SECRET:}
     issuer: payer-api

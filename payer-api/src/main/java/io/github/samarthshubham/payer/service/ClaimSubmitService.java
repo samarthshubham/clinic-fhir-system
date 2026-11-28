@@ -110,7 +110,7 @@ public class ClaimSubmitService {
       Identifier identifier = request.identifier().orElseThrow();
       requestId = identifier.getValue();
       PasBundleValidation.requireValid(fhirClient, fhirContext, bundle, PAS_REQUEST_BUNDLE);
-      ClaimResponse decided = firstDecision(request, identifier, payerReferences);
+      ClaimResponse decided = firstDecision(request, identifier, clientId, payerReferences);
       return responseBundle(request, decided);
     } catch (BaseServerResponseException e) {
       status = e.getStatusCode();
@@ -126,13 +126,24 @@ public class ClaimSubmitService {
   }
 
   private synchronized ClaimResponse firstDecision(
-      PasRequest request, Identifier identifier, List<String> payerReferences) {
+      PasRequest request, Identifier identifier, String clientId, List<String> payerReferences) {
     Instant now = slaClock.now();
     MemberCoverageCheck check =
         memberCoverageService.check(request.memberId(), LocalDate.ofInstant(now, clock.getZone()));
     Map<String, Reference> references = payerReferences(request, check);
     Claim storedClaim = request.claim().copy();
     storedClaim.setIdElement(null);
+    storedClaim
+        .getMeta()
+        .getTag()
+        .removeIf(tag -> CdexRequestService.SUBMITTER_SYSTEM.equals(tag.getSystem()));
+    storedClaim
+        .getMeta()
+        .getTag()
+        .removeIf(tag -> CdexRequestService.DELIVERED_SYSTEM.equals(tag.getSystem()));
+    if (clientId != null) {
+      storedClaim.getMeta().addTag(CdexRequestService.SUBMITTER_SYSTEM, clientId, null);
+    }
     rewriteReferences(storedClaim, references);
     if (request.memberId() != null && !request.memberId().isBlank()) {
       storedClaim

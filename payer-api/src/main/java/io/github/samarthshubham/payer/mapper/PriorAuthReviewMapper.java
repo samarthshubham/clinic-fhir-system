@@ -32,6 +32,8 @@ public class PriorAuthReviewMapper {
       Claim claim,
       ClaimResponse response,
       boolean pended,
+      boolean canRequestDocuments,
+      boolean documentsRequested,
       List<QuestionnaireResponse> questionnaires,
       List<DocumentReference> documents,
       List<CoverageRule> rules,
@@ -62,6 +64,8 @@ public class PriorAuthReviewMapper {
         response.getPreAuthRef(),
         response.getDisposition(),
         pended,
+        canRequestDocuments,
+        documentsRequested,
         lines,
         List.copyOf(answers),
         Stream.concat(documentAttachments, inlineAttachments).toList());
