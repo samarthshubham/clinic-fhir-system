@@ -1,11 +1,21 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  computed,
+  inject,
   EventEmitter,
   Input,
   Output,
 } from '@angular/core';
 import { DatePipe, UpperCasePipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { AuthService } from '@care-platform/auth';
+import { ToastService } from '@core/toast.service';
+import { filter } from 'rxjs';
+import { CpMedicationDialogComponent } from '@features/dashboard/components/cp-medication-dialog/cp-medication-dialog.component';
 import { MatIconModule } from '@angular/material/icon';
 import { CpCoverageCardComponent } from '@features/dashboard/components/cp-coverage-card/cp-coverage-card.component';
 import { CpVitalCellComponent } from '@features/dashboard/components/cp-vital-cell/cp-vital-cell.component';
@@ -22,6 +32,7 @@ import {
     DatePipe,
     UpperCasePipe,
     MatIconModule,
+    MatButtonModule,
     CpVitalCellComponent,
     CpCoverageCardComponent,
   ],
@@ -32,6 +43,30 @@ export class CpSnapshotPanelComponent {
   @Input({ required: true }) snapshot!: SnapshotResponse;
   @Input({ required: true }) patientId!: string;
   @Output() coverageSaved = new EventEmitter<CoverageResponse>();
+  @Output() medicationSaved = new EventEmitter<void>();
+
+  private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly canRecordMedication = computed(() =>
+    this.auth.hasRole('ADMIN', 'CLINICIAN'),
+  );
+
+  protected openMedicationDialog(): void {
+    this.dialog
+      .open<CpMedicationDialogComponent, { patientId: string }, boolean>(
+        CpMedicationDialogComponent,
+        { data: { patientId: this.patientId }, width: '560px' },
+      )
+      .afterClosed()
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.toast.show('Medication recorded');
+        this.medicationSaved.emit();
+      });
+  }
 
   private readonly today = new Date();
 

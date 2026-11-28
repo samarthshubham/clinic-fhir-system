@@ -262,6 +262,7 @@ Send only the vitals you have — null fields are skipped. Each non-null vital i
 |---|---|---|
 | `POST` | `/api/medications` | Record a medication |
 | `GET` | `/api/medications?patientId={id}` | List medications for patient |
+| `GET` | `/api/formulary?patientId={id}&drugName={name}` | Search the current plan’s drug formulary (`medication:write`) |
 
 ### POST /api/medications
 ```json
@@ -271,6 +272,10 @@ Send only the vitals you have — null fields are skipped. Each non-null vital i
 **Response `201 Created` — `MedicationResponse`:** the same fields plus `id`. The list returns `PageResponse<MedicationResponse>`.
 
 ---
+
+### GET /api/formulary
+
+The response contains `planName` and `drugs`. Each drug has a display `name`, `tiers`, the `priorAuthorization` and `quantityLimit` flags, and any `quantityLimitDetails` descriptions published by the payer. Missing flags are `null`. A result with a plan name and an empty drug list means the search found no matching published drug. A `null` plan name means the current coverage has no available formulary. A payer failure returns 503. Medication recording works independently of formulary availability.
 
 ## Appointment APIs
 

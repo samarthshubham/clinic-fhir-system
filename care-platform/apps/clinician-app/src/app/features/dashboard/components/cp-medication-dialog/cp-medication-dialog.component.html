@@ -1,0 +1,91 @@
+<h2 mat-dialog-title>Record medication</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content class="app-medication-dialog__fields">
+    <mat-form-field appearance="outline">
+      <mat-label>Medication name</mat-label>
+      <input
+        matInput
+        formControlName="medicationName"
+        maxlength="120"
+        required
+      />
+      @if (form.controls.medicationName.invalid) {
+        <mat-error>Enter a medication name</mat-error>
+      }
+    </mat-form-field>
+    <div aria-live="polite" aria-atomic="true">
+      @let state = lookup();
+      @switch (state.status) {
+        @case ('loading') {
+          <p>Checking the formulary…</p>
+        }
+        @case ('error') {
+          <p>Formulary lookup is temporarily unavailable.</p>
+        }
+        @case ('ready') {
+          @if (state.data.planName; as plan) {
+            <p>{{ plan }} formulary</p>
+            @for (drug of state.data.drugs; track $index) {
+              <p>
+                <strong>{{ drug.name }}</strong
+                ><br />
+                Tier: {{ drug.tiers.join(', ') || 'Unknown' }}<br />
+                Prior authorization:
+                {{
+                  drug.priorAuthorization === null
+                    ? 'Unknown'
+                    : drug.priorAuthorization
+                      ? 'Required'
+                      : 'Not required'
+                }}<br />
+                Quantity limit:
+                @if (drug.quantityLimitDetails.length) {
+                  {{ drug.quantityLimitDetails.join('; ') }}
+                } @else {
+                  {{
+                    drug.quantityLimit === null
+                      ? 'Unknown'
+                      : drug.quantityLimit
+                        ? 'Applies'
+                        : 'None'
+                  }}
+                }
+              </p>
+            } @empty {
+              <p>No matching drugs. Try entering the drug name and strength.</p>
+            }
+          } @else {
+            <p>
+              No formulary is available for this patient's current coverage.
+            </p>
+          }
+        }
+      }
+    </div>
+    <mat-form-field appearance="outline">
+      <mat-label>Dosage instructions</mat-label>
+      <input matInput formControlName="dosageText" />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Start date</mat-label>
+      <input matInput type="date" formControlName="startDate" required />
+      <mat-error>Enter a start date</mat-error>
+    </mat-form-field>
+    @if (saveState() === 'error') {
+      <p role="alert">The medication could not be saved. Try again.</p>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button
+      mat-button
+      type="button"
+      mat-dialog-close
+      [disabled]="saveState() === 'saving'"
+    >
+      Cancel
+    </button>
+    <button mat-flat-button type="submit" [disabled]="saveState() === 'saving'">
+      {{ saveState() === 'saving' ? 'Saving…' : 'Save' }}
+    </button>
+  </mat-dialog-actions>
+</form>

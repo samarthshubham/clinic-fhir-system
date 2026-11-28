@@ -126,6 +126,11 @@
         </li>
       }
     </ul>
+    @if (canRecordMedication()) {
+      <button mat-button type="button" (click)="openMedicationDialog()">
+        Record medication
+      </button>
+    }
   </div>
 
   <cp-coverage-card

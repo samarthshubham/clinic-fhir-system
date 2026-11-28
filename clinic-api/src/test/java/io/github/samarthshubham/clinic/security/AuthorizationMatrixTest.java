@@ -18,6 +18,7 @@ import io.github.samarthshubham.clinic.service.DashboardService;
 import io.github.samarthshubham.clinic.service.DiagnosticReportService;
 import io.github.samarthshubham.clinic.service.DirectoryService;
 import io.github.samarthshubham.clinic.service.EncounterService;
+import io.github.samarthshubham.clinic.service.FormularyService;
 import io.github.samarthshubham.clinic.service.GoalService;
 import io.github.samarthshubham.clinic.service.HighBpAlertService;
 import io.github.samarthshubham.clinic.service.MedicationService;
@@ -120,6 +121,7 @@ class AuthorizationMatrixTest {
               CLINICAL_STAFF),
           get("/api/medications?patientId=p1", CLINICAL_STAFF),
           get("/api/directory?patientId=p1", CLINICAL_STAFF),
+          get("/api/formulary?patientId=p1&drugName=metformin", CLINICAL_STAFF),
           get("/api/prior-auths?patientId=p1", CLINICAL_STAFF),
           post(
               "/api/prior-auths",
@@ -198,6 +200,7 @@ class AuthorizationMatrixTest {
   @MockitoBean private AuthService authService;
   @MockitoBean private CoverageService coverageService;
   @MockitoBean private DirectoryService directoryService;
+  @MockitoBean private FormularyService formularyService;
   @MockitoBean private DtrService dtrService;
 
   static Stream<Arguments> endpoints() {
