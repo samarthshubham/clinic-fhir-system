@@ -17,19 +17,23 @@ public class FlagMapper {
   public static final String ALERT_TYPE_SYSTEM = "http://praxis.clinic/fhir/CodeSystem/alert-type";
   public static final String HIGH_SYSTOLIC_BP = "high-systolic-bp";
   public static final String PRIOR_AUTH_DECISION = "prior-auth-decision";
+  public static final String DOCUMENT_REQUEST = "prior-auth-document-request";
+  public static final String DOCUMENT_REQUEST_ALERT_IDENTIFIER_SYSTEM =
+      "http://praxis.clinic/fhir/identifier/document-request-alert";
   public static final String PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM =
       "http://praxis.clinic/fhir/identifier/prior-auth-alert";
   public static final String ALERT_IDENTIFIER_SYSTEM =
       "http://praxis.clinic/fhir/identifier/bp-alert";
   public static final String ALERT_STATUS_TAG_SYSTEM =
       "http://praxis.clinic/fhir/CodeSystem/alert-status";
-  static final String FLAG_DETAIL_URL = "http://hl7.org/fhir/StructureDefinition/flag-detail";
+  public static final String FLAG_DETAIL_URL =
+      "http://hl7.org/fhir/StructureDefinition/flag-detail";
   private static final String FLAG_CATEGORY_SYSTEM =
       "http://terminology.hl7.org/CodeSystem/flag-category";
 
   public Flag toFhir(ClinicianAlert alert, Instant raisedAt) {
     Flag flag = new Flag();
-    boolean priorAuth = alert.kind() == ClinicianAlert.Kind.PRIOR_AUTH_DECISION;
+    boolean priorAuth = alert.kind() != ClinicianAlert.Kind.HIGH_SYSTOLIC_BP;
     flag.addIdentifier().setSystem(alertIdentifierSystem(alert)).setValue(alertKey(alert));
     setStatus(flag, Flag.FlagStatus.ACTIVE);
     flag.addCategory()
@@ -40,7 +44,12 @@ public class FlagMapper {
     flag.getCode()
         .addCoding()
         .setSystem(ALERT_TYPE_SYSTEM)
-        .setCode(priorAuth ? PRIOR_AUTH_DECISION : HIGH_SYSTOLIC_BP);
+        .setCode(
+            switch (alert.kind()) {
+              case HIGH_SYSTOLIC_BP -> HIGH_SYSTOLIC_BP;
+              case PRIOR_AUTH_DECISION -> PRIOR_AUTH_DECISION;
+              case PRIOR_AUTH_DOCUMENT_REQUEST -> DOCUMENT_REQUEST;
+            });
     flag.getCode().setText(alert.reason());
     flag.setSubject(new Reference(alert.patientReference()));
     flag.getPeriod().setStart(Date.from(raisedAt));
@@ -55,9 +64,11 @@ public class FlagMapper {
   }
 
   private String alertIdentifierSystem(ClinicianAlert alert) {
-    return alert.kind() == ClinicianAlert.Kind.PRIOR_AUTH_DECISION
-        ? PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM
-        : ALERT_IDENTIFIER_SYSTEM;
+    return switch (alert.kind()) {
+      case HIGH_SYSTOLIC_BP -> ALERT_IDENTIFIER_SYSTEM;
+      case PRIOR_AUTH_DECISION -> PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM;
+      case PRIOR_AUTH_DOCUMENT_REQUEST -> DOCUMENT_REQUEST_ALERT_IDENTIFIER_SYSTEM;
+    };
   }
 
   public String alertKey(ClinicianAlert alert) {

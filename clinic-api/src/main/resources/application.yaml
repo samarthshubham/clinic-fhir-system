@@ -24,6 +24,10 @@ clinic:
     webhook-url: http://host.docker.internal:9090/api/alerts/bp-subscription
     webhook-secret: ${CLINIC_ALERTS_WEBHOOK_SECRET:dev-only-alert-secret}
     first-lookback: 24h
+  cdex:
+    payer-id: ${CDEX_PAYER_ID:PHP01}
+    submission-url: ${CDEX_PAYER_SUBMISSION_URL:}
+    system-secret: ${CDEX_SYSTEM_SECRET:}
   auth:
     jwt-secret: ${CLINIC_JWT_SECRET:}
     issuer: clinic-api

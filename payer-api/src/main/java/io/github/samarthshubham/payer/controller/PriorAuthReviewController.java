@@ -31,6 +31,13 @@ public class PriorAuthReviewController {
     return service.review(claimId);
   }
 
+  @PostMapping("/document-request")
+  @PreAuthorize("hasAuthority('priorauth:decide')")
+  public PriorAuthReviewResponse requestDocuments(
+      @PathVariable @Pattern(regexp = "[A-Za-z0-9.-]{1,64}") String claimId) {
+    return service.requestDocuments(claimId);
+  }
+
   @PostMapping("/decision")
   @PreAuthorize("hasAuthority('priorauth:decide')")
   public PriorAuthReviewResponse decide(

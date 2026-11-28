@@ -20,6 +20,8 @@ describe('CpPriorAuthReviewComponent', () => {
     authorizationReference: 'PHP-PA-1',
     disposition: 'Pended for clinical review',
     pended: true,
+    canRequestDocuments: true,
+    documentsRequested: false,
     lines: [
       {
         sequence: 1,
@@ -139,6 +141,32 @@ describe('CpPriorAuthReviewComponent', () => {
     expect(el.querySelector('[role=alert]')?.textContent).toContain(
       'Return to the queue',
     );
+  });
+
+  it('requests documents from the clinic and shows the persisted request state', () => {
+    const { fixture, http, el } = load();
+    button(el, 'Request documents').click();
+    const request = http.expectOne(url + '/document-request');
+    expect(request.request.method).toBe('POST');
+    request.flush({ ...detail, documentsRequested: true });
+    fixture.detectChanges();
+    expect(el.querySelector('[role=status]')?.textContent).toContain(
+      'Documents requested',
+    );
+    expect(button(el, 'Request documents')).toBeUndefined();
+  });
+
+  it('keeps the action available after a delivery error', () => {
+    const { fixture, http, el } = load();
+    button(el, 'Request documents').click();
+    http
+      .expectOne(url + '/document-request')
+      .flush({}, { status: 502, statusText: 'Bad Gateway' });
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(
+      'Could not request documents',
+    );
+    expect(button(el, 'Request documents').disabled).toBe(false);
   });
 
   it('hides decision actions from read-only staff', () => {

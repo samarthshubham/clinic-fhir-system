@@ -40,42 +40,95 @@ Then(
       .contains('[role="status"]', `Prior authorization: ${status}`, {
         timeout: 75_000,
       })
+      .scrollIntoView()
       .should('be.visible');
   },
 );
 
-When("the payer approves the test patient's cardiac stress test", () => {
-  cy.get<string>('@priorAuthOrderId').then((orderId) => {
-    cy.request<{ entry: { resource: { id: string } }[] }>(
-      `http://localhost:8081/fhir/Claim?identifier=${encodeURIComponent('http://praxis.clinic/fhir/identifier/claim|PX-PA-' + orderId)}`,
-    ).then(({ body }) => {
-      expect(body.entry).to.have.length(1);
-      const claimId = body.entry[0].resource.id;
-      cy.request<{ accessToken: string }>('POST', `${PAYER_API}/auth/login`, {
-        username: 'reviewer',
-        password: 'Reviewer#2026',
-      }).then(({ body: { accessToken } }) => {
-        cy.request<{ items: QueueItem[] }>({
-          url: `${PAYER_API}/prior-auths?status=pended`,
-          headers: { Authorization: `Bearer ${accessToken}` },
-        }).then(({ body }) => {
-          const row = body.items.find((item) => item.claimId === claimId);
-          if (!row) {
-            throw new Error(
-              'The submitted authorization is missing from the reviewer queue',
-            );
-          }
-          cy.wrap(row.authorizationReference).as('priorAuthNumber');
-        });
-        cy.request({
-          method: 'POST',
-          url: `${PAYER_API}/prior-auths/${claimId}/decision`,
-          headers: { Authorization: `Bearer ${accessToken}` },
-          body: { decision: 'APPROVE' },
-        })
-          .its('status')
-          .should('eq', 200);
+function payerClaimId() {
+  return cy.get<string>('@priorAuthOrderId').then((orderId) =>
+    cy
+      .request<{
+        entry: { resource: { id: string } }[];
+      }>(
+        `http://localhost:8081/fhir/Claim?identifier=${encodeURIComponent('http://praxis.clinic/fhir/identifier/claim|PX-PA-' + orderId)}`,
+      )
+      .then(({ body }) => {
+        expect(body.entry).to.have.length(1);
+        return body.entry[0].resource.id;
+      }),
+  );
+}
+
+When('the reviewer requests documents through the payer app', () => {
+  cy.get('@priorAuthConsoleErrors').should('not.have.been.called');
+  cy.intercept('POST', '/api/prior-auths/*/document-request').as(
+    'documentRequest',
+  );
+  cy.location('href').then((chartUrl) => {
+    payerClaimId().then((claimId) => {
+      const appUrl = Cypress.env('payerUrl') as string;
+      cy.origin(
+        appUrl,
+        { args: { appUrl, claimId } },
+        ({ appUrl, claimId }) => {
+          cy.visit(appUrl + '/login');
+          cy.get('input[formcontrolname="username"]').type('reviewer');
+          cy.get('input[formcontrolname="password"]').type('Reviewer#2026', {
+            log: false,
+          });
+          cy.contains('button', 'Sign in').click();
+          cy.location('pathname').should('eq', '/queue');
+          cy.visit(appUrl + '/queue/' + encodeURIComponent(claimId), {
+            onBeforeLoad(window) {
+              cy.spy(window.console, 'error').as('payerConsoleErrors');
+            },
+          });
+          cy.contains('button', 'Request documents').click();
+          cy.wait('@documentRequest', { responseTimeout: 40_000 })
+            .its('response.statusCode')
+            .should('eq', 200);
+          cy.contains('[role="status"]', 'Documents requested.').should(
+            'be.visible',
+          );
+          cy.get('@payerConsoleErrors').should('not.have.been.called');
+        },
+      );
+      cy.visit(chartUrl, {
+        onBeforeLoad(window) {
+          cy.spy(window.console, 'error').as('priorAuthConsoleErrors');
+        },
       });
+    });
+  });
+});
+
+When("the payer approves the test patient's cardiac stress test", () => {
+  payerClaimId().then((claimId) => {
+    cy.request<{ accessToken: string }>('POST', `${PAYER_API}/auth/login`, {
+      username: 'reviewer',
+      password: 'Reviewer#2026',
+    }).then(({ body: { accessToken } }) => {
+      cy.request<{ items: QueueItem[] }>({
+        url: `${PAYER_API}/prior-auths?status=pended`,
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }).then(({ body }) => {
+        const row = body.items.find((item) => item.claimId === claimId);
+        if (!row) {
+          throw new Error(
+            'The submitted authorization is missing from the reviewer queue',
+          );
+        }
+        cy.wrap(row.authorizationReference).as('priorAuthNumber');
+      });
+      cy.request({
+        method: 'POST',
+        url: `${PAYER_API}/prior-auths/${claimId}/decision`,
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: { decision: 'APPROVE' },
+      })
+        .its('status')
+        .should('eq', 200);
     });
   });
 });

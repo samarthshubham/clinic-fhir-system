@@ -56,7 +56,8 @@ class PriorAuthReviewServiceTest {
           new PriorAuthReviewMapper(),
           new PriorAuthAdjudicator(rules),
           new SlaClock(fixed),
-          new PriorAuthDecisionMetrics(FHIR, registry));
+          new PriorAuthDecisionMetrics(FHIR, registry),
+          mock(CdexRequestService.class));
 
   private Claim claim;
   private ClaimResponse response;

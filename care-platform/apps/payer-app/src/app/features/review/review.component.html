@@ -98,10 +98,13 @@
 
     @let outcome = currentResult();
     @let saving = outcome?.status === 'saving';
-    @if (outcome?.status === 'saved') {
+    @if (outcome && outcome.status === 'saved' && !outcome.requesting) {
       <p role="status">Decision saved.</p>
     } @else if (outcome && outcome.status === 'error') {
       <p role="alert">{{ outcome.message }}</p>
+    }
+    @if (item.pended && item.documentsRequested) {
+      <p role="status">Documents requested.</p>
     }
     @if (canDecide() && item.pended) {
       <mat-card appearance="outlined">
@@ -180,6 +183,16 @@
               >
                 Pend
               </button>
+              @if (item.canRequestDocuments && !item.documentsRequested) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="saving"
+                  (click)="submit('REQUEST_DOCUMENTS')"
+                >
+                  Request documents
+                </button>
+              }
             </div>
           }
         </mat-card-content>

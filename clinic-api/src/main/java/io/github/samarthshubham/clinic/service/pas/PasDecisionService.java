@@ -21,7 +21,10 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.ClaimResponse;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Organization;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.PrimitiveType;
+import org.hl7.fhir.r4.model.Task;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -31,7 +34,7 @@ import org.springframework.stereotype.Service;
 public class PasDecisionService {
 
   public static final String SECRET_HEADER = "X-PAS-Decision-Secret";
-  static final String TRACKING_SYSTEM = "http://praxis.clinic/fhir/identifier/pas-decision";
+  static final String RECORD_SYSTEM = "http://praxis.clinic/fhir/identifier/pas-decision";
   private static final String NOTIFIED_TAG = "inbox-notified";
   private static final String REVIEW_ACTION = PasInquiryRequest.PAS + "extension-reviewAction";
   private static final String REVIEW_CODE = PasInquiryRequest.PAS + "extension-reviewActionCode";
@@ -69,57 +72,129 @@ public class PasDecisionService {
           "The payer response did not match the submitted prior authorization.");
     }
     String originalId = claim.getRelatedFirstRep().getReference().getValue();
-    String key = trackingKey(originalId);
-    Bundle tracking =
+    String key = recordKey(originalId);
+    Bundle record =
         new Bundle()
             .setType(Bundle.BundleType.COLLECTION)
-            .setIdentifier(new Identifier().setSystem(TRACKING_SYSTEM).setValue(key));
-    tracking.addEntry().setFullUrl("urn:uuid:" + UUID.randomUUID()).setResource(request);
-    tracking
+            .setIdentifier(new Identifier().setSystem(RECORD_SYSTEM).setValue(key));
+    record.addEntry().setFullUrl("urn:uuid:" + UUID.randomUUID()).setResource(request);
+    record
         .addEntry()
         .setFullUrl("urn:uuid:" + UUID.randomUUID())
         .setResource(initialDecision.copy());
     var created =
         fhirClient
             .create()
-            .resource(tracking)
-            .conditionalByUrl("Bundle?identifier=" + TRACKING_SYSTEM + "|" + key)
+            .resource(record)
+            .conditionalByUrl("Bundle?identifier=" + RECORD_SYSTEM + "|" + key)
             .execute();
     if (Boolean.FALSE.equals(created.getCreated())) {
       Bundle existing =
           fhirClient.read().resource(Bundle.class).withId(created.getId().getIdPart()).execute();
       return tracked(existing)
-          .map(Tracking::response)
+          .map(AuthorizationRecord::response)
           .orElseThrow(
               () ->
                   new PasSubmissionUnavailableException(
                       "The prior authorization could not be read. Try again."));
     }
-    return new Tracking(request, initialDecision).response();
+    return new AuthorizationRecord(request, initialDecision).response();
   }
 
   Optional<PriorAuthResponse> findByOrder(String orderId) {
-    String key = trackingKey(PasBundleBuilder.CLAIM_ID_PREFIX + orderId);
+    return findByClaim(PasBundleBuilder.CLAIM_ID_PREFIX + orderId)
+        .map(this::withDocuments)
+        .filter(result -> orderId.equals(result.orderId()));
+  }
+
+  Optional<String> documentRequestPatient(
+      String claimId, String requestId, String memberId, String providerNpi) {
+    return findByClaim(claimId)
+        .filter(entry -> entry.response().status() == Status.PENDED)
+        .filter(
+            entry ->
+                entry.decision().hasPreAuthRef()
+                    && requestId.equals(entry.decision().getPreAuthRef() + "-documents"))
+        .filter(
+            entry ->
+                entry.inquiry().getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource)
+                    .filter(Patient.class::isInstance)
+                    .map(Patient.class::cast)
+                    .flatMap(patient -> patient.getIdentifier().stream())
+                    .anyMatch(
+                        id ->
+                            CdexTaskService.MEMBER_SYSTEM.equals(id.getSystem())
+                                && memberId.equals(id.getValue())))
+        .filter(
+            entry -> {
+              var provider = PasInquiryRequest.claim(entry.inquiry()).getProvider();
+              return entry.inquiry().getEntry().stream()
+                  .filter(
+                      part ->
+                          PasInquiryRequest.matches(
+                              new org.hl7.fhir.r4.model.Reference(part.getFullUrl()), provider))
+                  .map(Bundle.BundleEntryComponent::getResource)
+                  .filter(Organization.class::isInstance)
+                  .map(Organization.class::cast)
+                  .flatMap(org -> org.getIdentifier().stream())
+                  .anyMatch(
+                      id ->
+                          CdexTaskService.NPI_SYSTEM.equals(id.getSystem())
+                              && providerNpi.equals(id.getValue()));
+            })
+        .map(AuthorizationRecord::patientReference);
+  }
+
+  private Optional<AuthorizationRecord> findByClaim(String claimId) {
     Bundle found =
-        search(new TokenClientParam("identifier").exactly().systemAndCode(TRACKING_SYSTEM, key));
+        search(
+            new TokenClientParam("identifier")
+                .exactly()
+                .systemAndCode(RECORD_SYSTEM, recordKey(claimId)));
     return found.getEntry().stream()
         .map(Bundle.BundleEntryComponent::getResource)
         .filter(Bundle.class::isInstance)
         .map(Bundle.class::cast)
-        .flatMap(tracking -> tracked(tracking).stream())
-        .map(Tracking::response)
-        .filter(result -> orderId.equals(result.orderId()))
+        .flatMap(bundle -> tracked(bundle).stream())
+        .filter(
+            entry ->
+                claimId.equals(
+                    PasInquiryRequest.claim(entry.inquiry())
+                        .getRelatedFirstRep()
+                        .getReference()
+                        .getValue()))
         .findFirst();
+  }
+
+  private PriorAuthResponse withDocuments(AuthorizationRecord entry) {
+    var response = entry.response();
+    if (response.status() == Status.PENDED && entry.decision().hasPreAuthRef()) {
+      String key = entry.decision().getPreAuthRef() + "-documents";
+      Bundle tasks =
+          fhirClient
+              .search()
+              .forResource(Task.class)
+              .where(Task.IDENTIFIER.exactly().systemAndCode(CdexTaskService.REQUEST_SYSTEM, key))
+              .and(Task.STATUS.exactly().code("requested"))
+              .returnBundle(Bundle.class)
+              .execute();
+      if (tasks != null && tasks.hasEntry()) {
+        return new PriorAuthResponse(
+            response.orderId(), Status.DOCUMENTS_REQUESTED, null, null, null);
+      }
+    }
+    return response;
   }
 
   List<PriorAuthResponse> listByPatient(String patientId) {
     List<PriorAuthResponse> results = new ArrayList<>();
-    for (Bundle page = allTracking(); ; page = fhirClient.loadPage().next(page).execute()) {
+    for (Bundle page = allRecords(); ; page = fhirClient.loadPage().next(page).execute()) {
       for (var entry : page.getEntry()) {
         if (entry.getResource() instanceof Bundle bundle) {
           tracked(bundle)
-              .filter(tracking -> ("Patient/" + patientId).equals(tracking.patientReference()))
-              .map(Tracking::response)
+              .filter(record -> ("Patient/" + patientId).equals(record.patientReference()))
+              .map(this::withDocuments)
               .ifPresent(results::add);
         }
       }
@@ -129,12 +204,12 @@ public class PasDecisionService {
     }
   }
 
-  private static String trackingKey(String claimIdentifier) {
+  private static String recordKey(String claimIdentifier) {
     return UUID.nameUUIDFromBytes(claimIdentifier.getBytes(StandardCharsets.UTF_8)).toString();
   }
 
-  private Bundle allTracking() {
-    return search(new TokenClientParam("identifier").hasSystemWithAnyCode(TRACKING_SYSTEM));
+  private Bundle allRecords() {
+    return search(new TokenClientParam("identifier").hasSystemWithAnyCode(RECORD_SYSTEM));
   }
 
   private Bundle search(ca.uhn.fhir.rest.gclient.ICriterion<TokenClientParam> criterion) {
@@ -150,11 +225,11 @@ public class PasDecisionService {
       fixedDelayString = "${clinic.payer.decision-poll-interval}",
       initialDelayString = "${clinic.payer.decision-poll-interval}")
   public synchronized void refreshPending() {
-    for (Bundle page = allTracking(); ; page = fhirClient.loadPage().next(page).execute()) {
+    for (Bundle page = allRecords(); ; page = fhirClient.loadPage().next(page).execute()) {
       for (Bundle.BundleEntryComponent entry : page.getEntry()) {
         if (entry.getResource() instanceof Bundle bundle) {
           try {
-            tracked(bundle).ifPresent(tracking -> refresh(bundle, tracking));
+            tracked(bundle).ifPresent(record -> refresh(bundle, record));
           } catch (RuntimeException e) {
             log.warn("Clinic PAS decision refresh failed: {}", e.getClass().getSimpleName());
           }
@@ -166,17 +241,17 @@ public class PasDecisionService {
     }
   }
 
-  private void refresh(Bundle bundle, Tracking tracking) {
-    Status status = tracking.response().status();
+  private void refresh(Bundle bundle, AuthorizationRecord record) {
+    Status status = record.response().status();
     if (status != Status.SUBMITTED && status != Status.PENDED) {
       if (status != Status.NOT_REQUIRED
-          && bundle.getMeta().getTag(TRACKING_SYSTEM, NOTIFIED_TAG) == null) {
-        recordFinal(bundle, tracking);
+          && bundle.getMeta().getTag(RECORD_SYSTEM, NOTIFIED_TAG) == null) {
+        recordFinal(bundle, record);
       }
       return;
     }
-    Bundle query = PasInquiryRequest.forInquiry(tracking.inquiry(), Instant.now());
-    ClaimResponse current = tracking.decision();
+    Bundle query = PasInquiryRequest.forInquiry(record.inquiry(), Instant.now());
+    ClaimResponse current = record.decision();
     inquiryClient
         .inquire(query)
         .ifPresent(
@@ -188,7 +263,7 @@ public class PasDecisionService {
                   || current.getCreated().after(decision.getCreated())) {
                 return;
               }
-              Tracking latest = new Tracking(tracking.inquiry(), decision);
+              AuthorizationRecord latest = new AuthorizationRecord(record.inquiry(), decision);
               Status finalStatus = latest.response().status();
               if (finalStatus == Status.NOT_REQUIRED) {
                 bundle.getEntry().get(1).setResource(decision);
@@ -199,29 +274,29 @@ public class PasDecisionService {
             });
   }
 
-  private void recordFinal(Bundle bundle, Tracking tracking) {
+  private void recordFinal(Bundle bundle, AuthorizationRecord record) {
     String outcome =
-        switch (tracking.response().status()) {
+        switch (record.response().status()) {
           case APPROVED -> "approved";
           case DENIED -> "denied";
           default -> "decision updated";
         };
     var alert =
         new ClinicianAlert(
-            tracking.patientReference(),
+            record.patientReference(),
             "Bundle/" + bundle.getIdPart(),
             "Prior authorization " + outcome,
             ClinicianAlert.Kind.PRIOR_AUTH_DECISION);
     // Conditional Flag creation also deduplicates a retry after acknowledgment.
     notifiers.forEach(notifier -> notifier.send(alert));
-    bundle.getEntry().get(1).setResource(tracking.decision());
-    bundle.getMeta().addTag(TRACKING_SYSTEM, NOTIFIED_TAG, null);
+    bundle.getEntry().get(1).setResource(record.decision());
+    bundle.getMeta().addTag(RECORD_SYSTEM, NOTIFIED_TAG, null);
     fhirClient.update().resource(bundle).execute();
   }
 
-  private static Optional<Tracking> tracked(Bundle bundle) {
+  private static Optional<AuthorizationRecord> tracked(Bundle bundle) {
     if (bundle.getEntry().size() != 2
-        || !TRACKING_SYSTEM.equals(bundle.getIdentifier().getSystem())
+        || !RECORD_SYSTEM.equals(bundle.getIdentifier().getSystem())
         || !(bundle.getEntryFirstRep().getResource() instanceof Bundle inquiry)
         || !inquiry.hasEntry()
         || !(inquiry.getEntryFirstRep().getResource() instanceof org.hl7.fhir.r4.model.Claim claim)
@@ -235,10 +310,10 @@ public class PasDecisionService {
         || !matchesParties(inquiry, decision)) {
       return Optional.empty();
     }
-    return Optional.of(new Tracking(inquiry, decision));
+    return Optional.of(new AuthorizationRecord(inquiry, decision));
   }
 
-  private record Tracking(Bundle inquiry, ClaimResponse decision) {
+  private record AuthorizationRecord(Bundle inquiry, ClaimResponse decision) {
 
     String patientReference() {
       return PasInquiryRequest.claim(inquiry)

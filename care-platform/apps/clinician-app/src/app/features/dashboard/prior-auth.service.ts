@@ -4,6 +4,7 @@ import { Injectable, inject } from '@angular/core';
 export type PriorAuthStatus =
   | 'SUBMITTED'
   | 'PENDED'
+  | 'DOCUMENTS_REQUESTED'
   | 'APPROVED'
   | 'DENIED'
   | 'NOT_REQUIRED'
@@ -12,6 +13,7 @@ export type PriorAuthStatus =
 export const PRIOR_AUTH_STATUS_LABEL: Record<PriorAuthStatus, string> = {
   SUBMITTED: 'Submitted',
   PENDED: 'Pended',
+  DOCUMENTS_REQUESTED: 'Documents requested',
   APPROVED: 'Approved',
   DENIED: 'Denied',
   NOT_REQUIRED: 'Not required',

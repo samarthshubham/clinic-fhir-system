@@ -1,0 +1,135 @@
+{
+  "resourceType": "Task",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/us/davinci-cdex/StructureDefinition/cdex-task-attachment-request"
+    ]
+  },
+  "contained": [
+    {
+      "resourceType": "Patient",
+      "id": "patient",
+      "identifier": [
+        {
+          "type": {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+                "code": "MB",
+                "display": "Member Number"
+              }
+            ]
+          },
+          "system": "http://praxishealthplan.example/fhir/identifier/member-id",
+          "value": "PHP-DEMO-4827"
+        }
+      ],
+      "name": [
+        {
+          "family": "Example",
+          "given": [
+            "Demo"
+          ]
+        }
+      ],
+      "birthDate": "1974-11-04"
+    },
+    {
+      "resourceType": "PractitionerRole",
+      "id": "practitionerrole",
+      "organization": {
+        "identifier": {
+          "system": "http://hl7.org/fhir/sid/us-npi",
+          "value": "1987654328"
+        }
+      }
+    }
+  ],
+  "identifier": [
+    {
+      "type": {
+        "coding": [
+          {
+            "system": "http://hl7.org/fhir/us/davinci-cdex/CodeSystem/cdex-temp",
+            "code": "tracking-id",
+            "display": "Tracking Id"
+          }
+        ]
+      },
+      "system": "http://praxishealthplan.example/fhir/identifier/document-request",
+      "value": "PHP-PA-CDX4827-documents"
+    }
+  ],
+  "status": "requested",
+  "intent": "order",
+  "code": {
+    "coding": [
+      {
+        "system": "http://hl7.org/fhir/us/davinci-pas/CodeSystem/PASTempCodes",
+        "code": "attachment-request-code"
+      }
+    ]
+  },
+  "for": {
+    "reference": "#patient"
+  },
+  "authoredOn": "2026-08-21T09:00:00+00:00",
+  "lastModified": "2026-08-21T09:00:00+00:00",
+  "requester": {
+    "identifier": {
+      "system": "http://praxishealthplan.example/fhir/identifier/payer-id",
+      "value": "PHP01"
+    }
+  },
+  "owner": {
+    "reference": "#practitionerrole"
+  },
+  "reasonCode": {
+    "coding": [
+      {
+        "system": "http://hl7.org/fhir/claim-use",
+        "code": "preauthorization",
+        "display": "Preauthorization"
+      }
+    ],
+    "text": "preauthorization"
+  },
+  "reasonReference": {
+    "identifier": {
+      "system": "http://praxis.clinic/fhir/identifier/claim",
+      "value": "PX-PA-example-4827"
+    }
+  },
+  "input": [
+    {
+      "type": {
+        "coding": [
+          {
+            "system": "http://hl7.org/fhir/us/davinci-pas/CodeSystem/PASTempCodes",
+            "code": "attachments-needed"
+          }
+        ]
+      },
+      "valueCodeableConcept": {
+        "coding": [
+          {
+            "system": "http://loinc.org",
+            "code": "11506-3",
+            "display": "Progress note"
+          }
+        ]
+      }
+    },
+    {
+      "type": {
+        "coding": [
+          {
+            "system": "http://hl7.org/fhir/us/davinci-pas/CodeSystem/PASTempCodes",
+            "code": "payer-url"
+          }
+        ]
+      },
+      "valueUrl": "http://praxishealthplan.example/fhir/Claim/$submit-attachment"
+    }
+  ]
+}

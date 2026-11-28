@@ -101,6 +101,12 @@ class AuthorizationMatrixTest {
               JSON,
               "{\"decision\":\"APPROVE\"}",
               EnumSet.of(Caller.UM_REVIEWER)),
+          json(
+              "POST",
+              "/api/prior-auths/claim-a/document-request",
+              null,
+              null,
+              EnumSet.of(Caller.UM_REVIEWER)),
           fhir("GET", "/fhir/metadata", null, EVERYONE),
           fhir("GET", "/fhir/Patient/member-a", null, EnumSet.of(SYSTEM_READER, MEMBER_A)),
           fhir("GET", "/fhir/Patient/member-b", null, EnumSet.of(SYSTEM_READER, MEMBER_B)),
@@ -160,8 +166,17 @@ class AuthorizationMatrixTest {
     when(priorAuthQueueService.pended()).thenReturn(new PageResponse<>(List.of(), 0));
     PriorAuthReviewResponse review =
         new PriorAuthReviewResponse(
-            "claim-a", "PHP-PA-1", "Approved", false, List.of(), List.of(), List.of());
+            "claim-a",
+            "PHP-PA-1",
+            "Approved",
+            false,
+            false,
+            false,
+            List.of(),
+            List.of(),
+            List.of());
     when(priorAuthReviewService.review(any())).thenReturn(review);
+    when(priorAuthReviewService.requestDocuments(any())).thenReturn(review);
     when(priorAuthReviewService.decide(any(), any(), any())).thenReturn(review);
   }
 

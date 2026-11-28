@@ -10,6 +10,7 @@ public record PriorAuthResponse(
   public enum Status {
     SUBMITTED,
     PENDED,
+    DOCUMENTS_REQUESTED,
     APPROVED,
     DENIED,
     NOT_REQUIRED,

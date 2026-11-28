@@ -196,6 +196,14 @@ The clinician app shows the status on the order, including the authorization num
 
 Decision: this internal signal follows ADR 0003 and uses a payloadless R4 rest-hook to limit data on the notification channel. PAS 2.2.1's external subscription contract uses the topic-based R5 backport, a sending-organization filter, and the full PAS response bundle. [FHIR R4 Subscription.channel.payload](https://hl7.org/fhir/R4/subscription-definitions.html#Subscription.channel.payload), [PAS 2.2.1 subscription requirements](https://hl7.org/fhir/us/davinci-pas/2.2.1/en/specification.html#subscription)
 
+### CDex attachment requests
+
+A utilization management reviewer uses **Request documents** on a pended authorization. The payer looks up the submitting provider and member from the saved request. Only the enrolled clinic's authenticated submissions with its configured organization NPI can use this delivery path. The payer creates a CDex 2.1.0 coded Task for a progress note and uses the original Claim business identifier to associate the request. [CDex coded attachment requests](https://hl7.org/fhir/us/davinci-cdex/STU2.1/requesting-attachments-code.html)
+
+Clinic-api accepts `POST /fhir/Task` with `application/fhir+json`. It checks the system credential and matches the Task to the locally pending authorization, member, provider and configured payer. It conditionally creates the Task and the clinician Inbox Flag in one FHIR transaction. A retry reuses both records. The Task makes the pending order show **Documents requested**. A later final PAS decision takes precedence. Each request to the FHIR boundary writes an AuditEvent with the HTTP outcome.
+
+Configure `CDEX_CLINIC_URL` and `CDEX_CLINIC_NPI` on the payer. Configure the same `CDEX_PAYER_ID`, `CDEX_PAYER_SUBMISSION_URL` and `CDEX_SYSTEM_SECRET` on both APIs. The system credential has a two-minute expiry, clinic audience and `system/Task.c` scope. Use a dedicated secret of at least 32 bytes and HTTPS outside local development. The Task's submission URL is compared with the configured payer URL. The clinic does not dereference URLs from inbound requests.
+
 ### Public Plan-Net directory
 
 Payer-api serves unauthenticated FHIR read, versioned read and search at `/fhir/{resourceType}` for the [Plan-Net 1.2.0 capability statement](https://hl7.org/fhir/us/davinci-pdex-plan-net/STU1.2/CapabilityStatement-plan-net.html) types. This includes OrganizationAffiliation and the Network profile of Organization. `/fhir/metadata` lists their profiles, search fields and allowed inclusions. Other operations keep their existing SMART scope checks.
