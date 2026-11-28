@@ -27,6 +27,7 @@
           [snapshot]="snapshotData()!"
           [patientId]="patientId()"
           (coverageSaved)="onCoverageSaved($event)"
+          (medicationSaved)="reload()"
         />
       }
     </aside>

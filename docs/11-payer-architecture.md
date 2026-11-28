@@ -210,6 +210,9 @@ Payer-api publishes the drug catalog as unauthenticated FHIR read and search for
 
 The seed adds a drug coverage benefit and a reference to the published formulary to the existing Praxis Gold PPO InsurancePlan. FormularyItems link each drug to the formulary and provide tier, authorization and quantity-limit information independently of any patient or member. The payer HAPI expands the three Formulary 2.1.0 ValueSets against the seeded RxNorm term types. Their definitions stay as published. HAPI stores the expansions in its database and persists the Lucene property index in the `payer-search` Compose volume. The seed rebuilds the terminology index when preparing a new fragment release so existing databases gain search documents for previously imported concepts.
 
+The clinician medication dialog queries clinic-api for the patient's current plan. Clinic-api resolves the exact plan and its published formulary references, then searches the associated FormularyItems with their MedicationKnowledge entries. Only the public plan and medication search terms go to payer-api. Tier, prior authorization and quantity limits come from the matched FormularyItem and are returned as JSON hints. [Formulary server capability statement](https://hl7.org/fhir/us/davinci-drug-formulary/STU2.1/CapabilityStatement-usdf-server.html)
+
+
 ## 4. What we reuse instead of building
 
 | Need | Reused |
