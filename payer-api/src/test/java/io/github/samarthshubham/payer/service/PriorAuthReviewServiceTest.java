@@ -18,6 +18,7 @@ import io.github.samarthshubham.payer.exception.PriorAuthConflictException;
 import io.github.samarthshubham.payer.exception.ResourceNotFoundException;
 import io.github.samarthshubham.payer.mapper.PriorAuthReviewMapper;
 import io.github.samarthshubham.payer.support.FhirClientStub;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -46,6 +47,7 @@ class PriorAuthReviewServiceTest {
   private final FhirClientStub fhir = new FhirClientStub();
   private final Clock fixed = Clock.fixed(NOW, ZoneOffset.UTC);
   private final CoverageRuleService rules = mock(CoverageRuleService.class);
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final PriorAuthReviewService service =
       new PriorAuthReviewService(
           fhir.client(),
@@ -53,7 +55,8 @@ class PriorAuthReviewServiceTest {
           new ClaimInquiryService(fhir.client(), FHIR, mock(AuditEventService.class), fixed),
           new PriorAuthReviewMapper(),
           new PriorAuthAdjudicator(rules),
-          new SlaClock(fixed));
+          new SlaClock(fixed),
+          new PriorAuthDecisionMetrics(FHIR, registry));
 
   private Claim claim;
   private ClaimResponse response;
@@ -77,6 +80,7 @@ class PriorAuthReviewServiceTest {
             .setUse(ClaimResponse.Use.PREAUTHORIZATION)
             .setStatus(ClaimResponse.ClaimResponseStatus.ACTIVE)
             .setCreated(Date.from(NOW.minusSeconds(60)))
+            .setOutcome(ClaimResponse.RemittanceOutcome.COMPLETE)
             .setRequest(new Reference("Claim/claim-1"))
             .setPatient(claim.getPatient().copy())
             .setPreAuthRef("PHP-PA-1");
@@ -161,6 +165,14 @@ class PriorAuthReviewServiceTest {
             ? new PriorAuthDecisionRequest(decision, "criteria", "Missing clinical rationale")
             : new PriorAuthDecisionRequest(decision, null, null);
     assertThat(service.decide("claim-1", request, "reviewer").pended()).isEqualTo(pended);
+    String outcome =
+        switch (decision) {
+          case APPROVE -> "approved";
+          case DENY -> "denied";
+          case PEND -> "pended";
+        };
+    assertThat(registry.get("payer.prior.auth.decisions").tag("outcome", outcome).counter().count())
+        .isEqualTo(1);
     assertThat(fhir.transactions())
         .singleElement()
         .satisfies(
@@ -205,6 +217,9 @@ class PriorAuthReviewServiceTest {
     assertThatThrownBy(() -> service.decide("claim-1", request, "reviewer"))
         .isInstanceOf(PriorAuthConflictException.class);
     assertThat(fhir.transactions()).hasSize(1);
+    assertThat(
+            registry.get("payer.prior.auth.decisions").tag("outcome", "approved").counter().count())
+        .isZero();
   }
 
   @Test

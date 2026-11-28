@@ -51,6 +51,7 @@ public class PriorAuthReviewService {
   private final PriorAuthReviewMapper mapper;
   private final PriorAuthAdjudicator adjudicator;
   private final SlaClock clock;
+  private final PriorAuthDecisionMetrics decisionMetrics;
 
   public PriorAuthReviewService(
       IGenericClient fhirClient,
@@ -58,13 +59,15 @@ public class PriorAuthReviewService {
       ClaimInquiryService inquiry,
       PriorAuthReviewMapper mapper,
       PriorAuthAdjudicator adjudicator,
-      SlaClock clock) {
+      SlaClock clock,
+      PriorAuthDecisionMetrics decisionMetrics) {
     this.fhirClient = fhirClient;
     this.fhirContext = fhirContext;
     this.inquiry = inquiry;
     this.mapper = mapper;
     this.adjudicator = adjudicator;
     this.clock = clock;
+    this.decisionMetrics = decisionMetrics;
   }
 
   public PriorAuthReviewResponse review(String claimId) {
@@ -101,6 +104,7 @@ public class PriorAuthReviewService {
     }
     PriorAuthReviewResponse result = toResponse(review.claim(), updated);
     store(updated, provenance(updated, request, reviewer, now), version);
+    decisionMetrics.record(updated);
     return result;
   }
 

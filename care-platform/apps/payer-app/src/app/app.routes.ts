@@ -1,11 +1,6 @@
 import { Route } from '@angular/router';
 import { authGuard, guestGuard } from '@care-platform/auth';
 
-const placeholderPage = () =>
-  import('./features/placeholder/placeholder-page.component').then(
-    (m) => m.PlaceholderPageComponent,
-  );
-
 export const appRoutes: Route[] = [
   {
     path: 'login',
@@ -63,12 +58,10 @@ export const appRoutes: Route[] = [
       {
         path: 'metrics',
         title: 'Metrics · Praxis Health Plan',
-        loadComponent: placeholderPage,
-        data: {
-          heading: 'Metrics',
-          icon: 'monitoring',
-          description: 'Prior authorization volumes and turnaround times.',
-        },
+        loadComponent: () =>
+          import('./features/metrics/metrics.component').then(
+            (m) => m.CpMetricsComponent,
+          ),
       },
     ],
   },

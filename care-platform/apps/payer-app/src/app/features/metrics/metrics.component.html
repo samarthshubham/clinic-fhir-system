@@ -1,0 +1,91 @@
+<h1>Prior authorization metrics</h1>
+
+<mat-form-field>
+  <mat-label>Submission period</mat-label>
+  <mat-select
+    [value]="selectedPeriod()"
+    (selectionChange)="selectPeriod($event.value)"
+  >
+    @for (period of periods; track period.value) {
+      <mat-option [value]="period.value">{{ period.label }}</mat-option>
+    }
+  </mat-select>
+</mat-form-field>
+
+@let report = metrics();
+@if (report === null) {
+  <mat-progress-bar
+    mode="indeterminate"
+    aria-label="Loading prior authorization metrics"
+  />
+} @else if (report === 'error') {
+  <div role="alert">
+    <p>Could not load prior authorization metrics.</p>
+    <button mat-stroked-button type="button" (click)="reload()">
+      Try again
+    </button>
+  </div>
+} @else if (report.total === 0) {
+  <cp-empty-state
+    icon="monitoring"
+    title="No prior authorization requests in this period"
+    text="Choose a longer submission period to see more requests."
+  />
+} @else {
+  <p>
+    {{ report.total | number }}
+    {{ report.total === 1 ? 'request' : 'requests' }}
+  </p>
+
+  <div class="app-metrics__summary">
+    <mat-card appearance="outlined">
+      <mat-card-header
+        ><mat-card-title>Approved</mat-card-title></mat-card-header
+      >
+      <mat-card-content>
+        <span class="cp-font-mono"
+          >{{ report.approved.percent | number: '1.0-2' }}%</span
+        >
+        <div>
+          {{ report.approved.count | number }} of {{ report.total | number }}
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card appearance="outlined">
+      <mat-card-header><mat-card-title>Denied</mat-card-title></mat-card-header>
+      <mat-card-content>
+        <span class="cp-font-mono"
+          >{{ report.denied.percent | number: '1.0-2' }}%</span
+        >
+        <div>
+          {{ report.denied.count | number }} of {{ report.total | number }}
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card appearance="outlined">
+      <mat-card-header><mat-card-title>Pended</mat-card-title></mat-card-header>
+      <mat-card-content>
+        <span class="cp-font-mono"
+          >{{ report.pended.percent | number: '1.0-2' }}%</span
+        >
+        <div>
+          {{ report.pended.count | number }} of {{ report.total | number }}
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card appearance="outlined">
+      <mat-card-header>
+        <mat-card-title>Median decision time</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        @if (report.medianDecisionSeconds === null) {
+          No final decisions
+        } @else {
+          <span class="cp-font-mono"
+            >{{ report.medianDecisionSeconds | number: '1.0-3' }} s</span
+          >
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+}

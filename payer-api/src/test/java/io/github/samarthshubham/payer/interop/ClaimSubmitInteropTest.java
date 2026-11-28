@@ -20,6 +20,7 @@ import io.github.samarthshubham.payer.service.ClaimSubmitService;
 import io.github.samarthshubham.payer.service.TokenService;
 import io.github.samarthshubham.payer.support.FhirClientStub;
 import io.github.samarthshubham.payer.support.TestAuth;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -67,6 +68,7 @@ class ClaimSubmitInteropTest {
   @LocalServerPort private int port;
 
   @Autowired private TokenService tokenService;
+  @Autowired private MeterRegistry registry;
 
   private IGenericClient clinicApi;
 
@@ -256,12 +258,15 @@ class ClaimSubmitInteropTest {
 
   @Test
   void resubmittingTheSameIdentifierReturnsTheFirstDecision() {
+    var counter = registry.get("payer.prior.auth.decisions").tag("outcome", "denied").counter();
+    double before = counter.count();
     givenActiveMember("member-sandra");
     Bundle first = submit("request-mri.json");
     givenExistingDecision(false);
 
     Bundle second = submit("request-mri.json");
 
+    assertThat(counter.count()).isEqualTo(before + 1);
     assertThat(payerHapi.transactions()).hasSize(1);
     assertThat(payerHapi.lastSearchCriteria(Claim.class))
         .contains(

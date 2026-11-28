@@ -80,6 +80,7 @@ public class ClaimSubmitService {
   private final SlaClock slaClock;
   private final AuditEventService auditEventService;
   private final Clock clock;
+  private final PriorAuthDecisionMetrics decisionMetrics;
 
   public ClaimSubmitService(
       IGenericClient fhirClient,
@@ -88,7 +89,8 @@ public class ClaimSubmitService {
       PriorAuthAdjudicator adjudicator,
       SlaClock slaClock,
       AuditEventService auditEventService,
-      Clock clock) {
+      Clock clock,
+      PriorAuthDecisionMetrics decisionMetrics) {
     this.fhirClient = fhirClient;
     this.fhirContext = fhirContext;
     this.memberCoverageService = memberCoverageService;
@@ -96,6 +98,7 @@ public class ClaimSubmitService {
     this.slaClock = slaClock;
     this.auditEventService = auditEventService;
     this.clock = clock;
+    this.decisionMetrics = decisionMetrics;
   }
 
   public Bundle submit(Bundle bundle, String clientId) {
@@ -364,6 +367,7 @@ public class ClaimSubmitService {
     storedClaim.setId(claimId);
     response.setId(responseId);
     response.setRequest(new Reference(claimId));
+    decisionMetrics.record(response);
     return recordDecision(storedClaim, response, payerReferences);
   }
 
