@@ -32,6 +32,7 @@ import io.github.samarthshubham.clinic.service.TokenService;
 import io.github.samarthshubham.clinic.service.TrendsService;
 import io.github.samarthshubham.clinic.service.VitalsService;
 import io.github.samarthshubham.clinic.service.dtr.DtrService;
+import io.github.samarthshubham.clinic.service.pas.CdexAttachmentService;
 import io.github.samarthshubham.clinic.service.pas.PasDecisionService;
 import io.github.samarthshubham.clinic.service.pas.PriorAuthService;
 import io.github.samarthshubham.clinic.support.TestAuth;
@@ -128,6 +129,11 @@ class AuthorizationMatrixTest {
           get("/api/directory?patientId=p1", CLINICAL_STAFF),
           get("/api/formulary?patientId=p1&drugName=metformin", CLINICAL_STAFF),
           get("/api/prior-auths?patientId=p1", CLINICAL_STAFF),
+          get("/api/alerts/a1/documents", CLINICAL_STAFF),
+          post(
+              "/api/alerts/a1/documents",
+              "{\"documents\":[{\"kind\":\"NOTE\",\"id\":\"e1\"}]}",
+              CLINICAL_STAFF),
           post(
               "/api/prior-auths",
               """
@@ -202,6 +208,7 @@ class AuthorizationMatrixTest {
   @MockitoBean private AlertService alertService;
   @MockitoBean private PasDecisionService pasDecisionService;
   @MockitoBean private PriorAuthService priorAuthService;
+  @MockitoBean CdexAttachmentService cdexAttachmentService;
   @MockitoBean private AuthService authService;
   @MockitoBean private CoverageService coverageService;
   @MockitoBean private DirectoryService directoryService;

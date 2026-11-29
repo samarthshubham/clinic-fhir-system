@@ -83,7 +83,9 @@ public class PriorAuthQueueService {
 
     List<PriorAuthQueueItem> items = new ArrayList<>();
     for (Claim claim : PageMapper.resources(page, Claim.class)) {
-      if (!claim.hasPatient() || claim.getPatient().getReferenceElement().isAbsolute()) {
+      if (CdexRequestService.requested(claim)
+          || !claim.hasPatient()
+          || claim.getPatient().getReferenceElement().isAbsolute()) {
         continue;
       }
       Patient patient = patients.get(claim.getPatient().getReferenceElement().getIdPart());
@@ -113,7 +115,7 @@ public class PriorAuthQueueService {
         claim, response, patient, expedited, deadline, slaClock.remaining(deadline, now));
   }
 
-  private static boolean isPended(ClaimResponse response) {
+  static boolean isPended(ClaimResponse response) {
     if (response.getStatus() != ClaimResponse.ClaimResponseStatus.ACTIVE) {
       return false;
     }

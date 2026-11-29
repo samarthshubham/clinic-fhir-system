@@ -93,7 +93,7 @@ public class PriorAuthReviewService {
     ClaimResponse updated = review.response().copy();
     List<AdjudicationComponent> pending = pendingActions(updated);
     String version = updated.getMeta().getVersionId();
-    if (pending.isEmpty() || version == null) {
+    if (pending.isEmpty() || version == null || CdexRequestService.requested(review.claim())) {
       throw new PriorAuthConflictException();
     }
 
@@ -153,8 +153,12 @@ public class PriorAuthReviewService {
         claim,
         response,
         !pendingActions(response).isEmpty(),
-        documentRequests.canRequest(claim, response),
-        documentRequests.requested(claim),
+        documentRequests.canRequest(claim, response)
+            && claim
+                    .getMeta()
+                    .getTag(CdexRequestService.DELIVERED_SYSTEM, CdexAttachmentService.RECEIVED)
+                == null,
+        CdexRequestService.requested(claim),
         questionnaires,
         documents,
         claim.getItem().stream().map(item -> adjudicator.rule(item.getProductOrService())).toList(),

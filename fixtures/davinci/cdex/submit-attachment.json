@@ -1,0 +1,106 @@
+{
+  "resourceType": "Parameters",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/us/davinci-cdex/StructureDefinition/cdex-parameters-submit-attachment"
+    ]
+  },
+  "parameter": [
+    {
+      "name": "TrackingId",
+      "valueIdentifier": {
+        "system": "http://praxishealthplan.example/fhir/identifier/document-request",
+        "value": "PHP-PA-00137-documents"
+      }
+    },
+    {
+      "name": "AttachTo",
+      "valueCode": "preauthorization"
+    },
+    {
+      "name": "PayerId",
+      "valueIdentifier": {
+        "system": "http://praxishealthplan.example/fhir/identifier/payer-id",
+        "value": "PHP01"
+      }
+    },
+    {
+      "name": "OrganizationId",
+      "valueIdentifier": {
+        "system": "http://hl7.org/fhir/sid/us-npi",
+        "value": "1987654328"
+      }
+    },
+    {
+      "name": "MemberId",
+      "valueIdentifier": {
+        "system": "http://praxishealthplan.example/fhir/identifier/member-id",
+        "value": "PHP-10003"
+      }
+    },
+    {
+      "name": "Attachment",
+      "part": [
+        {
+          "name": "Code",
+          "valueCodeableConcept": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "11506-3",
+                "display": "Progress note"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Content",
+          "resource": {
+            "resourceType": "DocumentReference",
+            "meta": {
+              "profile": [
+                "http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-documentreference"
+              ]
+            },
+            "status": "current",
+            "type": {
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "11506-3",
+                  "display": "Progress note"
+                }
+              ]
+            },
+            "category": [
+              {
+                "coding": [
+                  {
+                    "system": "http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category",
+                    "code": "clinical-note",
+                    "display": "Clinical Note"
+                  }
+                ]
+              }
+            ],
+            "subject": {
+              "identifier": {
+                "system": "http://praxishealthplan.example/fhir/identifier/member-id",
+                "value": "PHP-10003"
+              }
+            },
+            "content": [
+              {
+                "attachment": {
+                  "contentType": "text/plain",
+                  "data": "Rm9sbG93LXVwIGV4ZXJjaXNlIHJlcG9ydAoKRXhlcmNpc2Ugc3RvcHBlZCBmb3IgZmF0aWd1ZS4gU2ludXMgcmh5dGhtIHJlY292ZXJlZCBwcm9tcHRseS4=",
+                  "title": "Follow-up exercise report"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

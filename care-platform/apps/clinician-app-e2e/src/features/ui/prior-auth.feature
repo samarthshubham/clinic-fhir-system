@@ -18,11 +18,19 @@ Feature: Clinician prior authorization
     Then the test patient's Inbox entry says "Prior authorization approved"
     And the clinician app logged no errors during prior authorization
 
-  Scenario: A payer requests documents and the clinician sees the request
+  Scenario: The clinician sends requested documents and the payer can resume review
     Given the payer can validate a PAS request for a cardiac stress test
     And a Praxis Gold PPO member "cdex-member"
     And a test patient "pas"
     And the test patient has Praxis Gold PPO coverage as member "cdex-member"
+    And "clinician" creates "report" with POST "/api/diagnostic-reports":
+      """
+      {"patientId":"{patient}","title":"Follow-up exercise report","status":"final","issued":"{daysAgo:0}","conclusion":"Exercise stopped for fatigue. Sinus rhythm recovered promptly."}
+      """
+    And "clinician" creates "visit" with POST "/api/encounters":
+      """
+      {"patientId":"{patient}","visitDate":"{daysAgo:0}","reason":"Follow-up","status":"finished","note":"Reviewed the exercise report with the patient."}
+      """
     And I sign in to the clinician app as "clinician"
     When I open the test patient's chart
     And I place the order "Cardiac stress test" with CPT code "93015" in category "Procedure"
@@ -33,4 +41,7 @@ Feature: Clinician prior authorization
     Then the order "Cardiac stress test" shows prior authorization "Documents requested"
     When I open the clinician Inbox for the prior authorization decision
     Then the test patient's Inbox entry says "Prior authorization documents requested"
+    And the pending review is waiting on documents
+    When I send the diagnostic report and visit note from the request
+    Then the payer review is queued with both documents
     And the clinician app logged no errors during prior authorization

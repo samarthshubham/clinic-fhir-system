@@ -1,10 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatDialog } from '@angular/material/dialog';
+import { CpAttachmentDialogComponent } from './attachment-dialog.component';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import {
   catchError,
+  filter,
   forkJoin,
   map,
   mergeMap,
@@ -31,6 +34,8 @@ export interface InboxRow {
 })
 export class InboxComponent {
   private readonly alerts = inject(AlertService);
+  private readonly dialog = inject(MatDialog);
+  private readonly attach$ = new Subject<string>();
   private readonly patients = inject(PatientService);
   private readonly acknowledge$ = new Subject<string>();
 
@@ -44,6 +49,17 @@ export class InboxComponent {
   );
 
   constructor() {
+    this.attach$
+      .pipe(
+        switchMap((id) =>
+          this.dialog
+            .open(CpAttachmentDialogComponent, { data: id })
+            .afterClosed(),
+        ),
+        filter(Boolean),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.alerts.refresh());
     this.acknowledge$
       .pipe(
         mergeMap((id) =>
@@ -52,6 +68,10 @@ export class InboxComponent {
         takeUntilDestroyed(),
       )
       .subscribe();
+  }
+
+  attach(id: string): void {
+    this.attach$.next(id);
   }
 
   acknowledge(id: string): void {

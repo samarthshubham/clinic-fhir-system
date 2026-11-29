@@ -37,14 +37,24 @@
             [attr.datetime]="row.alert.raisedAt"
             >{{ row.alert.raisedAt | date: 'MMM d, h:mm a' }}</time
           >
-          <button
-            mat-stroked-button
-            type="button"
-            [attr.aria-label]="'Acknowledge alert for ' + row.patientName"
-            (click)="acknowledge(row.alert.id)"
-          >
-            Acknowledge
-          </button>
+          @if (row.alert.type === 'prior-auth-document-request') {
+            <button
+              mat-flat-button
+              type="button"
+              (click)="attach(row.alert.id)"
+            >
+              Attach documents
+            </button>
+          } @else {
+            <button
+              mat-stroked-button
+              type="button"
+              [attr.aria-label]="'Acknowledge alert for ' + row.patientName"
+              (click)="acknowledge(row.alert.id)"
+            >
+              Acknowledge
+            </button>
+          }
         </li>
       }
     </ul>

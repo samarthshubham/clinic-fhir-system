@@ -160,3 +160,75 @@ Then("the test patient's Inbox entry says {string}", (message: string) => {
 Then('the clinician app logged no errors during prior authorization', () => {
   cy.get('@priorAuthConsoleErrors').should('not.have.been.called');
 });
+
+function payerQueueAndDetails() {
+  return payerClaimId().then((claimId) =>
+    cy
+      .request<{ accessToken: string }>('POST', `${PAYER_API}/auth/login`, {
+        username: 'reviewer',
+        password: 'Reviewer#2026',
+      })
+      .then(({ body: { accessToken } }) => {
+        const headers = { Authorization: `Bearer ${accessToken}` };
+        return cy
+          .request<{
+            items: QueueItem[];
+          }>({ url: `${PAYER_API}/prior-auths?status=pended`, headers })
+          .then(({ body }) =>
+            cy
+              .request<{
+                documentsRequested: boolean;
+                attachments: { title: string }[];
+              }>({
+                url: `${PAYER_API}/prior-auths/${claimId}`,
+                headers,
+              })
+              .then((review) => ({
+                inQueue: body.items.some((item) => item.claimId === claimId),
+                review: review.body,
+              })),
+          );
+      }),
+  );
+}
+
+Then('the pending review is waiting on documents', () => {
+  payerQueueAndDetails().then(({ inQueue, review }) => {
+    expect(inQueue).to.equal(false);
+    expect(review.documentsRequested).to.equal(true);
+  });
+});
+
+When('I send the diagnostic report and visit note from the request', () => {
+  cy.intercept('POST', '/api/alerts/*/documents').as('sendDocuments');
+  cy.contains('li.inbox__item', 'Prior authorization documents requested')
+    .contains('button', 'Attach documents')
+    .click();
+  const dialog = () => cy.get('cp-attachment-dialog');
+  dialog().contains('mat-checkbox', 'Follow-up exercise report').click();
+  dialog().contains('mat-checkbox', 'Visit note').click();
+  dialog().contains('button', 'Send documents').click();
+  cy.wait('@sendDocuments', { responseTimeout: 40_000 }).then(
+    ({ response }) => {
+      expect(response?.statusCode, JSON.stringify(response?.body)).to.equal(
+        204,
+      );
+    },
+  );
+  dialog().should('not.exist');
+});
+
+Then('the payer review is queued with both documents', () => {
+  payerQueueAndDetails().then(({ inQueue, review }) => {
+    expect(inQueue).to.equal(true);
+    expect(review.documentsRequested).to.equal(false);
+    expect(review.attachments.map((attachment) => attachment.title)).to.include(
+      'Follow-up exercise report',
+    );
+    expect(
+      review.attachments.some((attachment) =>
+        attachment.title.startsWith('Visit note'),
+      ),
+    ).to.equal(true);
+  });
+});

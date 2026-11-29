@@ -19,7 +19,7 @@ public class CdexRequestService {
       "http://praxishealthplan.example/fhir/CodeSystem/pas-submitter";
   static final String DELIVERED_SYSTEM =
       "http://praxishealthplan.example/fhir/CodeSystem/cdex-delivery";
-  private static final String DELIVERED = "requested";
+  static final String DELIVERED = "requested";
   private static final String CLINIC_CLAIM_SYSTEM = "http://praxis.clinic/fhir/identifier/claim";
 
   private final IGenericClient fhir;
@@ -47,7 +47,8 @@ public class CdexRequestService {
   boolean canRequest(Claim claim, ClaimResponse response) {
     Identifier submittingProvider = claim.getProvider().getIdentifier();
     Identifier member = claim.getPatient().getIdentifier();
-    return delivery.enabled()
+    return claim.getMeta().getTag(DELIVERED_SYSTEM, CdexAttachmentService.RECEIVED) == null
+        && delivery.enabled()
         && !clinicNpi.isBlank()
         && !submissionUrl.isBlank()
         && claim.getMeta().getTag(SUBMITTER_SYSTEM, "clinic-api") != null
@@ -59,8 +60,9 @@ public class CdexRequestService {
         && claimIdentifier(claim) != null;
   }
 
-  boolean requested(Claim claim) {
-    return claim.getMeta().getTag(DELIVERED_SYSTEM, DELIVERED) != null;
+  static boolean requested(Claim claim) {
+    return claim.getMeta().getTag(DELIVERED_SYSTEM, DELIVERED) != null
+        && claim.getMeta().getTag(DELIVERED_SYSTEM, CdexAttachmentService.RECEIVED) == null;
   }
 
   void request(Claim claim, ClaimResponse response) {

@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.IdType;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Meta;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.PractitionerRole;
@@ -52,7 +53,10 @@ public class CdexTaskService {
     this.submissionUrl = submissionUrl;
   }
 
-  public StoredTask receive(Task task) {
+  AttachmentRequest attachmentRequest(Task task) {
+    if (task.getStatus() != Task.TaskStatus.REQUESTED) {
+      throw unmatched();
+    }
     var identifier =
         task.getIdentifier().stream()
             .filter(id -> hasCode(id.getType(), CDEX, "tracking-id"))
@@ -116,6 +120,23 @@ public class CdexTaskService {
             .documentRequestPatient(reason.getValue(), key, member.getValue(), provider.getValue())
             .orElseThrow(CdexTaskService::unmatched);
 
+    var attachmentCode =
+        task.getInput().stream()
+            .filter(input -> hasCode(input.getType(), PAS, "attachments-needed"))
+            .map(Task.ParameterComponent::getValue)
+            .filter(CodeableConcept.class::isInstance)
+            .map(CodeableConcept.class::cast)
+            .filter(concept -> hasCode(concept, "http://loinc.org", "11506-3"))
+            .findFirst()
+            .orElse(null);
+    return new AttachmentRequest(
+        patient, identifier.getFirst(), payer, provider, member, attachmentCode);
+  }
+
+  public StoredTask receive(Task task) {
+    var request = attachmentRequest(task);
+    String key = request.association().getValue();
+    String patient = request.patient();
     var transaction = new Bundle().setType(Bundle.BundleType.TRANSACTION);
     var received = task.copy();
     received.setIdElement(null);
@@ -187,6 +208,14 @@ public class CdexTaskService {
     return new InvalidTaskException(
         "The Task does not match a pending prior authorization at this clinic.");
   }
+
+  record AttachmentRequest(
+      String patient,
+      Identifier association,
+      Identifier payer,
+      Identifier provider,
+      Identifier member,
+      CodeableConcept code) {}
 
   public record StoredTask(String reference, boolean created) {}
 

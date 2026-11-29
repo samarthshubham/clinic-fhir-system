@@ -1,0 +1,25 @@
+{
+  "resourceType": "CodeSystem",
+  "id": "loinc-clinical-notes",
+  "url": "http://loinc.org",
+  "name": "PraxisDemoLoincClinicalNotes",
+  "title": "LOINC clinical note codes used by the Praxis demo",
+  "status": "active",
+  "experimental": true,
+  "publisher": "Praxis Health Plan (demo)",
+  "description": "The CDex progress-note code and its document scale, sourced from https://loinc.org/11506-3/.",
+  "caseSensitive": true,
+  "content": "fragment",
+  "property": [
+    { "code": "SCALE_TYP", "type": "code" }
+  ],
+  "concept": [
+    {
+      "code": "11506-3",
+      "display": "Progress note",
+      "property": [
+        { "code": "SCALE_TYP", "valueCode": "Doc" }
+      ]
+    }
+  ]
+}
