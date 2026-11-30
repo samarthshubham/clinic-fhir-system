@@ -245,7 +245,10 @@ describe('e2eTasks', () => {
     );
     expect(waitForFragmentLookups).toHaveBeenCalledWith(
       PAYER_HAPI,
-      expect.arrayContaining([expect.objectContaining({ id: 'x12-1525' })]),
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'x12-1525' }),
+        expect.objectContaining({ id: 'loinc-clinical-notes' }),
+      ]),
     );
     expect(seedPasDemoValueSets).toHaveBeenCalledWith(PAYER_HAPI);
     expect(seedPasDemoValueSets.mock.invocationCallOrder[0]).toBeGreaterThan(

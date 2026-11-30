@@ -230,6 +230,7 @@ export const e2eTasks = {
       [
         'claim-type',
         'CMSPlaceofServiceCodes',
+        'loinc-clinical-notes',
         'cpt',
         'x12-98',
         'x12-1069',

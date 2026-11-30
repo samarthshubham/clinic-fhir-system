@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -15,6 +16,10 @@ interface SeedCodeSystem extends FhirResource {
   }[];
 }
 
+const loinc = 'http://loinc.org';
+const documentTypes =
+  'http://hl7.org/fhir/us/core/ValueSet/us-core-documentreference-type';
+const usCoreRelease = '7.0.0';
 const icd10cm = 'http://hl7.org/fhir/sid/icd-10-cm';
 const sourceHash =
   'http://praxishealthplan.example/fhir/CodeSystem/seed-fragment-digest';
@@ -118,7 +123,7 @@ async function importSnapshot(
   base: string,
   system: string,
   version: string,
-  file: { name: string; data: string },
+  file: { name: string; data: string | Uint8Array<ArrayBuffer> },
 ) {
   const jsonHeaders = { 'Content-Type': 'application/fhir+json' };
   const op = base + '/CodeSystem/$hapi.fhir.upload-terminology.';
@@ -197,7 +202,10 @@ async function hasConcepts(
     )?.valueString;
     // During reindexing HAPI can cache a reference to its retired version.
     if (resolved?.startsWith('DELETED_')) return false;
-    if (resolved !== version)
+    if (
+      !resolved ||
+      (resolved !== version && (versioned || system.url !== loinc))
+    )
       throw new Error(
         `Terminology lookup resolved ${system.url}|${version}#${code} to ${resolved ?? 'no version'}`,
       );
@@ -294,6 +302,70 @@ async function addTag(url: string, system: string, code: string) {
   });
 }
 
+async function seedLoinc(base: string, source: SeedCodeSystem, digest: string) {
+  if (!source.version) throw new Error('A LOINC release is required');
+  const query = new URLSearchParams({
+    url: loinc,
+    _elements: 'id,name,version,meta',
+  });
+  const response = await checked(`${base}/CodeSystem?${query}`);
+  const search = (await response.json()) as {
+    entry?: { resource: TaggedResource & { name: string; version?: string } }[];
+  };
+  const id = `loinc-${source.version}`;
+  // A snapshot makes this version current. Preserve distributions installed independently.
+  const needsImport = !(search.entry ?? []).some(
+    ({ resource }) =>
+      resource.name !== source.name ||
+      (resource.id === id && installed(resource, digest, sourceHash)),
+  );
+  if (needsImport) {
+    const archive = execFileSync(
+      'python3',
+      [repoPath('terminology/loinc-distribution.py')],
+      {
+        input: JSON.stringify(source),
+      },
+    );
+    await importSnapshot(base, loinc, source.version, {
+      name: 'loinc.zip',
+      data: new Uint8Array(archive),
+    });
+  } else if (await documentBindingMatches(base, source)) {
+    return;
+  }
+  await refreshExpansion(base, documentTypes, usCoreRelease);
+  if (!(await documentBindingMatches(base, source)))
+    throw new Error(
+      'The US Core document type expansion does not match the LOINC scales',
+    );
+  if (needsImport) await addTag(`${base}/CodeSystem/${id}`, sourceHash, digest);
+}
+
+async function documentBindingMatches(base: string, source: SeedCodeSystem) {
+  for (const term of source.concept) {
+    const query = new URLSearchParams({
+      url: documentTypes,
+      valueSetVersion: usCoreRelease,
+      system: loinc,
+      code: term.code,
+    });
+    const response = await checked(`${base}/ValueSet/$validate-code?${query}`);
+    const result = (await response.json()) as {
+      parameter?: { name: string; valueBoolean?: boolean }[];
+    };
+    const belongs = term.property?.some(
+      (p) => p.code === 'SCALE_TYP' && p['valueString'] === 'Doc',
+    );
+    if (
+      result.parameter?.find((p) => p.name === 'result')?.valueBoolean !==
+      belongs
+    )
+      return false;
+  }
+  return true;
+}
+
 export async function seedTerminology(base: string, fragment: SeedCodeSystem) {
   const { concept, ...metadata } = fragment;
   if (!concept?.length)
@@ -309,6 +381,7 @@ export async function seedTerminology(base: string, fragment: SeedCodeSystem) {
     throw new Error(
       'Expected a fragment or versioned complete CodeSystem: ' + fragment.id,
     );
+  if (fragment.url === loinc) return seedLoinc(base, fragment, digest);
   const version = fragment.version ?? 'praxis-demo';
   // The HAPI ICD-10-CM importer assigns this ID when staging its native index.
   const id = fragment.url === icd10cm ? 'icd-10-cm-' + version : fragment.id;
@@ -395,14 +468,21 @@ async function expandFormularyValueSet(
       },
     }),
   });
+  await refreshExpansion(base, url, formularyRelease);
+}
+
+async function refreshExpansion(base: string, url: string, version: string) {
   const job = await checked(base + '/ValueSet/$invalidate-expansion', {
     method: 'POST',
-    headers: { ...jsonHeaders, Prefer: 'respond-async' },
+    headers: {
+      'Content-Type': 'application/fhir+json',
+      Prefer: 'respond-async',
+    },
     body: JSON.stringify({
       resourceType: 'Parameters',
       parameter: [
         { name: 'url', valueUri: url },
-        { name: 'version', valueCode: formularyRelease },
+        { name: 'version', valueCode: version },
       ],
     }),
   });

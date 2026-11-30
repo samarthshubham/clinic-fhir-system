@@ -7,19 +7,37 @@
   "status": "active",
   "experimental": true,
   "publisher": "Praxis Health Plan (demo)",
-  "description": "The CDex progress-note code and its document scale, sourced from https://loinc.org/11506-3/.",
+  "description": "Demo subset of LOINC 2.82. Progress Note (https://loinc.org/11506-3/) has document scale. Systolic blood pressure (https://loinc.org/8480-6/) has quantitative scale.",
   "caseSensitive": true,
   "content": "fragment",
   "property": [
-    { "code": "SCALE_TYP", "type": "code" }
+    {
+      "code": "SCALE_TYP",
+      "type": "string"
+    }
   ],
   "concept": [
     {
       "code": "11506-3",
-      "display": "Progress note",
+      "display": "Progress Note",
       "property": [
-        { "code": "SCALE_TYP", "valueCode": "Doc" }
+        {
+          "code": "SCALE_TYP",
+          "valueString": "Doc"
+        }
+      ]
+    },
+    {
+      "code": "8480-6",
+      "display": "Systolic blood pressure",
+      "property": [
+        {
+          "code": "SCALE_TYP",
+          "valueString": "Qn"
+        }
       ]
     }
-  ]
+  ],
+  "version": "2.82",
+  "copyright": "LOINC is copyright Regenstrief Institute, Inc. and the LOINC Committee. See https://loinc.org/license/."
 }
