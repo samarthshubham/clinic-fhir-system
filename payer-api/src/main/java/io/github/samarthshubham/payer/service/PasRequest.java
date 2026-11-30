@@ -2,6 +2,7 @@ package io.github.samarthshubham.payer.service;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
+import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import io.github.samarthshubham.payer.mapper.MemberMapper;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,6 +17,7 @@ import org.hl7.fhir.r4.model.DocumentReference;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Organization;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.PractitionerRole;
 import org.hl7.fhir.r4.model.Quantity;
@@ -62,6 +64,7 @@ final class PasRequest {
       throw new InvalidRequestException(
           "The Claim's focal insurance must reference a Coverage in the bundle");
     }
+    request.requireDocumentSubjects();
     return request;
   }
 
@@ -212,6 +215,35 @@ final class PasRequest {
         .filter(entry -> entry.getResource() instanceof DocumentReference)
         .distinct()
         .toList();
+  }
+
+  private void requireDocumentSubjects() {
+    var claimPatient = entry(claim().getPatient()).orElse(null);
+    for (var entry : documentEntries()) {
+      var document = (DocumentReference) entry.getResource();
+      Reference subject = document.getSubject();
+      boolean samePatient =
+          subject.hasReference()
+              ? entry(subject).filter(candidate -> candidate == claimPatient).isPresent()
+              : claimPatient != null
+                  && claimPatient.getResource() instanceof Patient patient
+                  && subject.hasIdentifier()
+                  && subject.getIdentifier().hasSystem()
+                  && subject.getIdentifier().hasValue()
+                  && patient.getIdentifier().stream()
+                      .anyMatch(
+                          identifier ->
+                              identifier
+                                      .getSystemElement()
+                                      .equalsDeep(subject.getIdentifier().getSystemElement())
+                                  && identifier
+                                      .getValueElement()
+                                      .equalsDeep(subject.getIdentifier().getValueElement()));
+      if (!samePatient) {
+        throw new UnprocessableEntityException(
+            "A submitted document must belong to the Claim patient");
+      }
+    }
   }
 
   /** The first answer to each linkId across the bundle's QuestionnaireResponses, as text. */

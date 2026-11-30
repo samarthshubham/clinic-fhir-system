@@ -73,6 +73,29 @@ class PasBundleBuilderTest {
   }
 
   @Test
+  void unsolicitedAttachmentsMatchTheGoldenPasBundle() {
+    var input = mri();
+    var withDocuments =
+        new PasBundleBuilder.Request(
+            input.order(),
+            input.patient(),
+            input.coverage(),
+            input.practitioner(),
+            input.requestor(),
+            input.insurer(),
+            input.response(),
+            input.documentationAuthors(),
+            List.of(
+                new PasClinicalDocuments.Content(
+                    "Visit note", "Walking tolerance improved after the home exercise review."),
+                new PasClinicalDocuments.Content(
+                    "Imaging follow-up",
+                    "Progress note\n\nDiagnostic report: Imaging follow-up\n\nConclusion recorded in the chart: No interval change.")));
+
+    assertMatchesGolden(build(withDocuments), "pas/request-mri-with-documents.json");
+  }
+
+  @Test
   void retriesKeepTheSameClaimIdentifierAndDifferentOrdersGetDifferentIdentifiers() {
     PasBundleBuilder.Request input = mri();
 
@@ -130,6 +153,7 @@ class PasBundleBuilderTest {
             input.requestor(),
             input.insurer(),
             null,
+            List.of(),
             List.of());
 
     Bundle bundle = build(noDocumentation);
@@ -259,6 +283,7 @@ class PasBundleBuilderTest {
             input.requestor(),
             input.insurer(),
             null,
+            List.of(),
             List.of());
 
     assertThatThrownBy(() -> build(missing))
@@ -373,7 +398,7 @@ class PasBundleBuilderTest {
         .setValue(4);
 
     return new PasBundleBuilder.Request(
-        order, patient, coverage, practitioner, requestor, insurer, response, List.of());
+        order, patient, coverage, practitioner, requestor, insurer, response, List.of(), List.of());
   }
 
   private static Arguments invalid(Consumer<PasBundleBuilder.Request> change, String error) {

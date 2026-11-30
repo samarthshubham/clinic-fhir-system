@@ -1,5 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NonNullableFormBuilder,
@@ -23,6 +28,11 @@ import {
   PriorAuthService,
 } from '@features/dashboard/prior-auth.service';
 
+import {
+  CpDocumentPickerComponent,
+  DocumentSelection,
+} from '@shared/cp-document-picker/cp-document-picker.component';
+
 type SubmitState =
   | { status: 'idle' | 'saving' }
   | { status: 'error'; message: string };
@@ -38,6 +48,7 @@ const X12_SERVICE_TYPES = 'https://codesystem.x12.org/005010/1365';
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    CpDocumentPickerComponent,
   ],
   templateUrl: './cp-prior-auth-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,6 +73,12 @@ export class CpPriorAuthDialogComponent {
     diagnosis: '',
   });
 
+  protected readonly selectedDocuments = signal<DocumentSelection[]>([]);
+  protected readonly documents = toSignal(
+    this.priorAuths
+      .documentChoices(this.order.id)
+      .pipe(catchError(() => of(null))),
+  );
   protected readonly x12ServiceTypes = X12_SERVICE_TYPES;
   protected readonly state = toSignal(
     this.submit$.pipe(
@@ -104,6 +121,7 @@ export class CpPriorAuthDialogComponent {
             },
           ]
         : [],
+      documents: this.selectedDocuments(),
     });
   }
 

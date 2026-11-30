@@ -10,13 +10,18 @@ import static org.mockito.Mockito.when;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
+import io.github.samarthshubham.clinic.dto.CdexAttachmentRequest.Selection;
+import io.github.samarthshubham.clinic.dto.CdexDocument.Kind;
 import io.github.samarthshubham.clinic.exception.PasRequestException;
+import io.github.samarthshubham.clinic.exception.ReferenceValidationException;
 import io.github.samarthshubham.clinic.service.CrdService;
 import io.github.samarthshubham.clinic.service.PatientService;
 import io.github.samarthshubham.clinic.service.PractitionerService;
 import io.github.samarthshubham.clinic.service.ServiceRequestService;
 import io.github.samarthshubham.clinic.service.dtr.DtrService;
+import java.util.List;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
@@ -49,6 +54,7 @@ class PasRequestServiceTest {
           crd,
           dtr,
           new PasBundleBuilder(fhir),
+          new PasClinicalDocuments(fhirClient),
           requestorId);
 
   @BeforeEach
@@ -78,7 +84,7 @@ class PasRequestServiceTest {
     input.response().setAuthor(new Reference("Practitioner/doc-author"));
     when(practitioners.findPractitioner("doc-author")).thenReturn(author);
 
-    Bundle bundle = service.build(orderId, billing());
+    Bundle bundle = service.build(orderId, billing(), List.of());
 
     assertThat(bundle.getEntry())
         .anySatisfy(
@@ -97,9 +103,25 @@ class PasRequestServiceTest {
   }
 
   @Test
+  void rejectsDocumentsThatBelongToAnotherPatient() {
+    var report =
+        new DiagnosticReport()
+            .setSubject(new Reference("Patient/other"))
+            .setStatus(DiagnosticReport.DiagnosticReportStatus.FINAL)
+            .setConclusion("No acute findings");
+    when(fhirClient.read().resource(DiagnosticReport.class).withId("report-1").execute())
+        .thenReturn(report);
+
+    assertThatThrownBy(
+            () ->
+                service.build(orderId, billing(), List.of(new Selection(Kind.REPORT, "report-1"))))
+        .isInstanceOf(ReferenceValidationException.class);
+  }
+
+  @Test
   void requiresTheOrderToIdentifyAPractitioner() {
     input.order().setRequester(null);
-    assertThatThrownBy(() -> service.build(orderId, billing()))
+    assertThatThrownBy(() -> service.build(orderId, billing(), List.of()))
         .isInstanceOf(PasRequestException.class)
         .hasMessageContaining("ordering Practitioner with an NPI");
   }
@@ -107,7 +129,7 @@ class PasRequestServiceTest {
   @Test
   void rejectsSubmissionWhenCoverageIsForAnotherPayer() {
     when(crd.activeCoverageWithPayer(patientId)).thenReturn(null);
-    assertThatThrownBy(() -> service.build(orderId, billing()))
+    assertThatThrownBy(() -> service.build(orderId, billing(), List.of()))
         .isInstanceOf(PasRequestException.class)
         .hasMessageContaining("active coverage with the configured payer");
   }
@@ -117,7 +139,7 @@ class PasRequestServiceTest {
     when(fhirClient.read().resource(Organization.class).withId(requestorId).execute())
         .thenThrow(new ResourceNotFoundException("Organization/" + requestorId));
 
-    assertThatThrownBy(() -> service.build(orderId, billing()))
+    assertThatThrownBy(() -> service.build(orderId, billing(), List.of()))
         .isInstanceOf(PasRequestException.class)
         .hasMessageContaining("both the clinic and payer Organizations");
   }
@@ -126,7 +148,7 @@ class PasRequestServiceTest {
   void requiresAnNpiForTheSubmittingClinic() {
     input.requestor().getIdentifier().clear();
 
-    assertThatThrownBy(() -> service.build(orderId, billing()))
+    assertThatThrownBy(() -> service.build(orderId, billing(), List.of()))
         .isInstanceOf(PasRequestException.class)
         .hasMessageContaining("submitting clinic must have an NPI");
   }

@@ -129,6 +129,7 @@ class AuthorizationMatrixTest {
           get("/api/directory?patientId=p1", CLINICAL_STAFF),
           get("/api/formulary?patientId=p1&drugName=metformin", CLINICAL_STAFF),
           get("/api/prior-auths?patientId=p1", CLINICAL_STAFF),
+          get("/api/prior-auths/sr1/documents", CLINICAL_STAFF),
           get("/api/alerts/a1/documents", CLINICAL_STAFF),
           post(
               "/api/alerts/a1/documents",

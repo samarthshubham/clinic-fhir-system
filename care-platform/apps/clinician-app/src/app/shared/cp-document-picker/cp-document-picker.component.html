@@ -1,0 +1,23 @@
+@if (choices(); as documents) {
+  @if (documents.length) {
+    <p>Select up to 10 documents to send to the payer.</p>
+    @for (choice of documents; track choice.kind + choice.id) {
+      <div>
+        <mat-checkbox
+          [disabled]="
+            disabled() || (selected().length >= 10 && !isSelected(choice))
+          "
+          [checked]="isSelected(choice)"
+          (change)="toggle(choice, $event.checked)"
+          >{{ choice.title }}</mat-checkbox
+        >
+      </div>
+    }
+  } @else {
+    <p>This patient has no finalized reports or visit notes to attach.</p>
+  }
+} @else if (choices() === null) {
+  <p role="alert">Could not load available documents.</p>
+} @else {
+  <p role="status">Loading available documents…</p>
+}

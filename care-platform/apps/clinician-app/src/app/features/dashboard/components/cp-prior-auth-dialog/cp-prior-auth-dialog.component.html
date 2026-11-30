@@ -44,6 +44,12 @@
         <input matInput formControlName="diagnosis" />
       </mat-form-field>
     </div>
+    <h3>Supporting documents (optional)</h3>
+    <cp-document-picker
+      [choices]="documents()"
+      [(selected)]="selectedDocuments"
+      [disabled]="state().status === 'saving'"
+    />
     @if (state(); as current) {
       @if (current.status === 'error') {
         <p role="alert">{{ current.message }}</p>

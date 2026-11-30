@@ -52,7 +52,9 @@ describe('CpAttachmentDialogComponent', () => {
   it('shows a retryable error after failed delivery', () => {
     const note = { kind: 'NOTE' as const, id: 'visit-2', title: 'Visit note' };
     http.expectOne({ method: 'GET', url }).flush([note]);
-    fixture.componentInstance.toggle(note, true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLInputElement>('mat-checkbox input')!.click();
     fixture.componentInstance.submit();
     http.expectOne({ method: 'POST', url }).flush(null, {
       status: 503,

@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.samarthshubham.clinic.client.PasSubmitClient;
+import io.github.samarthshubham.clinic.dto.CdexAttachmentRequest.Selection;
+import io.github.samarthshubham.clinic.dto.CdexDocument.Kind;
 import io.github.samarthshubham.clinic.dto.PriorAuthRequest;
 import io.github.samarthshubham.clinic.dto.PriorAuthRequest.BillingCode;
 import io.github.samarthshubham.clinic.dto.PriorAuthResponse;
@@ -35,21 +37,23 @@ class PriorAuthServiceTest {
   void submitsTheSavedOrderWithBillingThenTracksThePayerDecision() {
     Bundle bundle = new Bundle();
     ClaimResponse initial = new ClaimResponse();
-    when(requests.build(eq("order-1"), any())).thenReturn(bundle);
+    when(requests.build(eq("order-1"), any(), any())).thenReturn(bundle);
     when(payer.submit(bundle)).thenReturn(initial);
     when(decisions.track(bundle, initial)).thenReturn(pended);
+    var documents = List.of(new Selection(Kind.NOTE, "visit-1"));
     var request =
         new PriorAuthRequest(
             "order-1",
             new BillingCode("http://www.ama-assn.org/go/cpt", "93015"),
             "11",
             "1",
-            List.of(new BillingCode("http://hl7.org/fhir/sid/icd-10-cm", "R00.0")));
+            List.of(new BillingCode("http://hl7.org/fhir/sid/icd-10-cm", "R00.0")),
+            documents);
 
     assertThat(service.submit(request)).isEqualTo(pended);
 
     var billing = ArgumentCaptor.forClass(PasBundleBuilder.Billing.class);
-    verify(requests).build(eq("order-1"), billing.capture());
+    verify(requests).build(eq("order-1"), billing.capture(), eq(documents));
     assertThat(billing.getValue().placeOfService()).isEqualTo("11");
     assertThat(billing.getValue().category().getSystem())
         .isEqualTo("https://codesystem.x12.org/005010/1365");
@@ -65,7 +69,7 @@ class PriorAuthServiceTest {
     var approved = new PriorAuthResponse("order-1", Status.APPROVED, "PA-1", null, null);
     when(decisions.findByOrder("order-1")).thenReturn(Optional.of(approved));
 
-    assertThat(service.submit(new PriorAuthRequest("order-1", null, "11", "1", null)))
+    assertThat(service.submit(new PriorAuthRequest("order-1", null, "11", "1", null, null)))
         .isEqualTo(approved);
 
     verifyNoInteractions(requests, payer);
@@ -74,10 +78,11 @@ class PriorAuthServiceTest {
   @Test
   void aFailedSubmitDoesNotSaveAnUnconfirmedDecision() {
     var bundle = new Bundle();
-    when(requests.build(eq("order-1"), any())).thenReturn(bundle);
+    when(requests.build(eq("order-1"), any(), any())).thenReturn(bundle);
     when(payer.submit(bundle)).thenThrow(new PasSubmissionUnavailableException("offline"));
 
-    assertThatThrownBy(() -> service.submit(new PriorAuthRequest("order-1", null, "11", "1", null)))
+    assertThatThrownBy(
+            () -> service.submit(new PriorAuthRequest("order-1", null, "11", "1", null, null)))
         .isInstanceOf(PasSubmissionUnavailableException.class);
 
     verify(decisions).findByOrder("order-1");

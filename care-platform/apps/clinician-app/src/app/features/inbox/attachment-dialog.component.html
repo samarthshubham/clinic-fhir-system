@@ -1,27 +1,10 @@
 <h2 mat-dialog-title>Attach documents</h2>
 <mat-dialog-content>
-  @if (choices() === undefined) {
-    <p role="status">Loading available documents…</p>
-  } @else if (choices() === null) {
-    <p role="alert">Could not load documents for this request.</p>
-  } @else if (!choices()!.length) {
-    <p>This patient has no finalized reports or visit notes to attach.</p>
-  } @else {
-    <p>Select up to 10 documents to send to the payer.</p>
-    @for (choice of choices(); track choice.kind + choice.id) {
-      <div>
-        <mat-checkbox
-          [disabled]="
-            result() === 'sending' ||
-            (selected().length >= 10 && !selected().includes(choice))
-          "
-          [checked]="selected().includes(choice)"
-          (change)="toggle(choice, $event.checked)"
-          >{{ choice.title }}</mat-checkbox
-        >
-      </div>
-    }
-  }
+  <cp-document-picker
+    [choices]="choices()"
+    [(selected)]="selected"
+    [disabled]="result() === 'sending'"
+  />
   @if (result() === 'error') {
     <p role="alert">Document delivery could not be confirmed. Try again.</p>
   }

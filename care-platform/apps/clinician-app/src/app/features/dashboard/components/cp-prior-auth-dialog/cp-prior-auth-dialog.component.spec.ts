@@ -18,6 +18,9 @@ describe('CpPriorAuthDialogComponent', () => {
   };
   let fixture: ComponentFixture<CpPriorAuthDialogComponent>;
   let submit: ReturnType<typeof vi.fn>;
+  const documentChoices = vi.fn(() =>
+    of([{ kind: 'NOTE' as const, id: 'visit-1', title: 'Visit note' }]),
+  );
   let close: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
@@ -31,7 +34,7 @@ describe('CpPriorAuthDialogComponent', () => {
           useValue: { id: 'order-1', code: 'Cardiac stress test' },
         },
         { provide: MatDialogRef, useValue: { close } },
-        { provide: PriorAuthService, useValue: { submit } },
+        { provide: PriorAuthService, useValue: { submit, documentChoices } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(CpPriorAuthDialogComponent);
@@ -59,11 +62,25 @@ describe('CpPriorAuthDialogComponent', () => {
       service: { system: 'http://www.ama-assn.org/go/cpt', code: '93015' },
       serviceCategory: '1',
       placeOfService: '11',
+      documents: [],
       diagnoses: [
         { system: 'http://hl7.org/fhir/sid/icd-10-cm', code: 'R00.0' },
       ],
     });
     expect(close).toHaveBeenCalledWith(response);
+  });
+
+  it('loads the order’s documents and submits only the selected references', () => {
+    expect(documentChoices).toHaveBeenCalledWith('order-1');
+    type('placeOfService', '11');
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLInputElement>('mat-checkbox input')!.click();
+    fixture.componentInstance.submit();
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        documents: [{ kind: 'NOTE', id: 'visit-1' }],
+      }),
+    );
   });
 
   it('keeps one submission in flight and shows a payer error for retry', async () => {

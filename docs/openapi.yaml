@@ -951,12 +951,48 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          description: A selected document is unavailable for this order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: The payer response could not be confirmed
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /api/prior-auths/{orderId}/documents:
+    get:
+      tags: [Prior Authorizations]
+      summary: List documents the clinician may attach to a saved order
+      description: Requires `priorauth:write` (ADMIN, CLINICIAN).
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9.-]{1,64}$'
+      responses:
+        '200':
+          description: Finalized diagnostic report summaries and visit notes for the order's patient
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CdexDocument'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   # ── Coverages ─────────────────────────────────────────────────────────────
 
@@ -2578,6 +2614,12 @@ components:
           description: Optional ICD-10-CM codings
           items:
             $ref: '#/components/schemas/PriorAuthBillingCode'
+        documents:
+          type: array
+          description: Optional chart document selections for the order's patient
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/CdexDocumentSelection'
 
     PriorAuthBillingCode:
       type: object

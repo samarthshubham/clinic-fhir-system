@@ -45,3 +45,21 @@ Feature: Clinician prior authorization
     When I send the diagnostic report and visit note from the request
     Then the payer review is queued with both documents
     And the clinician app logged no errors during prior authorization
+
+  Scenario: Supporting documents reach the review screen with the initial request
+    Given the payer can validate a PAS request for a cardiac stress test
+    And a Praxis Gold PPO member "pas-documents-member"
+    And a test patient "pas"
+    And the test patient has Praxis Gold PPO coverage as member "pas-documents-member"
+    And "clinician" creates "visit" with POST "/api/encounters":
+      """
+      {"patientId":"{patient}","visitDate":"{daysAgo:0}","reason":"Follow-up","status":"finished","note":"Discussed pacing exercise while awaiting the stress test."}
+      """
+    And I sign in to the clinician app as "clinician"
+    When I open the test patient's chart
+    And I place the order "Cardiac stress test" with CPT code "93015" in category "Procedure"
+    And I close the order dialog
+    And I submit prior authorization for "Cardiac stress test" in place of service "11" with document "Visit note"
+    Then the order "Cardiac stress test" shows prior authorization "Pended"
+    And the clinician app logged no errors during prior authorization
+    And the payer review screen shows the submitted document "Visit note"

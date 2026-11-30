@@ -1,5 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import type {
+  DocumentChoice,
+  DocumentSelection,
+} from '@shared/cp-document-picker/cp-document-picker.component';
 
 export type PriorAuthStatus =
   | 'SUBMITTED'
@@ -39,6 +43,7 @@ export interface PriorAuthRequest {
   placeOfService: string;
   serviceCategory: string;
   diagnoses: BillingCode[];
+  documents?: DocumentSelection[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -49,6 +54,12 @@ export class PriorAuthService {
     return this.http.get<PriorAuthResponse[]>('/api/prior-auths', {
       params: { patientId },
     });
+  }
+
+  documentChoices(orderId: string) {
+    return this.http.get<DocumentChoice[]>(
+      `/api/prior-auths/${encodeURIComponent(orderId)}/documents`,
+    );
   }
 
   submit(request: PriorAuthRequest) {

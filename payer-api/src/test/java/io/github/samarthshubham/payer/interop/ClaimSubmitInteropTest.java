@@ -37,6 +37,7 @@ import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.DocumentReference;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
@@ -106,6 +107,56 @@ class ClaimSubmitInteropTest {
     assertThat(payerHapi.lastSearchCriteria(Coverage.class))
         .contains(
             "identifier=http://praxishealthplan.example/fhir/identifier/member-id|" + memberId);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void acceptsUnsolicitedDocumentsWithTheClaimAndStoresThemInTheSameTransaction(
+      boolean identifierOnly) {
+    givenActiveMember("member-sandra");
+    Bundle request = fixture(Bundle.class, "pas/request-mri-with-documents.json");
+    if (identifierOnly) {
+      var identifier = resource(request, Patient.class).getIdentifierFirstRep().copy();
+      resource(request, DocumentReference.class)
+          .setSubject(new Reference().setIdentifier(identifier));
+    }
+
+    Bundle response = submit(request);
+
+    assertThat(resource(response, ClaimResponse.class).getDisposition())
+        .isEqualTo(
+            resource(fixture(Bundle.class, "pas/response-denied.json"), ClaimResponse.class)
+                .getDisposition());
+    Bundle transaction = payerHapi.transactions().getFirst();
+    Claim stored = resource(transaction, Claim.class);
+    var documents =
+        transaction.getEntry().stream()
+            .filter(entry -> entry.getResource() instanceof DocumentReference)
+            .toList();
+    assertThat(documents)
+        .hasSize(2)
+        .allSatisfy(
+            entry -> {
+              var document = (DocumentReference) entry.getResource();
+              assertThat(document.getSubject().getReference()).isEqualTo("Patient/member-sandra");
+              assertThat(document.getContentFirstRep().getAttachment().hasData()).isTrue();
+              assertThat(stored.getSupportingInfo())
+                  .anySatisfy(
+                      info ->
+                          assertThat(((Reference) info.getValue()).getReference())
+                              .isEqualTo(entry.getFullUrl()));
+            });
+  }
+
+  @Test
+  void rejectsAClaimWithAnotherPatientsDocumentBeforeWritingEvidence() {
+    Bundle request = fixture(Bundle.class, "pas/request-mri-with-documents.json");
+    resource(request, DocumentReference.class).setSubject(new Reference("Patient/another-patient"));
+
+    assertThatThrownBy(() -> submit(request))
+        .isInstanceOf(ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException.class)
+        .hasMessageContaining("must belong to the Claim patient");
+    assertThat(payerHapi.transactions()).isEmpty();
   }
 
   @ParameterizedTest
