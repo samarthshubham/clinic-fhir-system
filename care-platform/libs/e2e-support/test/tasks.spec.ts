@@ -247,6 +247,7 @@ describe('e2eTasks', () => {
       PAYER_HAPI,
       expect.arrayContaining([
         expect.objectContaining({ id: 'x12-1525' }),
+        expect.objectContaining({ id: 'x12-755' }),
         expect.objectContaining({ id: 'loinc-clinical-notes' }),
       ]),
     );

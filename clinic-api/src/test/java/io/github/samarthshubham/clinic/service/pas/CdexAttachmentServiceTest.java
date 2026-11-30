@@ -24,6 +24,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DiagnosticReport;
+import org.hl7.fhir.r4.model.DocumentReference;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Flag;
 import org.hl7.fhir.r4.model.Identifier;
@@ -114,9 +115,18 @@ class CdexAttachmentServiceTest {
 
     var sent = ArgumentCaptor.forClass(Parameters.class);
     verify(payer).submit(sent.capture());
+    var files =
+        sent.getValue().getParameter().stream()
+            .filter(p -> "Attachment".equals(p.getName()))
+            .map(p -> (DocumentReference) p.getPart().get(1).getResource())
+            .toList();
+    assertThat(files).hasSize(2);
     assertThat(
-            sent.getValue().getParameter().stream().filter(p -> "Attachment".equals(p.getName())))
-        .hasSize(2);
+            new String(
+                files.getFirst().getContentFirstRep().getAttachment().getData(),
+                java.nio.charset.StandardCharsets.UTF_8))
+        .startsWith("Progress note")
+        .contains("Conclusion recorded in the chart: No acute findings");
     var completed = ArgumentCaptor.forClass(Task.class);
     verify(fhir.update()).resource(completed.capture());
     assertThat(completed.getValue().getStatus()).isEqualTo(Task.TaskStatus.COMPLETED);

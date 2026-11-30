@@ -602,6 +602,14 @@ It holds **references only**: no names and no reading values. A reading is store
 ### POST /api/alerts/{id}/acknowledge
 Requires `alert:write`. Sets the Flag to `inactive` and closes `period.end`. Returns the updated `AlertResponse`. Acknowledging an already inactive alert changes nothing. An unknown id → `404`.
 
+### GET /api/alerts/{id}/documents
+
+Requires `priorauth:write` (ADMIN, CLINICIAN). Returns eligible finalized diagnostic report summaries and visit notes for the patient on the prior authorization document request. Each item has `kind` (`REPORT` or `NOTE`), a chart resource `id`, and `title`.
+
+### POST /api/alerts/{id}/documents
+
+Requires `priorauth:write` (ADMIN, CLINICIAN). Pass one to ten selections in `documents`, each with `kind` and `id`. The clinic sends the selected content to the payer. Returns `204` after the payer confirms receipt and the clinic closes the request. A missing request or record yields `404`, an unavailable request yields `409`, and an ineligible selection yields `422`.
+
 ---
 
 ## Error Response

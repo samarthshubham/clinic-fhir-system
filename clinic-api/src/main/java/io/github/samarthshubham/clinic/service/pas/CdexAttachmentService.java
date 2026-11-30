@@ -130,7 +130,13 @@ public class CdexAttachmentService {
             || report.getStatus() == DiagnosticReport.DiagnosticReportStatus.CORRECTED)) {
       String title = report.getCode().hasText() ? report.getCode().getText() : "Diagnostic report";
       return document(
-          Kind.REPORT, report.getIdPart(), title, title + "\n\n" + report.getConclusion());
+          Kind.REPORT,
+          report.getIdPart(),
+          title,
+          "Progress note\n\nDiagnostic report: "
+              + title
+              + "\n\nConclusion recorded in the chart: "
+              + report.getConclusion());
     }
     if (resource instanceof Encounter encounter
         && samePatient(encounter.getSubject(), patient)

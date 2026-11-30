@@ -127,6 +127,16 @@ describe('AlertService', () => {
     expect(pages.map((p) => p?.total)).toEqual([1, 0]);
   });
 
+  it('fetches active alerts immediately when refreshed', () => {
+    const pages = collect(service.activeAlerts$);
+    expectPoll().flush(page('a1'));
+
+    service.refresh();
+    expectPoll().flush(page());
+
+    expect(pages.map((p) => p?.total)).toEqual([1, 0]);
+  });
+
   it('should count alerts that were not there on the previous poll', () => {
     const counts = collect(service.newAlertCount$);
 

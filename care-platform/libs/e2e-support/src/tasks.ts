@@ -232,6 +232,7 @@ export const e2eTasks = {
         'CMSPlaceofServiceCodes',
         'loinc-clinical-notes',
         'cpt',
+        'x12-755',
         'x12-98',
         'x12-1069',
         'x12-1322',

@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { BehaviorSubject, filter, of, throwError } from 'rxjs';
+import { BehaviorSubject, filter, of, Subject, throwError } from 'rxjs';
 import { AlertPage, AlertResponse } from '@core/alert.models';
 import { AlertService } from '@core/alert.service';
 import { PatientService } from '@features/patients/services/patient.service';
+import { CpAttachmentDialogComponent } from './attachment-dialog.component';
 import { InboxComponent } from './inbox.component';
 
 function alert(id: string, patientId: string | null): AlertResponse {
@@ -17,14 +19,29 @@ function alert(id: string, patientId: string | null): AlertResponse {
   };
 }
 
+function documentRequest(): AlertResponse {
+  return {
+    ...alert('request-4827', 'p1'),
+    observationId: null,
+    type: 'prior-auth-document-request',
+    reason: 'Prior authorization documents requested',
+  };
+}
+
 describe('InboxComponent', () => {
   let alerts: BehaviorSubject<AlertPage | null | undefined>;
   let acknowledge: ReturnType<typeof vi.fn>;
+  let refresh: ReturnType<typeof vi.fn>;
+  let openDialog: ReturnType<typeof vi.fn>;
+  let closed: Subject<boolean | undefined>;
   let getPatient: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     alerts = new BehaviorSubject<AlertPage | null | undefined>(undefined);
     acknowledge = vi.fn(() => of(alert('a1', 'p1')));
+    refresh = vi.fn();
+    closed = new Subject();
+    openDialog = vi.fn(() => ({ afterClosed: () => closed }));
     getPatient = vi.fn((id: string) =>
       id === 'p1'
         ? of({ id, firstName: 'Tony', lastName: 'Stark' })
@@ -39,8 +56,10 @@ describe('InboxComponent', () => {
           useValue: {
             activeAlerts$: alerts.pipe(filter((page) => page !== undefined)),
             acknowledge,
+            refresh,
           },
         },
+        { provide: MatDialog, useValue: { open: openDialog } },
         { provide: PatientService, useValue: { getPatient } },
       ],
     }).compileComponents();
@@ -96,18 +115,12 @@ describe('InboxComponent', () => {
   });
 
   it('shows the document request and the chart link', async () => {
-    alerts.next({
-      items: [
-        {
-          ...alert('request-4827', 'p1'),
-          observationId: null,
-          type: 'prior-auth-document-request',
-          reason: 'Prior authorization documents requested',
-        },
-      ],
-      total: 1,
-    });
+    alerts.next({ items: [documentRequest()], total: 1 });
     const fixture = await render();
+    const button: HTMLButtonElement =
+      fixture.nativeElement.querySelector('button');
+    expect(button.textContent?.trim()).toBe('Attach documents');
+    expect(text(fixture)).not.toContain('Acknowledge');
     expect(text(fixture)).toContain('Document request');
     expect(text(fixture)).toContain('Prior authorization documents requested');
     expect(
@@ -115,6 +128,29 @@ describe('InboxComponent', () => {
         .querySelector('.inbox__patient')
         .getAttribute('href'),
     ).toBe('/patients/p1');
+  });
+
+  it('opens the picker for a request and refreshes after submission', async () => {
+    const request = documentRequest();
+    alerts.next({ items: [request], total: 1 });
+    const fixture = await render();
+    fixture.nativeElement.querySelector('button').click();
+
+    expect(openDialog).toHaveBeenCalledWith(CpAttachmentDialogComponent, {
+      data: request.id,
+    });
+    expect(refresh).not.toHaveBeenCalled();
+    closed.next(true);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the current alerts when the picker is cancelled', async () => {
+    alerts.next({ items: [documentRequest()], total: 1 });
+    const fixture = await render();
+    fixture.nativeElement.querySelector('button').click();
+
+    closed.next(undefined);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('labels a prior authorization decision with its own alert type', async () => {

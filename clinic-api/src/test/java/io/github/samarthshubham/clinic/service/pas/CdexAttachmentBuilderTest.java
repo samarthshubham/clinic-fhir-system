@@ -26,7 +26,9 @@ class CdexAttachmentBuilderTest {
             List.of(
                 new CdexAttachmentBuilder.Content(
                     "Follow-up exercise report",
-                    "Follow-up exercise report\n\nExercise stopped for fatigue. Sinus rhythm recovered promptly."))),
+                    "Progress note\n\nDiagnostic report: Follow-up exercise report"
+                        + "\n\nConclusion recorded in the chart: "
+                        + "Exercise stopped for fatigue. Sinus rhythm recovered promptly."))),
         "cdex/submit-attachment.json");
   }
 
