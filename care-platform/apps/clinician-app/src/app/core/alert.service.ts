@@ -59,6 +59,10 @@ export class AlertService {
       .pipe(tap(() => this.refresh$.next()));
   }
 
+  refresh(): void {
+    this.refresh$.next();
+  }
+
   private fetchActive(): Observable<AlertPage | null> {
     return this.http
       .get<AlertPage>('/api/alerts', { params: { status: 'active' } })

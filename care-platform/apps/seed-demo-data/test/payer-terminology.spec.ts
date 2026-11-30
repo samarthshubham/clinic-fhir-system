@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { repoPath } from '../src/support/repo-paths';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   prepareFormularyValueSets,
@@ -122,6 +124,67 @@ describe('payer terminology import', () => {
       f.mockResolvedValueOnce(ok(header));
       await seedTerminology(base, source);
       expect(f).toHaveBeenCalledTimes(8);
+    },
+  );
+  it.each([false, true])(
+    'validates both LOINC scales and preserves an existing distribution (existing=%s)',
+    async (existing) => {
+      const source = JSON.parse(
+        readFileSync(
+          repoPath('terminology/codesystems/loinc-clinical-notes.json'),
+          'utf8',
+        ),
+      ) as SeedCodeSystem;
+      const f = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('/CodeSystem?'))
+          return ok({
+            entry: existing
+              ? [{ resource: { id: 'loinc-release', name: 'LOINC' } }]
+              : [],
+          });
+        if (url.includes('create-job'))
+          return ok({
+            parameter: [{ name: 'jobInstanceId', valueCode: 'job-2' }],
+          });
+        if (url.includes('attach-file')) {
+          expect(url).toContain('filename=loinc.zip');
+          expect(Array.from((init?.body as Uint8Array).slice(0, 2))).toEqual([
+            80, 75,
+          ]);
+        }
+        if (url.includes('$invalidate-expansion'))
+          return new Response(null, {
+            status: 202,
+            headers: {
+              'Content-Location':
+                base +
+                '/ValueSet/$hapi.fhir.invalidate-expansion.poll-for-status?jobInstanceId=expand',
+            },
+          });
+        if (url.includes('poll-for-status')) return ok(batch([completed]));
+        if (url.includes('$validate-code'))
+          return ok({
+            parameter: [
+              {
+                name: 'result',
+                valueBoolean:
+                  new URL(url).searchParams.get('code') === '11506-3',
+              },
+            ],
+          });
+        return ok();
+      });
+      vi.stubGlobal('fetch', f);
+      await seedTerminology(base, source);
+      expect(
+        f.mock.calls.filter(([url]) => url.includes('$validate-code')),
+      ).toHaveLength(2);
+      expect(f.mock.calls.some(([url]) => url.includes('create-job'))).toBe(
+        !existing,
+      );
+      expect(f.mock.calls.some(([url]) => url.includes('$meta-add'))).toBe(
+        !existing,
+      );
     },
   );
   it('expands the published definitions in dependency order and skips the same release on reseed', async () => {

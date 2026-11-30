@@ -1,0 +1,43 @@
+{
+  "resourceType": "CodeSystem",
+  "id": "loinc-clinical-notes",
+  "url": "http://loinc.org",
+  "name": "PraxisDemoLoincClinicalNotes",
+  "title": "LOINC clinical note codes used by the Praxis demo",
+  "status": "active",
+  "experimental": true,
+  "publisher": "Praxis Health Plan (demo)",
+  "description": "Demo subset of LOINC 2.82. Progress Note (https://loinc.org/11506-3/) has document scale. Systolic blood pressure (https://loinc.org/8480-6/) has quantitative scale.",
+  "caseSensitive": true,
+  "content": "fragment",
+  "property": [
+    {
+      "code": "SCALE_TYP",
+      "type": "string"
+    }
+  ],
+  "concept": [
+    {
+      "code": "11506-3",
+      "display": "Progress Note",
+      "property": [
+        {
+          "code": "SCALE_TYP",
+          "valueString": "Doc"
+        }
+      ]
+    },
+    {
+      "code": "8480-6",
+      "display": "Systolic blood pressure",
+      "property": [
+        {
+          "code": "SCALE_TYP",
+          "valueString": "Qn"
+        }
+      ]
+    }
+  ],
+  "version": "2.82",
+  "copyright": "LOINC is copyright Regenstrief Institute, Inc. and the LOINC Committee. See https://loinc.org/license/."
+}

@@ -43,6 +43,11 @@ public class RestfulServerConfig {
   }
 
   @Bean
+  public OperationScope claimAttachmentScope() {
+    return new OperationScope(ClaimSubmitProvider.ATTACH, "Claim", SmartPermission.CREATE, true);
+  }
+
+  @Bean
   public OperationScope claimInquiryScope() {
     return new OperationScope(ClaimSubmitProvider.INQUIRE, "Claim", SmartPermission.READ, true);
   }
