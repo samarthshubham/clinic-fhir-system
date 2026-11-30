@@ -72,9 +72,9 @@ class TokenServiceTest {
     OAuthTokenResponse token = tokenService.issueMemberToken("clinic-api", "member-a");
 
     Jwt jwt = accessDecoder.decode(token.accessToken());
-    assertThat(jwt.getClaimAsString(JwtConfig.SCOPE_CLAIM)).isEqualTo("patient/*.r");
+    assertThat(jwt.getClaimAsString(JwtConfig.SCOPE_CLAIM)).isEqualTo("patient/*.rs");
     assertThat(jwt.getClaimAsString(JwtConfig.PATIENT_CLAIM)).isEqualTo("member-a");
-    assertThat(token.scope()).isEqualTo("patient/*.r");
+    assertThat(token.scope()).isEqualTo("patient/*.rs");
     assertThat(token.patient()).isEqualTo("member-a");
   }
 

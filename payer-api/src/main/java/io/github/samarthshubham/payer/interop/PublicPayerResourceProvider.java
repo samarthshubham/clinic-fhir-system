@@ -136,17 +136,17 @@ public class PublicPayerResourceProvider implements IResourceProvider {
     }
   }
 
-  private static void addPage(
+  static void addPage(
       Bundle bundle, String base, Map<String, String[]> query, String link, long offset) {
     query.put("_offset", new String[] {Long.toString(offset)});
     bundle.addLink().setRelation(link).setUrl(searchUrl(base, query));
   }
 
-  private static int getInt(Map<String, String[]> query, String key, int fallback) {
+  static int getInt(Map<String, String[]> query, String key, int fallback) {
     return query.containsKey(key) ? Integer.parseInt(query.get(key)[0]) : fallback;
   }
 
-  private static String searchUrl(String base, Map<String, String[]> query) {
+  static String searchUrl(String base, Map<String, String[]> query) {
     return base
         + "?"
         + query.entrySet().stream()

@@ -10,7 +10,7 @@ payer-api has three kinds of callers: payer staff (reviewers) using payer-app, s
 
 - **Staff:** username and password login with JWTs and role → permission RBAC, the same pattern as clinic-api (`UM_REVIEWER`, `PAYER_ADMIN`).
 - **Systems:** OAuth2 `client_credentials` at `POST /oauth/token` for registered clients, issuing SMART v2 system scopes (`system/Claim.c`, `system/Questionnaire.r`, …). A UDAP-style signed JWT client assertion is a stretch goal.
-- **Members:** tokens with `patient/*.r` scopes and a `patient` claim. clinic-api gets them on the patient's behalf.
+- **Members:** tokens with `patient/*.rs` scopes and a `patient` claim. clinic-api gets them on the patient's behalf.
 - A `RestfulServer` interceptor checks the scope of every interop operation and keeps members inside their compartment.
 
 ## Why

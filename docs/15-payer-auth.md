@@ -8,7 +8,7 @@ How payer-api decides who is calling and what they may do. The decision is [ADR 
 |---|---|---|---|
 | Payer staff (payer-app) | `POST /api/auth/login`, `POST /api/auth/refresh` | `roles` (`UM_REVIEWER`, `PAYER_ADMIN`) | `/api/**` JSON endpoints |
 | Systems (clinic-api, another payer) | `POST /oauth/token`, `grant_type=client_credentials` | `scope` with SMART v2 system scopes, `client_id` | `/fhir/**` interop, `POST /cds-services/*` CRD hooks |
-| Members (through clinic-api) | `TokenService.issueMemberToken`; the exchange that hands it to clinic-api is E6-S3 | `scope=patient/*.r`, `patient` claim | `/fhir/**` interop, own compartment only |
+| Members (through clinic-api) | `TokenService.issueMemberToken`; the exchange that hands it to clinic-api is E6-S3 | `scope=patient/*.rs`, `patient` claim | `/fhir/**` interop, own compartment only |
 
 All three are HS256 JWTs signed with `payer.auth.jwt-secret` (env `PAYER_JWT_SECRET`, at least 32 bytes), issuer `payer-api`, `token_type=access`. Staff refresh tokens have `token_type=refresh` and are rejected as bearer tokens, as in clinic-api.
 
@@ -46,9 +46,9 @@ curl -s -u 'clinic-api:dev-only-clinic-api-client-secret' \
 
 Clients are registered in `payer.auth.clients` with a BCrypt hash of their secret and their allowed scopes. Startup fails if a registered scope is not a SMART v2 system scope.
 
-## 4. Members: `patient/*.r` and the `patient` claim
+## 4. Members: `patient/*.rs` and the `patient` claim
 
-A member token has `scope=patient/*.r` and `patient=<payer Patient id>`. ADR 0006 says clinic-api gets it on the patient's behalf; the endpoint that does that exchange arrives with E6-S3 ("My insurance"). Until then `TokenService.issueMemberToken` issues them and the tests use it.
+A member token has `scope=patient/*.rs` and `patient=<payer Patient id>`. ADR 0006 says clinic-api gets it on the patient's behalf; the endpoint that does that exchange arrives with E6-S3 ("My insurance"). Until then `TokenService.issueMemberToken` issues them and the tests use it.
 
 ## 5. The interop server: `ScopeInterceptor`
 
@@ -74,7 +74,7 @@ A member token has `scope=patient/*.r` and `patient=<payer Patient id>`. ADR 000
 - `patient/` scopes count only with a `patient` claim, and `system/` scopes only without one.
 - Batch and transaction Bundles get no rules and are denied, because the per-request `r`/`s`/`u` gating can't see the entries inside a Bundle.
 - SMART scopes say nothing about operations, so an operation needs an `OperationScope` naming the resource type and permission it requires. Operations without one are denied, so a new operation is closed until its story opens it.
-- `GET /fhir/metadata` stays public. Its `rest.security` lists the `SMART-on-FHIR` service and the token URL in the `oauth-uris` extension. The `.well-known/smart-configuration` document comes with E6-S1.
+- `GET /fhir/metadata` stays public. Its `rest.security` lists the `SMART-on-FHIR` service and the token URL in the `oauth-uris` extension. Discovery is available at `/fhir/.well-known/smart-configuration`.
 
 Later stories register their providers as Spring beans (`IResourceProvider`) and declare an `OperationScope` per operation; `RestfulServerConfig` picks both up.
 

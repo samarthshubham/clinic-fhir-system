@@ -119,7 +119,7 @@ public class ScopeInterceptor extends AuthorizationInterceptor {
     }
   }
 
-  private static Jwt currentToken() {
+  static Jwt currentToken() {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
     return authentication != null && authentication.getPrincipal() instanceof Jwt jwt ? jwt : null;
   }

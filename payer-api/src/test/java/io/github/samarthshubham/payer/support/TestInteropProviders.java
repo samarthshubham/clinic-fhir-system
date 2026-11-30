@@ -17,7 +17,6 @@ import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.Claim;
 import org.hl7.fhir.r4.model.IdType;
 import org.hl7.fhir.r4.model.Parameters;
-import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.Reference;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -36,11 +35,6 @@ public class TestInteropProviders {
   public static final String UNMAPPED_OPERATION = "$test-unmapped";
 
   @Bean
-  IResourceProvider testPatientProvider() {
-    return new PatientProvider();
-  }
-
-  @Bean
   IResourceProvider testClaimProvider() {
     return new ClaimProvider();
   }
@@ -53,33 +47,6 @@ public class TestInteropProviders {
   @Bean
   OperationScope testSubmitScope() {
     return new OperationScope(MAPPED_OPERATION, "Claim", SmartPermission.CREATE);
-  }
-
-  public static class PatientProvider implements IResourceProvider {
-
-    private static final Map<String, Patient> PATIENTS =
-        Map.of(MEMBER_A, patient(MEMBER_A), MEMBER_B, patient(MEMBER_B));
-
-    @Override
-    public Class<? extends IBaseResource> getResourceType() {
-      return Patient.class;
-    }
-
-    @Read
-    public Patient read(@IdParam IdType id) {
-      return find(PATIENTS, id);
-    }
-
-    @Search
-    public List<Patient> search() {
-      return List.copyOf(PATIENTS.values());
-    }
-
-    private static Patient patient(String id) {
-      Patient patient = new Patient();
-      patient.setId(new IdType("Patient", id));
-      return patient;
-    }
   }
 
   public static class ClaimProvider implements IResourceProvider {
@@ -125,6 +92,11 @@ public class TestInteropProviders {
     @Override
     public Class<? extends IBaseResource> getResourceType() {
       return Questionnaire.class;
+    }
+
+    @Search
+    public List<Questionnaire> search() {
+      return List.of(read(new IdType("Questionnaire", QUESTIONNAIRE)));
     }
 
     @Read
