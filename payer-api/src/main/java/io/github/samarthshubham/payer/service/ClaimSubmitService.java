@@ -315,6 +315,7 @@ public class ClaimSubmitService {
       DocumentReference document = (DocumentReference) entry.getResource().copy();
       document.setIdElement(null);
       rewriteReferences(document, references);
+      document.setSubject(storedClaim.getPatient().copy());
       Identifier documentIdentifier =
           new Identifier()
               .setSystem(QuestionnairePackageService.PAYER_BASE + "/identifier/pas-document")

@@ -24,7 +24,7 @@ class CdexAttachmentBuilderTest {
         CdexAttachmentBuilder.build(
             request,
             List.of(
-                new CdexAttachmentBuilder.Content(
+                new PasClinicalDocuments.Content(
                     "Follow-up exercise report",
                     "Progress note\n\nDiagnostic report: Follow-up exercise report"
                         + "\n\nConclusion recorded in the chart: "

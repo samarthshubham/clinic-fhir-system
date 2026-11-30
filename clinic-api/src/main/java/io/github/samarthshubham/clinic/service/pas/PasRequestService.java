@@ -4,6 +4,8 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.model.api.TemporalPrecisionEnum;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
+import io.github.samarthshubham.clinic.dto.CdexAttachmentRequest.Selection;
+import io.github.samarthshubham.clinic.dto.CdexDocument;
 import io.github.samarthshubham.clinic.exception.PasRequestException;
 import io.github.samarthshubham.clinic.mapper.PractitionerMapper;
 import io.github.samarthshubham.clinic.service.CrdService;
@@ -39,6 +41,7 @@ public class PasRequestService {
   private final CrdService crd;
   private final DtrService dtr;
   private final PasBundleBuilder builder;
+  private final PasClinicalDocuments clinicalDocuments;
   private final String organizationId;
 
   public PasRequestService(
@@ -50,6 +53,7 @@ public class PasRequestService {
       CrdService crd,
       DtrService dtr,
       PasBundleBuilder builder,
+      PasClinicalDocuments clinicalDocuments,
       @Value("${clinic.default-org-id}") String organizationId) {
     this.fhirClient = fhirClient;
     this.fhirContext = fhirContext;
@@ -59,10 +63,16 @@ public class PasRequestService {
     this.crd = crd;
     this.dtr = dtr;
     this.builder = builder;
+    this.clinicalDocuments = clinicalDocuments;
     this.organizationId = organizationId;
   }
 
-  public Bundle build(String orderId, Billing billing) {
+  public List<CdexDocument> documentChoices(String orderId) {
+    ServiceRequest order = orders.findServiceRequest(orderId);
+    return clinicalDocuments.choices("Patient/" + patientId(order, fhirClient.getServerBase()));
+  }
+
+  public Bundle build(String orderId, Billing billing, List<Selection> documents) {
     String baseUrl = fhirClient.getServerBase();
     ServiceRequest order = orders.findServiceRequest(orderId);
     String practitionerId =
@@ -71,8 +81,7 @@ public class PasRequestService {
             "Practitioner",
             baseUrl,
             "The order needs an ordering Practitioner with an NPI");
-    String patientId =
-        referenceId(order.getSubject(), "Patient", baseUrl, "The order needs a Patient");
+    String patientId = patientId(order, baseUrl);
     Practitioner practitioner = practitioners.findPractitioner(practitionerId);
     Coverage coverage = crd.activeCoverageWithPayer(patientId);
     if (coverage == null) {
@@ -103,7 +112,8 @@ public class PasRequestService {
             requestor,
             organization(insurerId),
             response,
-            documentationAuthors(response, practitionerId, baseUrl)),
+            documentationAuthors(response, practitionerId, baseUrl),
+            clinicalDocuments.load(documents, "Patient/" + patientId)),
         billing,
         baseUrl,
         new DateTimeType(new Date(), TemporalPrecisionEnum.MILLI, TimeZone.getTimeZone("UTC")));
@@ -135,6 +145,10 @@ public class PasRequestService {
         .distinct()
         .map(practitioners::findPractitioner)
         .toList();
+  }
+
+  private static String patientId(ServiceRequest order, String baseUrl) {
+    return referenceId(order.getSubject(), "Patient", baseUrl, "The order needs a Patient");
   }
 
   private static String referenceId(

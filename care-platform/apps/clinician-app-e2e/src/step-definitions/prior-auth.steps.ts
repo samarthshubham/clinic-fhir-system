@@ -13,24 +13,34 @@ Given('the payer can validate a PAS request for a cardiac stress test', () => {
   cy.task('ensurePasSubmissionFixtures', null, { timeout: 780_000 });
 });
 
+function submitPriorAuth(display: string, place: string, document?: string) {
+  cy.window().then((window) =>
+    cy.spy(window.console, 'error').as('priorAuthConsoleErrors'),
+  );
+  cy.intercept('POST', '/api/prior-auths').as('submitPriorAuth');
+  orderRow(display).contains('button', 'Submit prior authorization').click();
+  const dialog = () => cy.get('cp-prior-auth-dialog');
+  dialog().find('input[formcontrolname="placeOfService"]').type(place);
+  if (document) {
+    dialog().contains('mat-checkbox', document).click();
+  }
+  dialog().contains('button', 'Submit to payer').click();
+  cy.wait<{ orderId: string }, { message?: string }>('@submitPriorAuth', {
+    responseTimeout: 75_000,
+  }).then(({ request, response }) => {
+    expect(response?.statusCode, response?.body?.message).to.equal(200);
+    cy.wrap(request.body.orderId).as('priorAuthOrderId');
+  });
+}
+
 When(
   'I submit prior authorization for {string} in place of service {string}',
-  (display: string, place: string) => {
-    cy.window().then((window) =>
-      cy.spy(window.console, 'error').as('priorAuthConsoleErrors'),
-    );
-    cy.intercept('POST', '/api/prior-auths').as('submitPriorAuth');
-    orderRow(display).contains('button', 'Submit prior authorization').click();
-    const dialog = () => cy.get('cp-prior-auth-dialog');
-    dialog().find('input[formcontrolname="placeOfService"]').type(place);
-    dialog().contains('button', 'Submit to payer').click();
-    cy.wait<{ orderId: string }, { message?: string }>('@submitPriorAuth', {
-      responseTimeout: 75_000,
-    }).then(({ request, response }) => {
-      expect(response?.statusCode, response?.body?.message).to.equal(200);
-      cy.wrap(request.body.orderId).as('priorAuthOrderId');
-    });
-  },
+  (display: string, place: string) => submitPriorAuth(display, place),
+);
+
+When(
+  'I submit prior authorization for {string} in place of service {string} with document {string}',
+  submitPriorAuth,
 );
 
 Then(
@@ -232,3 +242,35 @@ Then('the payer review is queued with both documents', () => {
     ).to.equal(true);
   });
 });
+
+Then(
+  'the payer review screen shows the submitted document {string}',
+  (title: string) => {
+    payerClaimId().then((claimId) => {
+      const appUrl = Cypress.env('payerUrl') as string;
+      cy.origin(
+        appUrl,
+        { args: { appUrl, claimId, title } },
+        ({ appUrl, claimId, title }) => {
+          cy.visit(appUrl + '/login');
+          cy.get('input[formcontrolname="username"]').type('reviewer');
+          cy.get('input[formcontrolname="password"]').type('Reviewer#2026', {
+            log: false,
+          });
+          cy.contains('button', 'Sign in').click();
+          cy.location('pathname').should('eq', '/queue');
+          cy.visit(appUrl + '/queue/' + encodeURIComponent(claimId), {
+            onBeforeLoad(window) {
+              cy.spy(window.console, 'error').as('payerConsoleErrors');
+            },
+          });
+          cy.contains('mat-card-title, h2', 'Attachments')
+            .closest('mat-card')
+            .contains('li', title)
+            .should('be.visible');
+          cy.get('@payerConsoleErrors').should('not.have.been.called');
+        },
+      );
+    });
+  },
+);

@@ -6,6 +6,7 @@ import io.github.samarthshubham.clinic.exception.PasRequestException;
 import io.github.samarthshubham.clinic.mapper.CoverageMapper;
 import io.github.samarthshubham.clinic.mapper.DocumentationMapper;
 import io.github.samarthshubham.clinic.mapper.PractitionerMapper;
+import io.github.samarthshubham.clinic.service.pas.PasClinicalDocuments.Content;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -78,7 +79,8 @@ public class PasBundleBuilder {
       Organization requestor,
       Organization insurer,
       QuestionnaireResponse response,
-      List<Practitioner> documentationAuthors) {}
+      List<Practitioner> documentationAuthors,
+      List<Content> documents) {}
 
   Bundle build(Request request, Billing billing, String providerBaseUrl, DateTimeType submittedAt) {
     validate(request, providerBaseUrl);
@@ -117,7 +119,7 @@ public class PasBundleBuilder {
     claim.setInsurer(reference(insurer));
     claim.addInsurance().setSequence(1).setFocal(true).setCoverage(reference(coverage));
     if (response != null) {
-      attach(claim, response);
+      attach(claim, reference(response));
     }
 
     bundle.addEntry().setFullUrl("urn:uuid:" + claimId).setResource(claim);
@@ -131,6 +133,18 @@ public class PasBundleBuilder {
       for (Practitioner author : request.documentationAuthors()) {
         addEntry(bundle, providerBaseUrl, practitioner(author, null));
       }
+    }
+    for (Content attachment : request.documents()) {
+      int sequence = claim.getSupportingInfo().size() + 1;
+      String url =
+          "urn:uuid:" + generatedId(providerBaseUrl, "DocumentReference", orderId + "/" + sequence);
+      var document =
+          PasClinicalDocuments.reference(
+              attachment,
+              concept("http://loinc.org", "11506-3", "Progress Note"),
+              reference(patient));
+      bundle.addEntry().setFullUrl(url).setResource(document);
+      attach(claim, new Reference(url));
     }
     resolveReferences(bundle, providerBaseUrl);
     return bundle;
@@ -427,18 +441,19 @@ public class PasBundleBuilder {
     return claim;
   }
 
-  private static void attach(Claim claim, QuestionnaireResponse response) {
+  private static void attach(Claim claim, Reference reference) {
     Extension document = new Extension(PAS + "extension-documentInformation");
     document.addExtension("reportTypeCode", concept(X12 + "755", "OZ", null));
+    int sequence = claim.getSupportingInfo().size() + 1;
     claim
         .addSupportingInfo()
-        .setSequence(1)
+        .setSequence(sequence)
         .setCategory(
             concept(
                 "http://hl7.org/fhir/us/davinci-pas/CodeSystem/PASTempCodes",
                 "additionalInformation",
                 null))
-        .setValue(reference(response))
+        .setValue(reference)
         .addExtension(document);
   }
 

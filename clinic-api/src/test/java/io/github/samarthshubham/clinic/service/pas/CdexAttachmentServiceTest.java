@@ -42,7 +42,7 @@ class CdexAttachmentServiceTest {
   private final CdexAttachmentClient payer = mock(CdexAttachmentClient.class);
   private final AlertService alerts = mock(AlertService.class);
   private final CdexAttachmentService service =
-      new CdexAttachmentService(fhir, tasks, payer, alerts);
+      new CdexAttachmentService(fhir, tasks, payer, alerts, new PasClinicalDocuments(fhir));
   private final Task task = new Task().setStatus(Task.TaskStatus.REQUESTED);
   private final Flag flag = new Flag().setSubject(new Reference("Patient/p1"));
   private final DiagnosticReport report =

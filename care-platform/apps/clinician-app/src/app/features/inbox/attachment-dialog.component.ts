@@ -7,7 +7,6 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -15,15 +14,15 @@ import {
 } from '@angular/material/dialog';
 import { catchError, exhaustMap, map, of, startWith, Subject, tap } from 'rxjs';
 
-interface AttachmentChoice {
-  kind: 'NOTE' | 'REPORT';
-  id: string;
-  title: string;
-}
+import {
+  CpDocumentPickerComponent,
+  DocumentChoice,
+  DocumentSelection,
+} from '@shared/cp-document-picker/cp-document-picker.component';
 
 @Component({
   selector: 'cp-attachment-dialog',
-  imports: [MatDialogModule, MatCheckboxModule, MatButtonModule],
+  imports: [MatDialogModule, CpDocumentPickerComponent, MatButtonModule],
   templateUrl: './attachment-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -36,18 +35,15 @@ export class CpAttachmentDialogComponent {
     '/api/alerts/' +
     encodeURIComponent(inject<string>(MAT_DIALOG_DATA)) +
     '/documents';
-  private readonly submit$ = new Subject<AttachmentChoice[]>();
+  private readonly submit$ = new Subject<DocumentSelection[]>();
 
-  protected readonly selected = signal<AttachmentChoice[]>([]);
+  protected readonly selected = signal<DocumentSelection[]>([]);
   protected readonly choices = toSignal(
-    this.http
-      .get<AttachmentChoice[]>(this.url)
-      .pipe(catchError(() => of(null))),
+    this.http.get<DocumentChoice[]>(this.url).pipe(catchError(() => of(null))),
   );
   protected readonly result = toSignal(
     this.submit$.pipe(
-      exhaustMap((selected) => {
-        const documents = selected.map(({ id, kind }) => ({ id, kind }));
+      exhaustMap((documents) => {
         this.reference.disableClose = true;
         return this.http.post<void>(this.url, { documents }).pipe(
           tap(() => this.reference.close(true)),
@@ -61,14 +57,6 @@ export class CpAttachmentDialogComponent {
       }),
     ),
   );
-
-  toggle(choice: AttachmentChoice, checked: boolean): void {
-    this.selected.update((current) =>
-      checked
-        ? [...current, choice]
-        : current.filter((item) => item !== choice),
-    );
-  }
 
   submit(): void {
     const selected = this.selected();

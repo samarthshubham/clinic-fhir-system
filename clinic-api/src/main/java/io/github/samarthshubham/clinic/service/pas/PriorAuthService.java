@@ -1,6 +1,7 @@
 package io.github.samarthshubham.clinic.service.pas;
 
 import io.github.samarthshubham.clinic.client.PasSubmitClient;
+import io.github.samarthshubham.clinic.dto.CdexDocument;
 import io.github.samarthshubham.clinic.dto.PriorAuthRequest;
 import io.github.samarthshubham.clinic.dto.PriorAuthRequest.BillingCode;
 import io.github.samarthshubham.clinic.dto.PriorAuthResponse;
@@ -41,12 +42,16 @@ public class PriorAuthService {
             diagnoses,
             new Coding(SERVICE_CATEGORY_SYSTEM, request.serviceCategory(), null),
             request.placeOfService());
-    var bundle = requests.build(request.orderId(), billing);
+    var bundle = requests.build(request.orderId(), billing, request.documents());
     return decisions.track(bundle, payer.submit(bundle));
   }
 
   private static Coding coding(BillingCode code) {
     return new Coding(code.system(), code.code(), null);
+  }
+
+  public List<CdexDocument> documentChoices(String orderId) {
+    return requests.documentChoices(orderId);
   }
 
   public List<PriorAuthResponse> list(String patientId) {

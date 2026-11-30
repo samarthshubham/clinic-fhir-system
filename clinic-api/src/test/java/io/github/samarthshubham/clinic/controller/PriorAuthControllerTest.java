@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.samarthshubham.clinic.config.SecurityConfig;
+import io.github.samarthshubham.clinic.dto.CdexDocument;
 import io.github.samarthshubham.clinic.dto.PriorAuthResponse;
 import io.github.samarthshubham.clinic.dto.PriorAuthResponse.Status;
 import io.github.samarthshubham.clinic.exception.PasSubmissionUnavailableException;
@@ -68,6 +69,31 @@ class PriorAuthControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     "{\"orderId\":\"Patient/p1\",\"placeOfService\":\"x\",\"serviceCategory\":\"1\"}"))
+        .hasStatus(HttpStatus.BAD_REQUEST);
+    verifyNoInteractions(priorAuths);
+  }
+
+  @Test
+  void listsDocumentMetadataForASavedOrder() {
+    when(priorAuths.documentChoices("order-1"))
+        .thenReturn(List.of(new CdexDocument(CdexDocument.Kind.NOTE, "visit-1", "Visit note")));
+
+    assertThat(mvc.get().uri(PATH + "/order-1/documents"))
+        .hasStatusOk()
+        .bodyJson()
+        .extractingPath("$[0].id")
+        .isEqualTo("visit-1");
+  }
+
+  @Test
+  void validatesNestedDocumentSelectionsBeforeSubmitting() {
+    String invalid =
+        """
+        {"orderId":"order-1","placeOfService":"11","serviceCategory":"1",
+         "documents":[{"kind":"NOTE","id":"Encounter/visit-1"}]}
+        """;
+
+    assertThat(mvc.post().uri(PATH).contentType(MediaType.APPLICATION_JSON).content(invalid))
         .hasStatus(HttpStatus.BAD_REQUEST);
     verifyNoInteractions(priorAuths);
   }
