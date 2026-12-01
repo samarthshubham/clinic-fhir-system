@@ -4,11 +4,17 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.interceptor.api.Hook;
 import ca.uhn.fhir.interceptor.api.Interceptor;
 import ca.uhn.fhir.interceptor.api.Pointcut;
+import ca.uhn.fhir.rest.api.RestOperationTypeEnum;
+import ca.uhn.fhir.rest.api.server.RequestDetails;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.server.IResourceProvider;
+import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.samarthshubham.payer.config.JwtConfig;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.hl7.fhir.instance.model.api.IBaseConformance;
@@ -49,6 +55,25 @@ public class PatientAccessCatalog {
 
   List<IResourceProvider> providers() {
     return providers;
+  }
+
+  @Hook(value = Pointcut.SERVER_INCOMING_REQUEST_PRE_HANDLED, order = -1000)
+  public void scopeSearch(RequestDetails request) {
+    if (request.getRestOperationType() != RestOperationTypeEnum.SEARCH_TYPE
+        || !specifications.containsKey(request.getResourceName())) return;
+    var token = ScopeInterceptor.currentToken();
+    String member = token == null ? null : token.getClaimAsString(JwtConfig.PATIENT_CLAIM);
+    if (member == null) return;
+    String key = "Patient".equals(request.getResourceName()) ? "_id" : "patient";
+    String value = "_id".equals(key) ? member : "Patient/" + member;
+    Map<String, String[]> scoped = new LinkedHashMap<>(request.getParameters());
+    String[] requested = scoped.get(key);
+    if (requested != null
+        && !Arrays.stream(requested).allMatch(id -> id.equals(member) || id.equals(value))) {
+      throw new ForbiddenOperationException("Member access denied");
+    }
+    scoped.put(key, new String[] {value});
+    request.setParameters(scoped);
   }
 
   @Hook(Pointcut.SERVER_CAPABILITY_STATEMENT_GENERATED)

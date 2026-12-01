@@ -224,13 +224,28 @@ class ClaimSubmitInteropTest {
   }
 
   @Test
-  void storesTheClaimForTheMemberWithItsDecisionDeadline() {
+  void storesTheClaimForTheMemberWithItsDecisionDeadline() throws Exception {
     givenActiveMember("member-sandra");
 
     submit("request-mri.json");
 
     Bundle transaction = payerHapi.transactions().get(0);
     Claim claim = resource(transaction, Claim.class);
+    var benefit = resource(transaction, org.hl7.fhir.r4.model.ExplanationOfBenefit.class);
+    assertThat(benefit.getUse().toCode()).isEqualTo("preauthorization");
+    assertThat(benefit.getPatient().getReference()).isEqualTo("Patient/member-sandra");
+    assertThat(benefit.getDisposition())
+        .isEqualTo(resource(transaction, ClaimResponse.class).getDisposition());
+    assertThat(benefit.getInsuranceFirstRep().getCoverage().getReference())
+        .isEqualTo("Coverage/payer-coverage");
+    var output = java.nio.file.Path.of("target/fhir-out/pdex/submitted-prior-authorization.json");
+    java.nio.file.Files.createDirectories(output.getParent());
+    java.nio.file.Files.writeString(
+        output,
+        FhirContext.forR4Cached()
+            .newJsonParser()
+            .setPrettyPrint(true)
+            .encodeResourceToString(benefit));
     assertThat(claim.getPatient().getReference()).isEqualTo("Patient/member-sandra");
     assertThat(claim.getInsuranceFirstRep().getCoverage().getReference())
         .isEqualTo("Coverage/payer-coverage");
@@ -250,7 +265,7 @@ class ClaimSubmitInteropTest {
                 .getValueAsString())
         .as("standard request created 2026-08-20T15:15:00Z, 7 days")
         .isEqualTo("2026-08-27T15:15:00+00:00");
-    assertThat(transaction.getEntry().get(transaction.getEntry().size() - 2).getRequest())
+    assertThat(entryOf(transaction, Claim.class).getRequest())
         .extracting(Bundle.BundleEntryRequestComponent::getIfNoneExist)
         .isEqualTo(
             "identifier=http%3A%2F%2Fpraxis.clinic%2Ffhir%2Fidentifier%2Fclaim%7CPX-PA-mri-lumbar-spine-sandra-okafor");
@@ -268,7 +283,7 @@ class ClaimSubmitInteropTest {
     ClaimResponse decision = resource(transaction, ClaimResponse.class);
     assertThat(decision.getPatient().getReference()).isEqualTo("Patient/member-sandra");
     assertThat(decision.getRequest().getReference())
-        .isEqualTo(transaction.getEntry().get(transaction.getEntry().size() - 2).getFullUrl());
+        .isEqualTo(entryOf(transaction, Claim.class).getFullUrl());
   }
 
   @Test
@@ -398,10 +413,8 @@ class ClaimSubmitInteropTest {
     assertThat(context.newJsonParser().encodeResourceToString(replay))
         .isEqualTo(context.newJsonParser().encodeResourceToString(initial));
     Bundle transaction = payerHapi.transactions().get(1);
-    assertThat(transaction.getEntry().getLast().getRequest().getIfNoneExist())
-        .isEqualTo(
-            "request="
-                + transaction.getEntry().get(transaction.getEntry().size() - 2).getFullUrl());
+    assertThat(entryOf(transaction, ClaimResponse.class).getRequest().getIfNoneExist())
+        .isEqualTo("request=" + entryOf(transaction, Claim.class).getFullUrl());
   }
 
   @Test
@@ -497,6 +510,14 @@ class ClaimSubmitInteropTest {
             java.net.URLEncoder.encode(
                 identifier.getSystem() + "|" + identifier.getValue(),
                 java.nio.charset.StandardCharsets.UTF_8));
+  }
+
+  private static Bundle.BundleEntryComponent entryOf(
+      Bundle bundle, Class<? extends org.hl7.fhir.r4.model.Resource> type) {
+    return bundle.getEntry().stream()
+        .filter(entry -> type.isInstance(entry.getResource()))
+        .findFirst()
+        .orElseThrow();
   }
 
   private static void givenExistingDecision(boolean conditionalMatch) {

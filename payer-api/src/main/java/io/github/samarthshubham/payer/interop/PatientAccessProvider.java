@@ -64,8 +64,8 @@ public class PatientAccessProvider implements IResourceProvider {
     String name = type.getSimpleName();
     String compartment = type == Patient.class ? "_id" : "patient";
     String value = type == Patient.class ? member : "Patient/" + member;
-    String upstream =
-        PublicPayerResourceProvider.searchUrl(name, query) + "&" + compartment + "=" + value;
+    query.put(compartment, new String[] {value});
+    String upstream = PublicPayerResourceProvider.searchUrl(name, query);
     if (type == ExplanationOfBenefit.class) {
       upstream += "&_profile=" + String.join(",", specification.profiles());
     }

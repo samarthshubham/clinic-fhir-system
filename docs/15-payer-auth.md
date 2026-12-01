@@ -65,7 +65,7 @@ A member token has `scope=patient/*.rs` and `patient=<payer Patient id>`. ADR 00
 | `system/X.s` | search X |
 | `system/X.u` / `.d` | update or patch X / delete X |
 | `system/*.…` | the same on every type |
-| `patient/X.r` + `patient` claim | read X **in the member's Patient compartment** |
+| `patient/X.r` or `patient/X.s` + `patient` claim | read or search X in the member’s Patient compartment |
 | extended operation | only if an `OperationScope` bean declares it, e.g. `new OperationScope("$submit", "Claim", CREATE)`; a `systemOnly` one (`new OperationScope(…, true)`) never for member tokens |
 
 - Anything without a rule is denied: 403 with an `OperationOutcome` (NFR-SEC-1).

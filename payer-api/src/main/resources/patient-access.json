@@ -69,8 +69,7 @@
       "identifier": "token",
       "service-date": "date",
       "service-start-date": "date",
-      "billable-period-start": "date",
-      "use": "token"
+      "billable-period-start": "date"
     }
   },
   "MedicationDispense": {

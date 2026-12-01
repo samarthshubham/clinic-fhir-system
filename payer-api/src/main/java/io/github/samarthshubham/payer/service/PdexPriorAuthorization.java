@@ -1,0 +1,101 @@
+package io.github.samarthshubham.payer.service;
+
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import org.hl7.fhir.r4.model.*;
+
+/** The member's view of a PAS decision, published in the same transaction as the decision. */
+final class PdexPriorAuthorization {
+  static final String PROFILE =
+      "http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-priorauthorization";
+  private static final String PDEX = "http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/";
+  private static final String ID_SYSTEM =
+      QuestionnairePackageService.PAYER_BASE + "/identifier/member-authorization";
+
+  static void publish(Bundle transaction, Claim claim, ClaimResponse response, boolean initial) {
+    // A PAS request for an unknown member can retain a provider-side patient reference.
+    if (!claim.getPatient().getReferenceElement().hasResourceType()
+        || !"Patient".equals(claim.getPatient().getReferenceElement().getResourceType())
+        || claim.getPatient().getReferenceElement().hasBaseUrl()) return;
+    Identifier source =
+        claim.getIdentifier().stream()
+            .filter(i -> i.hasSystem() && i.hasValue())
+            .findFirst()
+            .orElseThrow();
+    String key =
+        UUID.nameUUIDFromBytes(
+                (source.getSystem() + "|" + source.getValue() + "|pdex")
+                    .getBytes(StandardCharsets.UTF_8))
+            .toString();
+    ExplanationOfBenefit eob = new ExplanationOfBenefit();
+    eob.getMeta().addProfile(PROFILE);
+    eob.addIdentifier().setSystem(ID_SYSTEM).setValue(key);
+    eob.setStatus(ExplanationOfBenefit.ExplanationOfBenefitStatus.ACTIVE);
+    eob.setType(claim.getType().copy());
+    eob.setUse(ExplanationOfBenefit.Use.PREAUTHORIZATION);
+    eob.setPatient(claim.getPatient().copy());
+    eob.setInsurer(claim.getInsurer().copy());
+    eob.setProvider(claim.getProvider().copy());
+    eob.setCreatedElement(response.getCreatedElement().copy());
+    eob.setOutcome(ExplanationOfBenefit.RemittanceOutcome.fromCode(response.getOutcome().toCode()));
+    eob.setDisposition(response.getDisposition());
+    eob.addPreAuthRef(response.getPreAuthRef());
+    for (var coverage : claim.getInsurance())
+      eob.addInsurance().setFocal(coverage.getFocal()).setCoverage(coverage.getCoverage().copy());
+    for (var line : claim.getItem()) {
+      var item =
+          eob.addItem()
+              .setSequence(line.getSequence())
+              .setProductOrService(line.getProductOrService().copy());
+      if (line.hasQuantity()) item.setQuantity(line.getQuantity().copy());
+      if (line.hasServiced()) item.setServiced(line.getServiced().copy());
+      response.getItem().stream()
+          .filter(r -> r.getItemSequence() == line.getSequence())
+          .flatMap(r -> r.getAdjudication().stream())
+          .forEach(
+              action -> {
+                var decision = item.addAdjudication().setCategory(action.getCategory().copy());
+                if (line.hasNet()) decision.setAmount(line.getNet().copy());
+                else
+                  decision
+                      .getAmount()
+                      .addExtension(
+                          "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                          new CodeType("unknown"));
+                if (action.hasReason()) decision.setReason(action.getReason().copy());
+                var pas = action.getExtensionByUrl(ClaimSubmitService.REVIEW_ACTION);
+                if (pas != null) {
+                  var review = decision.addExtension().setUrl(PDEX + "extension-reviewAction");
+                  for (var child : pas.getExtension()) {
+                    var ext = child.copy();
+                    if (ClaimSubmitService.REVIEW_ACTION_CODE.equals(ext.getUrl()))
+                      ext.setUrl(PDEX + "extension-reviewActionCode");
+                    review.addExtension(ext);
+                  }
+                  decision.addExtension(
+                      PDEX + "base-ext-when-adjudicated", response.getCreatedElement().copy());
+                }
+              });
+    }
+    for (var info : claim.getSupportingInfo()) {
+      if (info.hasValueReference()
+          && info.getCategory()
+              .hasCoding(
+                  "http://hl7.org/fhir/us/davinci-pas/CodeSystem/PASSupportingInfoType",
+                  "additionalInformation"))
+        eob.addSupportingInfo()
+            .setSequence(info.getSequence())
+            .setCategory(info.getCategory().copy())
+            .setValue(info.getValue().copy());
+    }
+    String match =
+        "identifier=" + java.net.URLEncoder.encode(ID_SYSTEM + "|" + key, StandardCharsets.UTF_8);
+    var request =
+        transaction.addEntry().setFullUrl("urn:uuid:" + key).setResource(eob).getRequest();
+    if (initial)
+      request.setMethod(Bundle.HTTPVerb.POST).setUrl("ExplanationOfBenefit").setIfNoneExist(match);
+    else request.setMethod(Bundle.HTTPVerb.PUT).setUrl("ExplanationOfBenefit?" + match);
+  }
+
+  private PdexPriorAuthorization() {}
+}

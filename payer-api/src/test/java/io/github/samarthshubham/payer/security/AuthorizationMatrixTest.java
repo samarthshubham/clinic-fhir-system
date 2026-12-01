@@ -108,9 +108,9 @@ class AuthorizationMatrixTest {
               null,
               EnumSet.of(Caller.UM_REVIEWER)),
           fhir("GET", "/fhir/metadata", null, EVERYONE),
-          fhir("GET", "/fhir/Patient/member-a", null, EnumSet.of(SYSTEM_READER, MEMBER_A)),
-          fhir("GET", "/fhir/Patient/member-b", null, EnumSet.of(SYSTEM_READER, MEMBER_B)),
-          fhir("GET", "/fhir/Patient", null, EnumSet.of(SYSTEM_READER)),
+          fhir("GET", "/fhir/Patient/member-a", null, EnumSet.of(MEMBER_A)),
+          fhir("GET", "/fhir/Patient/member-b", null, EnumSet.of(MEMBER_B)),
+          fhir("GET", "/fhir/Patient", null, EnumSet.of(MEMBER_A, MEMBER_B)),
           fhir("GET", "/fhir/Claim/claim-a", null, EnumSet.of(SYSTEM_READER, MEMBER_A)),
           fhir(
               "POST",
@@ -146,7 +146,9 @@ class AuthorizationMatrixTest {
 
   @Autowired private TokenService tokenService;
 
-  @MockitoBean private IGenericClient payerHapiClient;
+  @MockitoBean(answers = org.mockito.Answers.RETURNS_DEEP_STUBS)
+  private IGenericClient payerHapiClient;
+
   @MockitoBean private AuthService authService;
   @MockitoBean private ClientCredentialsService clientCredentialsService;
   @MockitoBean private MemberService memberService;
@@ -160,6 +162,17 @@ class AuthorizationMatrixTest {
 
   @BeforeEach
   void pasOperationsAnswer() {
+    for (String id : List.of("member-a", "member-b")) {
+      var member = new org.hl7.fhir.r4.model.Patient();
+      member.setId("Patient/" + id);
+      when(payerHapiClient.read(org.hl7.fhir.r4.model.Patient.class, id)).thenReturn(member);
+    }
+    when(payerHapiClient
+            .search()
+            .byUrl(org.mockito.ArgumentMatchers.anyString())
+            .returnBundle(Bundle.class)
+            .execute())
+        .thenReturn(new Bundle().setType(Bundle.BundleType.SEARCHSET));
     when(claimSubmitService.submit(any(), any()))
         .thenReturn(new Bundle().setType(Bundle.BundleType.COLLECTION));
     when(claimInquiryService.inquire(any(), any())).thenReturn(new Parameters());

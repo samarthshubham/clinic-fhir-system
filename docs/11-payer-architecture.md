@@ -35,6 +35,11 @@ The two sides share nothing but HTTP. A patient in the clinic and a member at th
 
 ### PDex flows
 
+The Patient Access API serves member-scoped R4 reads and searches at `/fhir/{type}` for Patient, Coverage, Encounter, Condition, Observation, MedicationDispense and ExplanationOfBenefit. A search without a patient parameter uses the authenticated member. The server applies that same compartment to subsequent pages and records each access as an AuditEvent.
+
+ExplanationOfBenefit includes CARIN claims and PDex prior authorizations. Select prior authorizations with the standard `_profile=http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-priorauthorization` filter. The public CapabilityStatement lists supported profiles and search parameters for each type. The supported grants and scopes are published at `/fhir/.well-known/smart-configuration`. [PDex 2.2 prior authorization profile](https://hl7.org/fhir/us/davinci-pdex/STU2.2/StructureDefinition-pdex-priorauthorization.html)
+
+
 ![PDex flows](diagrams/pdex-flows.png)
 
 ## 3. Inside payer-api

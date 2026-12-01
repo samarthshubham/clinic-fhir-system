@@ -26,6 +26,7 @@ import java.util.Date;
 import java.util.List;
 import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.BooleanType;
+import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Claim;
 import org.hl7.fhir.r4.model.ClaimResponse;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -70,6 +71,10 @@ class PriorAuthReviewServiceTest {
             .setUse(Claim.Use.PREAUTHORIZATION)
             .setStatus(Claim.ClaimStatus.ACTIVE)
             .setPatient(new Reference("Patient/tony"));
+    claim
+        .addIdentifier()
+        .setSystem("http://praxis.clinic/fhir/identifier/claim")
+        .setValue("claim-1");
     claim
         .addItem()
         .setSequence(1)
@@ -178,7 +183,7 @@ class PriorAuthReviewServiceTest {
         .singleElement()
         .satisfies(
             transaction -> {
-              assertThat(transaction.getEntry()).hasSize(2).allMatch(entry -> entry.hasFullUrl());
+              assertThat(transaction.getEntry()).hasSize(3).allMatch(entry -> entry.hasFullUrl());
               assertThat(transaction.getEntryFirstRep().getRequest().getIfMatch())
                   .isEqualTo("W/\"4\"");
               ClaimResponse updated = (ClaimResponse) transaction.getEntryFirstRep().getResource();
@@ -187,6 +192,14 @@ class PriorAuthReviewServiceTest {
               assertThat(reviewAction(updated.getItem().get(1).getAdjudicationFirstRep()))
                   .isEqualTo("A1");
               assertThat(updated.getPreAuthRef()).isEqualTo("PHP-PA-1");
+              var benefit =
+                  (org.hl7.fhir.r4.model.ExplanationOfBenefit)
+                      transaction.getEntry().getLast().getResource();
+              assertThat(benefit.getDisposition()).isEqualTo(updated.getDisposition());
+              assertThat(benefit.getPreAuthRef().getFirst().getValue()).isEqualTo("PHP-PA-1");
+              assertThat(benefit.getPatient().getReference()).isEqualTo("Patient/tony");
+              assertThat(transaction.getEntry().getLast().getRequest().getMethod())
+                  .isEqualTo(Bundle.HTTPVerb.PUT);
               Provenance provenance = (Provenance) transaction.getEntry().get(1).getResource();
               assertThat(provenance.getAgentFirstRep().getWho().getIdentifier().getValue())
                   .isEqualTo("reviewer");

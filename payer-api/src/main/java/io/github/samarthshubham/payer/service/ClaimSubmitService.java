@@ -334,6 +334,8 @@ public class ClaimSubmitService {
         slaClock.received(claim.hasCreated() ? claim.getCreated().toInstant() : null);
     storedClaim.addExtension(
         DECISION_DEADLINE, utc(slaClock.decisionDeadline(received, request.expedited())));
+    ClaimResponse response = claimResponse(storedClaim, claimUrl, preAuthRef, decisions, now);
+    int claimIndex = transaction.getEntry().size();
     transaction
         .addEntry()
         .setFullUrl(claimUrl)
@@ -342,7 +344,6 @@ public class ClaimSubmitService {
         .setMethod(Bundle.HTTPVerb.POST)
         .setUrl("Claim")
         .setIfNoneExist(identifierQuery(identifier));
-    ClaimResponse response = claimResponse(storedClaim, claimUrl, preAuthRef, decisions, now);
     transaction
         .addEntry()
         .setFullUrl("urn:uuid:" + stableUuid(identifier, "claim-response"))
@@ -352,10 +353,11 @@ public class ClaimSubmitService {
         .setUrl("ClaimResponse")
         .setIfNoneExist("request=" + claimUrl);
 
+    PdexPriorAuthorization.publish(transaction, storedClaim, response, true);
     Bundle stored = fhirClient.transaction().withBundle(transaction).execute();
     List<Bundle.BundleEntryComponent> results = stored.getEntry();
-    Bundle.BundleEntryComponent claimResult = results.get(results.size() - 2);
-    Bundle.BundleEntryComponent responseResult = results.get(results.size() - 1);
+    Bundle.BundleEntryComponent claimResult = results.get(claimIndex);
+    Bundle.BundleEntryComponent responseResult = results.get(claimIndex + 1);
     String claimId = location(claimResult);
     String responseId = location(responseResult);
     if (hasStatus(claimResult, 200)) {
