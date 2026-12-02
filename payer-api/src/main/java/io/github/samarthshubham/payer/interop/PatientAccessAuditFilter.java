@@ -9,13 +9,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public final class PatientAccessAuditFilter extends OncePerRequestFilter {
   private static final Pattern MEMBER_PATH =
       Pattern.compile(
-          "/fhir/(Patient|Coverage|ExplanationOfBenefit|Encounter|Condition|Observation|MedicationDispense)(?:/([A-Za-z0-9.-]{1,64}|_search))?/?");
+          "/(Patient|Coverage|ExplanationOfBenefit|Encounter|Condition|Observation|MedicationDispense)(?:/([A-Za-z0-9.-]{1,64}|_search))?/?");
   private final AuditEventService audits;
 
   public PatientAccessAuditFilter(AuditEventService audits) {
@@ -26,8 +27,7 @@ public final class PatientAccessAuditFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    var path =
-        MEMBER_PATH.matcher(request.getRequestURI().substring(request.getContextPath().length()));
+    var path = MEMBER_PATH.matcher(Objects.toString(request.getPathInfo(), ""));
     if (!path.matches()) {
       chain.doFilter(request, response);
       return;
