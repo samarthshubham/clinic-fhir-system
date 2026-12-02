@@ -5,8 +5,10 @@ import static io.github.samarthshubham.payer.security.AuthorizationMatrixTest.Ca
 import static io.github.samarthshubham.payer.security.AuthorizationMatrixTest.Caller.MEMBER_A;
 import static io.github.samarthshubham.payer.security.AuthorizationMatrixTest.Caller.MEMBER_B;
 import static io.github.samarthshubham.payer.security.AuthorizationMatrixTest.Caller.SYSTEM_READER;
+import static io.github.samarthshubham.payer.support.GoldenFhir.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
@@ -14,6 +16,7 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import io.github.samarthshubham.payer.cdshooks.CrdHookService;
 import io.github.samarthshubham.payer.dto.PageResponse;
 import io.github.samarthshubham.payer.dto.PriorAuthReviewResponse;
+import io.github.samarthshubham.payer.service.AuditEventService;
 import io.github.samarthshubham.payer.service.AuthService;
 import io.github.samarthshubham.payer.service.ClaimInquiryService;
 import io.github.samarthshubham.payer.service.ClaimSubmitService;
@@ -37,7 +40,16 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.ExplanationOfBenefit;
+import org.hl7.fhir.r4.model.MedicationDispense;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Parameters;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -68,6 +80,7 @@ class AuthorizationMatrixTest {
   }
 
   private static final Set<Caller> EVERYONE = EnumSet.allOf(Caller.class);
+  private static final Set<Caller> MEMBERS = EnumSet.of(MEMBER_A, MEMBER_B);
   private static final Set<Caller> STAFF = EnumSet.of(Caller.UM_REVIEWER, Caller.PAYER_ADMIN);
   private static final String FORM = "application/x-www-form-urlencoded";
   private static final String JSON = "application/json";
@@ -109,9 +122,6 @@ class AuthorizationMatrixTest {
               null,
               EnumSet.of(Caller.UM_REVIEWER)),
           fhir("GET", "/fhir/metadata", null, EVERYONE),
-          fhir("GET", "/fhir/Patient/member-a", null, EnumSet.of(MEMBER_A)),
-          fhir("GET", "/fhir/Patient/member-b", null, EnumSet.of(MEMBER_B)),
-          fhir("GET", "/fhir/Patient", null, EnumSet.of(MEMBER_A, MEMBER_B)),
           fhir("GET", "/fhir/Claim/claim-a", null, EnumSet.of(SYSTEM_READER, MEMBER_A)),
           fhir(
               "POST",
@@ -150,6 +160,7 @@ class AuthorizationMatrixTest {
   @MockitoBean(answers = org.mockito.Answers.RETURNS_DEEP_STUBS)
   private IGenericClient payerHapiClient;
 
+  @MockitoBean private AuditEventService auditEventService;
   @MockitoBean private AuthService authService;
   @MockitoBean private ClientCredentialsService clientCredentialsService;
   @MockitoBean private MemberService memberService;
@@ -161,18 +172,28 @@ class AuthorizationMatrixTest {
   @MockitoBean private ClaimSubmitService claimSubmitService;
   @MockitoBean private ClaimInquiryService claimInquiryService;
 
+  private static List<Resource> memberRecords(String id) {
+    Reference patient = new Reference("Patient/" + id);
+    return List.of(
+        new Patient().setId(id),
+        new Coverage().setBeneficiary(patient).setId(id),
+        fixture(ExplanationOfBenefit.class, "pdex/professional-claim-eob.json")
+            .setPatient(patient)
+            .setId(id),
+        new Encounter().setSubject(patient).setId(id),
+        new Condition().setSubject(patient).setId(id),
+        new Observation().setSubject(patient).setId(id),
+        new MedicationDispense().setSubject(patient).setId(id));
+  }
+
   @BeforeEach
-  void pasOperationsAnswer() {
-    for (String id : List.of("member-a", "member-b")) {
-      var member = new org.hl7.fhir.r4.model.Patient();
-      member.setId("Patient/" + id);
-      doReturn(member).when(payerHapiClient).read(org.hl7.fhir.r4.model.Patient.class, id);
+  void stubAllowedOperations() {
+    for (String id : List.of(TestInteropProviders.MEMBER_A, TestInteropProviders.MEMBER_B)) {
+      for (Resource record : memberRecords(id)) {
+        doReturn(record).when(payerHapiClient).read(record.getClass(), id);
+      }
     }
-    when(payerHapiClient
-            .search()
-            .byUrl(org.mockito.ArgumentMatchers.anyString())
-            .returnBundle(Bundle.class)
-            .execute())
+    when(payerHapiClient.search().byUrl(anyString()).returnBundle(Bundle.class).execute())
         .thenReturn(new Bundle().setType(Bundle.BundleType.SEARCHSET));
     when(claimSubmitService.submit(any(), any()))
         .thenReturn(new Bundle().setType(Bundle.BundleType.COLLECTION));
@@ -196,7 +217,16 @@ class AuthorizationMatrixTest {
 
   static Stream<Arguments> endpointsByCaller() {
     List<Arguments> cases = new ArrayList<>();
-    for (Endpoint endpoint : ENDPOINTS) {
+    List<Endpoint> endpoints = new ArrayList<>(ENDPOINTS);
+    for (Resource record : memberRecords(TestInteropProviders.MEMBER_A)) {
+      String path = "/fhir/" + record.fhirType();
+      endpoints.add(
+          fhir("GET", path + "/" + TestInteropProviders.MEMBER_A, null, Set.of(MEMBER_A)));
+      endpoints.add(
+          fhir("GET", path + "/" + TestInteropProviders.MEMBER_B, null, Set.of(MEMBER_B)));
+      endpoints.add(fhir("GET", path, null, MEMBERS));
+    }
+    for (Endpoint endpoint : endpoints) {
       for (Caller caller : Caller.values()) {
         cases.add(Arguments.of(endpoint, caller));
       }

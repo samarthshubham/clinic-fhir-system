@@ -52,9 +52,7 @@ public class AuditEventService {
             : audit.interaction().endsWith("/search-type") ? "search-type" : "operation";
     event.addSubtype(new Coding("http://hl7.org/fhir/restful-interaction", interaction, null));
     event.setAction(
-        "operation".equals(interaction)
-            ? AuditEvent.AuditEventAction.E
-            : AuditEvent.AuditEventAction.R);
+        "read".equals(interaction) ? AuditEvent.AuditEventAction.R : AuditEvent.AuditEventAction.E);
     event.setRecorded(Date.from(clock.instant()));
     event.setOutcome(outcome(audit.httpStatus()));
     event.setOutcomeDesc("HTTP " + audit.httpStatus());

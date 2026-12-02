@@ -14,6 +14,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import org.hl7.fhir.r4.model.AuditEvent;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class AuditEventServiceTest {
 
@@ -44,6 +46,19 @@ class AuditEventServiceTest {
     assertThat(event.getEntity().get(0).getName()).isEqualTo("cds-services/order-sign-crd");
     assertThat(event.getEntity().get(0).getWhat().getIdentifier().getValue()).isEqualTo("hook-1");
     assertThat(event.getEntity().get(1).getWhat().getReference()).isEqualTo("Coverage/c1");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"read,R", "search-type,E"})
+  void memberAccessUsesTheFhirActionForItsInteraction(
+      String interaction, AuditEvent.AuditEventAction expectedAction) {
+    service.record(
+        new AuditEventService.InteropAudit(
+            "Patient/" + interaction, null, "clinic-api", 200, List.of("Patient/member-a")));
+
+    AuditEvent event = payerHapi.created(AuditEvent.class).getFirst();
+    assertThat(event.getSubtypeFirstRep().getCode()).isEqualTo(interaction);
+    assertThat(event.getAction()).isEqualTo(expectedAction);
   }
 
   @Test
