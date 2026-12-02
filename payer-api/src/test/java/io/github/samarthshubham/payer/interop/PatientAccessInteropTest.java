@@ -3,7 +3,12 @@ package io.github.samarthshubham.payer.interop;
 import static io.github.samarthshubham.payer.support.GoldenFhir.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
@@ -13,12 +18,24 @@ import io.github.samarthshubham.payer.service.AuditEventService.InteropAudit;
 import io.github.samarthshubham.payer.service.TokenService;
 import io.github.samarthshubham.payer.support.TestAuth;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Stream;
-import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CapabilityStatement;
+import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.ExplanationOfBenefit;
+import org.hl7.fhir.r4.model.MedicationDispense;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.Resource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -107,6 +124,29 @@ class PatientAccessInteropTest {
         .record(
             new InteropAudit(
                 type + "/search-type", null, TestAuth.CLIENT_ID, 403, List.of("Patient/" + OTHER)));
+  }
+
+  @Test
+  void searchesVersionQualifiedBenefitsByTheirCanonicalProfile() throws Exception {
+    var eob = fixture(ExplanationOfBenefit.class, "pdex/professional-claim-eob.json");
+    String versioned = eob.getMeta().getProfile().getFirst().getValue();
+    String canonical = versioned.substring(0, versioned.indexOf('|'));
+    var bundle = new Bundle().setType(Bundle.BundleType.SEARCHSET);
+    bundle.addEntry().setResource(eob);
+    String expanded =
+        "_profile=" + URLEncoder.encode(canonical + "," + versioned, StandardCharsets.UTF_8);
+    when(store.search().byUrl(contains(expanded)).returnBundle(Bundle.class).execute())
+        .thenReturn(bundle);
+
+    String query = URLEncoder.encode(canonical, StandardCharsets.UTF_8);
+    var response = get("/fhir/ExplanationOfBenefit?_profile=" + query, member(MEMBER));
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(FHIR.newJsonParser().parseResource(Bundle.class, response.body()).getEntry())
+        .singleElement()
+        .satisfies(
+            entry ->
+                assertThat(entry.getResource().getIdElement().getIdPart())
+                    .isEqualTo(eob.getIdElement().getIdPart()));
   }
 
   @Test

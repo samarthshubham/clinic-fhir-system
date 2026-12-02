@@ -1,8 +1,13 @@
 package io.github.samarthshubham.payer.service;
 
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Claim;
+import org.hl7.fhir.r4.model.ClaimResponse;
+import org.hl7.fhir.r4.model.CodeType;
+import org.hl7.fhir.r4.model.ExplanationOfBenefit;
 
 /** The member's view of a PAS decision, published in the same transaction as the decision. */
 final class PdexPriorAuthorization {
@@ -17,16 +22,14 @@ final class PdexPriorAuthorization {
     if (!claim.getPatient().getReferenceElement().hasResourceType()
         || !"Patient".equals(claim.getPatient().getReferenceElement().getResourceType())
         || claim.getPatient().getReferenceElement().hasBaseUrl()) return;
-    Identifier source =
+    String source =
         claim.getIdentifier().stream()
             .filter(i -> i.hasSystem() && i.hasValue())
             .findFirst()
-            .orElseThrow();
+            .map(id -> id.getSystem() + "|" + id.getValue())
+            .orElseGet(() -> "Claim/" + claim.getIdElement().getIdPart());
     String key =
-        UUID.nameUUIDFromBytes(
-                (source.getSystem() + "|" + source.getValue() + "|pdex")
-                    .getBytes(StandardCharsets.UTF_8))
-            .toString();
+        UUID.nameUUIDFromBytes((source + "|pdex").getBytes(StandardCharsets.UTF_8)).toString();
     ExplanationOfBenefit eob = new ExplanationOfBenefit();
     eob.getMeta().addProfile(PROFILE);
     eob.addIdentifier().setSystem(ID_SYSTEM).setValue(key);
@@ -88,8 +91,7 @@ final class PdexPriorAuthorization {
             .setCategory(info.getCategory().copy())
             .setValue(info.getValue().copy());
     }
-    String match =
-        "identifier=" + java.net.URLEncoder.encode(ID_SYSTEM + "|" + key, StandardCharsets.UTF_8);
+    String match = "identifier=" + URLEncoder.encode(ID_SYSTEM + "|" + key, StandardCharsets.UTF_8);
     var request =
         transaction.addEntry().setFullUrl("urn:uuid:" + key).setResource(eob).getRequest();
     if (initial)

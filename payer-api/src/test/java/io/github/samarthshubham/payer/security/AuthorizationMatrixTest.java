@@ -7,6 +7,7 @@ import static io.github.samarthshubham.payer.security.AuthorizationMatrixTest.Ca
 import static io.github.samarthshubham.payer.security.AuthorizationMatrixTest.Caller.SYSTEM_READER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
@@ -165,7 +166,7 @@ class AuthorizationMatrixTest {
     for (String id : List.of("member-a", "member-b")) {
       var member = new org.hl7.fhir.r4.model.Patient();
       member.setId("Patient/" + id);
-      when(payerHapiClient.read(org.hl7.fhir.r4.model.Patient.class, id)).thenReturn(member);
+      doReturn(member).when(payerHapiClient).read(org.hl7.fhir.r4.model.Patient.class, id);
     }
     when(payerHapiClient
             .search()

@@ -217,6 +217,17 @@ class PriorAuthReviewServiceTest {
   }
 
   @Test
+  void publishesADecisionForAStoredClaimWithoutAnIdentifier() {
+    claim.getIdentifier().clear();
+
+    service.decide(
+        "claim-1", new PriorAuthDecisionRequest(Decision.APPROVE, null, null), "reviewer");
+
+    var resource = fhir.transactions().getFirst().getEntry().getLast().getResource();
+    assertThat(resource).isInstanceOf(org.hl7.fhir.r4.model.ExplanationOfBenefit.class);
+  }
+
+  @Test
   void rejectsFinalDecisionsAndConcurrentChanges() {
     fhir.givenTransactionResult(
         () -> {

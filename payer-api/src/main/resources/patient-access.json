@@ -51,6 +51,7 @@
     }
   },
   "ExplanationOfBenefit": {
+    "profileVersion": "2.2.0",
     "profiles": [
       "http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-priorauthorization",
       "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-ExplanationOfBenefit",

@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -16,6 +17,8 @@ import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceGoneException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import ca.uhn.fhir.rest.server.exceptions.UnclassifiedServerFailureException;
+import io.github.samarthshubham.payer.service.AuditEventService;
+import io.github.samarthshubham.payer.service.AuditEventService.InteropAudit;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -23,6 +26,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.hl7.fhir.r4.model.Bundle;
@@ -53,6 +57,8 @@ class PlanNetDirectoryInteropTest {
 
   @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
   private IGenericClient payerHapi;
+
+  @MockitoBean private AuditEventService audits;
 
   static Stream<Arguments> directoryResources() {
     return Stream.of(
@@ -213,10 +219,18 @@ class PlanNetDirectoryInteropTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/Patient", "/Practitioner/_history", "/Practitioner/$everything"})
+  @ValueSource(strings = {"/Practitioner/_history", "/Practitioner/$everything"})
   void otherAnonymousInteractionsAreDenied(String path) throws Exception {
     assertThat(get(path).statusCode()).isBetween(400, 499);
     verifyNoInteractions(payerHapi);
+  }
+
+  @Test
+  void anonymousPatientSearchIsDeniedAndAudited() throws Exception {
+    assertThat(get("/Patient").statusCode()).isEqualTo(401);
+    verifyNoInteractions(payerHapi);
+    verify(audits, timeout(2_000))
+        .record(new InteropAudit("Patient/search-type", null, null, 401, List.of()));
   }
 
   @Test

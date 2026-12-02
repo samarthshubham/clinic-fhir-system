@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.hl7.fhir.instance.model.api.IBaseConformance;
 import org.hl7.fhir.r4.model.CapabilityStatement;
 import org.hl7.fhir.r4.model.Enumerations.SearchParamType;
@@ -28,7 +29,19 @@ import org.springframework.stereotype.Component;
 @Interceptor
 public class PatientAccessCatalog {
 
-  record Specification(List<String> profiles, Map<String, String> parameters) {}
+  record Specification(
+      List<String> profiles, Map<String, String> parameters, String profileVersion) {
+
+    Stream<String> profileForms(String profile) {
+      return profileVersion != null && profiles.contains(profile)
+          ? Stream.of(profile, profile + "|" + profileVersion)
+          : Stream.of(profile);
+    }
+
+    Stream<String> indexedProfiles() {
+      return profiles.stream().flatMap(this::profileForms);
+    }
+  }
 
   private final Map<String, Specification> specifications;
   private final List<IResourceProvider> providers;
