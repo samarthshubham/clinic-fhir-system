@@ -631,3 +631,17 @@ Errors return plain JSON (not FHIR) with `Content-Type: application/json`:
 | `404` | FHIR resource not found |
 | `422` | Referential integrity failure (e.g. Condition references non-existent Patient) |
 | `503` | HAPI FHIR server unreachable |
+
+
+### Provider Access import
+
+These endpoints require the clinic administrator's `provider-import:write`
+permission. The configured payer and Group determine the export.
+
+| Method | Path | Response |
+|---|---|---|
+| POST | `/api/provider-imports` | 202 with `jobId` |
+| POST | `/api/provider-imports/{jobId}/poll` | 202 with `retryAfterSeconds` while pending, or 200 with `imported`, `unchanged`, and `unmatched` counts |
+
+The final poll writes matched records and Provenance to provider HAPI. The
+response contains counts only. Payer or provider HAPI failures return 503.

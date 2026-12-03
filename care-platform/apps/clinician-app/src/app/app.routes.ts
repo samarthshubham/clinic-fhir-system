@@ -35,4 +35,12 @@ export const appRoutes: Route[] = [
     loadComponent: () =>
       import('./features/inbox/inbox.component').then((m) => m.InboxComponent),
   },
+  {
+    path: 'provider-import',
+    canActivate: [authGuard, roleGuard('ADMIN')],
+    loadComponent: () =>
+      import('./features/provider-import/provider-import.component').then(
+        (m) => m.CpProviderImportComponent,
+      ),
+  },
 ];

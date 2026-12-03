@@ -64,6 +64,14 @@
           }
         </a>
       }
+      @if (auth.hasRole('ADMIN')) {
+        <a
+          class="cp-topbar__nav-item"
+          routerLink="/provider-import"
+          routerLinkActive="cp-topbar__nav-item--active"
+          >Payer data import</a
+        >
+      }
     </nav>
   </div>
 

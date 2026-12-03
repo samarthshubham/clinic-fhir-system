@@ -28,9 +28,11 @@ services:
       spring.datasource.password: hapi
       spring.datasource.driverClassName: org.postgresql.Driver
       spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgres94Dialect
+      spring.main.sources: file:/config/provider-fhir-parser.xml
       hapi.fhir.default_encoding: JSON
       hapi.fhir.fhir_version: R4
       hapi.fhir.allow_external_references: "true"
+      hapi.fhir.auto_version_reference_at_paths: "Provenance.target"
       hapi.fhir.reuse_cached_search_results_millis: "-1"
       hapi.fhir.allow_cascading_deletes: "true"
       hapi.fhir.subscription.resthook_enabled: "true"
@@ -38,6 +40,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./payer/HealthCheck.java:/healthcheck/HealthCheck.java:ro
+      - ./provider-fhir-parser.xml:/config/provider-fhir-parser.xml:ro
     healthcheck:
       test: ["CMD", "java", "/healthcheck/HealthCheck.java", "http://localhost:8080/fhir/metadata"]
       interval: 30s

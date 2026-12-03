@@ -248,6 +248,34 @@ Provider downloads retain PDex prior authorization decisions and use CARIN
 Basis claims profiles with financial amounts removed. The HAPI files stay on
 the payer's internal FHIR store.
 
+### Clinic import
+
+A clinic administrator starts the registered group's export from **Payer data
+import** in the clinician app. The page polls clinic-api, which honors the
+payer's `Retry-After` and authenticates each status and NDJSON request. The
+clinic accepts poll and download links only for the original group and payer
+origin. Payer jobs remain scoped to the client and authorized patients.
+
+Clinic-api matches the exported Patient to an existing clinic chart using the
+payer's member identifier on clinic Coverage and the Patient birth date. It
+keeps clinic Patient and Coverage records as the matching anchors, and skips
+clinical rows when the match is missing or ambiguous. Clinical rows can include
+Condition, Encounter, ExplanationOfBenefit, MedicationDispense and Observation.
+Source references remain scoped to the payer unless the import can resolve
+them to a clinic resource. Resource IDs derived from payer identity and
+revision tags let retries reuse the same resources. A provider HAPI transaction
+writes changed rows with Provenance documenting the administrator, import time,
+activity, source resource and versioned clinic target. The provider HAPI
+`auto_version_reference_at_paths` setting resolves `Provenance.target` to the
+version written by the transaction. The provider HAPI parser preserves that
+version on reads. The imported resource retains the payer revision in
+`meta.source` when supplied.
+
+The `dev` profile defaults `CLINIC_PAYER_PROVIDER_ACCESS_GROUP` to
+`praxis-clinic-attribution` and requests Group and resource read scopes.
+Other deployments configure the group and set `CLINIC_PAYER_SCOPE` when the
+payer registers the clinic client for Provider Access.
+
 ### Public Plan-Net directory
 
 Payer-api serves unauthenticated FHIR read, versioned read and search at `/fhir/{resourceType}` for the [Plan-Net 1.2.0 capability statement](https://hl7.org/fhir/us/davinci-pdex-plan-net/STU1.2/CapabilityStatement-plan-net.html) types. This includes OrganizationAffiliation and the Network profile of Organization. `/fhir/metadata` lists their profiles, search fields and allowed inclusions. Other operations keep their existing SMART scope checks.

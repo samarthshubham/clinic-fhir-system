@@ -8,6 +8,7 @@ import static io.github.samarthshubham.clinic.security.Permission.PATIENT_READ;
 import static io.github.samarthshubham.clinic.security.Permission.PATIENT_WRITE;
 import static io.github.samarthshubham.clinic.security.Permission.PRACTITIONER_READ;
 import static io.github.samarthshubham.clinic.security.Permission.PRACTITIONER_WRITE;
+import static io.github.samarthshubham.clinic.security.Permission.PROVIDER_IMPORT_WRITE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -25,8 +26,8 @@ class RolePermissionsTest {
   @Test
   void clinicianHasEverythingExceptManagingPractitioners() {
     assertThat(RolePermissions.permissionsFor(Role.CLINICIAN))
-        .doesNotContain(PRACTITIONER_WRITE)
-        .hasSize(Permission.values().length - 1);
+        .doesNotContain(PRACTITIONER_WRITE, PROVIDER_IMPORT_WRITE)
+        .hasSize(Permission.values().length - 2);
   }
 
   @Test

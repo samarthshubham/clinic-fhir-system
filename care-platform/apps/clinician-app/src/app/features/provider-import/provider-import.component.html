@@ -1,0 +1,37 @@
+<section class="app-provider-import" aria-labelledby="provider-import-title">
+  <h1 id="provider-import-title">Payer data import</h1>
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      <p>Import records from the payer for patients matched to this clinic.</p>
+      @let current = state();
+      <button
+        mat-flat-button
+        type="button"
+        (click)="start.next()"
+        [disabled]="current.phase === 'running'"
+      >
+        Import payer data
+      </button>
+      <div role="status">
+        @switch (current.phase) {
+          @case ('running') {
+            <p>
+              Waiting for payer data. Keep this page open to complete the
+              import.
+            </p>
+          }
+          @case ('complete') {
+            <p>
+              Imported {{ current.result.imported }}. Already up to date
+              {{ current.result.unchanged }}. Unmatched
+              {{ current.result.unmatched }}.
+            </p>
+          }
+          @case ('error') {
+            <p>The import could not be completed. Try again.</p>
+          }
+        }
+      </div>
+    </mat-card-content>
+  </mat-card>
+</section>

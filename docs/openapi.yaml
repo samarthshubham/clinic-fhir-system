@@ -15,7 +15,7 @@ info:
 
     **Roles → permissions.** Tokens carry roles; the server expands them into permissions on each request.
     `FRONT_DESK`: patient and appointment read/write, practitioner read.
-    `CLINICIAN`: everything except `practitioner:write`.
+    `CLINICIAN`: everything except `practitioner:write` and `provider-import:write`.
     `ADMIN`: everything.
   version: 1.0.0
   contact:
@@ -214,6 +214,61 @@ paths:
                 $ref: '#/components/schemas/PatientResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /api/provider-imports:
+    post:
+      tags: [Provider Access]
+      summary: Start the clinic's payer data export
+      description: Requires provider-import:write (clinic administrators).
+      responses:
+        "202":
+          description: Export requested
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId]
+                properties:
+                  jobId:
+                    type: string
+                    format: uuid
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          description: Provider Access is unavailable
+  /api/provider-imports/{jobId}/poll:
+    post:
+      tags: [Provider Access]
+      summary: Poll the export and import it when ready
+      description: Requires provider-import:write (clinic administrators).
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The completed import
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderImportResult"
+        "202":
+          description: Export pending. Poll again after retryAfterSeconds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderImportResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          description: Export or import is unavailable
 
   /api/patients/{id}/insurance:
     get:
@@ -1638,6 +1693,19 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
+    ProviderImportResult:
+      type: object
+      required: [imported, unchanged, unmatched]
+      properties:
+        retryAfterSeconds:
+          type: integer
+          nullable: true
+        imported:
+          type: integer
+        unchanged:
+          type: integer
+        unmatched:
+          type: integer
 
     # ── Error ──────────────────────────────────────────────────────────────
 

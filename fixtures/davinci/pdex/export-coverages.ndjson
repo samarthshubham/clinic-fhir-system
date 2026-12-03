@@ -1,0 +1,1 @@
+{"resourceType":"Coverage","id":"coverage-gerald-horton","identifier":[{"system":"http://praxishealthplan.example/fhir/identifier/member-id","value":"PHP-10003"}],"status":"active","beneficiary":{"reference":"Patient/gerald-horton"},"payor":[{"reference":"Organization/praxis-health-plan"}]}

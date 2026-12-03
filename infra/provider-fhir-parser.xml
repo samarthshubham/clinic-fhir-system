@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans https://www.springframework.org/schema/beans/spring-beans.xsd">
+    <bean class="org.springframework.beans.factory.config.MethodInvokingBean">
+        <property name="targetObject" value="#{@primaryFhirContext.parserOptions}"/>
+        <property name="targetMethod" value="setDontStripVersionsFromReferencesAtPaths"/>
+        <property name="arguments">
+            <list>
+                <list>
+                    <!-- Preserve HAPI's R4 default AuditEvent path as well. -->
+                    <value>AuditEvent.entity.what</value>
+                    <value>Provenance.target</value>
+                </list>
+            </list>
+        </property>
+    </bean>
+</beans>
