@@ -1,0 +1,9 @@
+source 'https://rubygems.org'
+
+gem 'inferno_core', '1.6.0'
+gem 'davinci_crd_test_kit', '0.15.0'
+gem 'davinci_dtr_test_kit', '0.18.1'
+gem 'davinci_pas_test_kit', '0.16.0'
+gem 'davinci_pdex_test_kit', '0.13.3'
+gem 'davinci_plan_net_test_kit', '0.13.4'
+gem 'davinci_us_drug_formulary_test_kit', '0.13.3'

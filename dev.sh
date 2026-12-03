@@ -266,6 +266,7 @@ startup() {
   echo -e "  tail -f logs/payer-api.log"
   echo -e "  tail -f logs/clinician-app.log"
   echo -e "  docker compose -f infra/docker-compose.yml logs -f hapi-fhir"
+  echo -e "  Inferno conformance: infra/inferno/README.md"
   echo ""
   echo -e "Press Ctrl+C to stop all services."
 

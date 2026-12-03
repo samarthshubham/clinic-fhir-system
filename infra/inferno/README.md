@@ -1,0 +1,61 @@
+# Da Vinci Inferno runbook
+
+Run the official payer and server kits locally with Docker Compose and Python 3.10 or later. Use a development stack with synthetic data. The kits make live requests, and PAS can create authorizations.
+
+| Kit               | Suite                             | Kit version | Tested IG |
+| ----------------- | --------------------------------- | ----------- | --------- |
+| CRD               | CRD Server                        | 0.15.0      | 2.2.1     |
+| DTR               | DTR Payer Server                  | 0.18.1      | 2.2.0     |
+| PAS               | Da Vinci PAS Server               | 0.16.0      | 2.2.1     |
+| PDex              | PDex Payer Server                 | 0.13.3      | 2.0.0     |
+| Plan-Net          | Da Vinci Plan-Net Server          | 0.13.4      | 1.1.0     |
+| US Drug Formulary | Da Vinci US Drug Formulary Server | 0.13.3      | 2.0.1     |
+
+The [Inferno kit catalog](https://inferno.healthit.gov/test-kits/) lists the available guide editions. The three earlier-edition suites are compatibility evidence. The project continues to validate its published guide versions with the [IG validator](../../docs/16-payer-test-strategy.md#1-test-levels).
+
+## Start the stack and execute the kits
+
+Run these commands from the repository root, using a dedicated Compose project with disposable synthetic data:
+
+```bash
+COMPOSE_PROJECT_NAME=clinic-inferno-demo HAPI_PAYER_REINDEX_EXISTING=false ./dev.sh start
+```
+
+In a second terminal:
+
+```bash
+(cd care-platform && npx nx run seed-demo-data:seed)
+docker compose -p clinic-inferno-kits -f infra/inferno/docker-compose.yml up -d --build
+curl --fail --retry 60 --retry-all-errors --retry-delay 3 http://127.0.0.1:4567/api/test_suites -o /dev/null
+python3 infra/inferno/run.py
+```
+
+The local report directory is `infra/inferno/reports/`. To test a kit individually, run `python3 infra/inferno/run.py dtr`. To change the per-group timeout, pass `--timeout` in seconds. Payer traffic stays on the Docker host gateway, and the Inferno UI is bound to loopback at [port 4567](http://127.0.0.1:4567/). The runner exchanges the development clinic client's credentials through the local payer token endpoint. Set `CLINIC_PAYER_CLIENT_SECRET` if the dev stack uses a different secret.
+Validators initialize on demand and use the named FHIR package cache volume. The Java validator uses IPv4 on the Compose bridge, including for public package registries on Docker Desktop. Increase `INFERNO_VALIDATOR_HEAP` only if the validator exits from heap exhaustion. A cold first validation can need extra time to load published guide packages.
+
+The nightly selection exercises these official groups with the repository's synthetic data.
+
+| Kit               | Nightly selection                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------- |
+| CRD               | Discovery and MRI order-sign                                                        |
+| DTR               | Payer and SMART discovery, Questionnaire operations and `$log-questionnaire-errors` |
+| PAS               | Approval, denial and pending scenarios, plus request error handling                 |
+| PDex              | Capability statement, `$member-match` and Patient search/read with a member token   |
+| Plan-Net          | Server suite with seeded directory fixture IDs                                      |
+| US Drug Formulary | Six automated server groups, from capability discovery through Location tests       |
+
+Open the UI for additional scenario inputs and groups requiring a tester or an external client, including Formulary's visual inspection and attestation. The [test strategy](../../docs/16-payer-test-strategy.md#4-known-conformance-gaps) records guide editions, outcomes and follow-up issues.
+
+The scheduled PAS Pending scenario reports an incomplete result when the kit reaches its wait for a reviewer decision and callback. To exercise the callback interaction, set up the subscription in the PAS suite and complete a reviewer decision while the kit is waiting.
+
+Stop Inferno after checking its reports:
+
+```bash
+docker compose -p clinic-inferno-kits -f infra/inferno/docker-compose.yml down
+```
+
+Stop `dev.sh` with Ctrl+C in its terminal.
+
+## Nightly reports
+
+The **Da Vinci conformance** workflow creates a fresh synthetic stack. It uploads the per-kit summaries in the `inferno-reports` artifact even when a kit fails. Summaries include test IDs and outcome codes. Requests, answers, credentials and resource contents stay in the transient testing database. An unsuccessful, incomplete or empty kit result makes the job fail. Investigate failures by kit and test ID locally, and fix them or link a reproducing issue in the test strategy.

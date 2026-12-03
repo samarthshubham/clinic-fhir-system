@@ -63,6 +63,8 @@ bash infra/payer/smoke.sh   # waits until the payer HAPI has loaded its IGs (4-5
 
 ## Running the seed
 
+The optional [Da Vinci Inferno checks](../../../infra/inferno/README.md) use this seed on a dedicated development stack.
+
 ```bash
 # from care-platform/
 npx nx run seed-demo-data:seed

@@ -222,6 +222,10 @@ NX_DAEMON=false npx nx run-many -t e2e -p clinician-app-e2e patient-app-e2e --pa
 NX_DAEMON=false npx nx e2e payer-app-e2e   # needs payer-api (dev profile) and both HAPI servers for cleanup
 ```
 
+### Inferno conformance
+
+Follow the [Inferno runbook](infra/inferno/README.md) to test the payer with a dedicated synthetic stack.
+
 ### IG validation (run from project root)
 ```bash
 bash .github/scripts/ig-validate.sh   # golden fixtures + target/fhir-out of both APIs; pinned validator_cli.jar, tx.fhir.org

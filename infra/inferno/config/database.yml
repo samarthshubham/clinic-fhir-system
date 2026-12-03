@@ -1,0 +1,4 @@
+production:
+  adapter: sqlite
+  database: data/inferno.db
+  max_connections: 10

@@ -59,8 +59,20 @@ The journey e2e creates its own patient and order, so it never depends on, or ch
 
 ## 4. Known conformance gaps
 
-Filled in from the Inferno runs (E8-S1). Each gap links to its issue.
+The [Inferno runbook](../infra/inferno/README.md) identifies which official suites and guide versions the conformance workflow executes. Each known product gap links to its issue.
 
 | IG | Gap | Issue |
 |---|---|---|
-| DTR | CQL evaluation is not implemented until E3-S5 (ADR 0005) | _tbd_ |
+| CRD | Hook calls authenticate using the payer-issued SMART token. The CRD kit signs hook requests with its own client key and requires an explicitly trusted JWKS registration. | [#179](https://github.com/samarthshubham/clinic-fhir-system/issues/179) |
+| CRD | The discovery suite rejects the configuration options on primary hooks. | [#180](https://github.com/samarthshubham/clinic-fhir-system/issues/180) |
+| DTR | The payer CapabilityStatement has an incomplete legacy SMART OAuth extension. The SMART group also found discovery gaps and an unsupported signed client assertion. | [#181](https://github.com/samarthshubham/clinic-fhir-system/issues/181) |
+| DTR | Context-only retrieval, unresolved source data, referenced ValueSets, current expansions, Questionnaire must-support examples and `$log-questionnaire-errors` need conformance updates. | [#182](https://github.com/samarthshubham/clinic-fhir-system/issues/182) |
+| DTR | CQL evaluation is scheduled for E3-S5. See [ADR 0005](adr/0005-prepopulation-fhirpath-first.md). | [#80](https://github.com/samarthshubham/clinic-fhir-system/issues/80) |
+| PAS | The kit found unresolved Bundle references and invalid fixture fullUrls. The client-managed subscription scenario needs coverage beyond the internal clinic notification path. | [#187](https://github.com/samarthshubham/clinic-fhir-system/issues/187) |
+| PDex | The official payer suite exercises Payer-to-Payer, including the HRex member match operation scheduled for E6-S6. | [#100](https://github.com/samarthshubham/clinic-fhir-system/issues/100) |
+| PDex | Member-scoped Patient search and read pass. Provenance reverse inclusion and synthetic must-support coverage need work. | [#183](https://github.com/samarthshubham/clinic-fhir-system/issues/183) |
+| Plan-Net | Several chained directory searches and seeded must-support examples need verification against Plan-Net 1.2.0. The 1.1.0 suite also reports profile validation failures. | [#186](https://github.com/samarthshubham/clinic-fhir-system/issues/186) |
+| Formulary | Payer metadata needs the server canonical in `CapabilityStatement.instantiates`. The 2.0.1 kit found older-profile validation and example coverage gaps. | [#185](https://github.com/samarthshubham/clinic-fhir-system/issues/185) |
+| TLS | The conformance environment serves the payer over HTTP. A trusted HTTPS endpoint is needed for the kit's transport tests. | [#184](https://github.com/samarthshubham/clinic-fhir-system/issues/184) |
+
+The released PDex, Plan-Net and Drug Formulary suites test earlier versions than the project's declared versions. Keep the native validator on PDex 2.2.0, Plan-Net 1.2.0 and Drug Formulary 2.1.0. Inferno uses HTTP for the internal synthetic environment, so TLS results describe that environment.
