@@ -1,0 +1,58 @@
+{
+  "resourceType": "ValueSet",
+  "id": "demo-pas-review-action",
+  "url": "https://valueset.x12.org/x217/005010/response/2000F/HCR/1/01/00/306",
+  "version": "praxis-demo",
+  "name": "PraxisDemoPasReviewAction",
+  "status": "active",
+  "experimental": true,
+  "description": "Limited expansion for the Praxis demo. A1, A3 and A4 appear in the published Da Vinci PAS 2.2.1 ClaimResponse examples. NA appears in the Utah Medicaid 5010 278 Companion Guide, page 42.",
+  "expansion": {
+    "timestamp": "2026-03-27T00:00:00Z",
+    "parameter": [
+      {
+        "name": "limitedExpansion",
+        "valueBoolean": true
+      }
+    ],
+    "contains": [
+      {
+        "system": "https://codesystem.x12.org/005010/306",
+        "code": "A1"
+      },
+      {
+        "system": "https://codesystem.x12.org/005010/306",
+        "code": "A3"
+      },
+      {
+        "system": "https://codesystem.x12.org/005010/306",
+        "code": "A4"
+      },
+      {
+        "system": "https://codesystem.x12.org/005010/306",
+        "code": "NA"
+      }
+    ]
+  },
+  "compose": {
+    "include": [
+      {
+        "system": "https://codesystem.x12.org/005010/306",
+        "concept": [
+          {
+            "code": "A1"
+          },
+          {
+            "code": "A3"
+          },
+          {
+            "code": "A4"
+          },
+          {
+            "code": "NA"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -65,7 +65,7 @@ describe('PAS demo ValueSets', () => {
     await seedPasDemoValueSets(base);
     await seedPasDemoValueSets(base);
 
-    expect(put).toHaveBeenCalledTimes(5);
+    expect(put).toHaveBeenCalledTimes(6);
     expect(put).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'demo-pas-request-type',
@@ -75,6 +75,20 @@ describe('PAS demo ValueSets', () => {
         }),
       }),
     );
+    expect(
+      resources.get(
+        'https://valueset.x12.org/x217/005010/response/2000F/HCR/1/01/00/306',
+      ),
+    ).toMatchObject({
+      id: 'demo-pas-review-action',
+      expansion: {
+        parameter: [{ name: 'limitedExpansion', valueBoolean: true }],
+        contains: ['A1', 'A3', 'A4', 'NA'].map((code) => ({
+          code,
+          system: 'https://codesystem.x12.org/005010/306',
+        })),
+      },
+    });
     expect(
       resources.get(
         'https://valueset.x12.org/x217/005010/request/2010A/NM1/1/01/00/98',

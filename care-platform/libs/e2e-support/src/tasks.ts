@@ -32,6 +32,14 @@ async function readCodeSystem(name: string): Promise<SeedCodeSystem> {
   return JSON.parse(fixture) as SeedCodeSystem;
 }
 
+async function seedPayerCodeSystems(names: string[]): Promise<void> {
+  const systems = await Promise.all(names.map(readCodeSystem));
+  for (const system of systems) {
+    await seedTerminology(PAYER_HAPI, system);
+  }
+  await waitForFragmentLookups(PAYER_HAPI, systems);
+}
+
 export interface TrackedData {
   patientIds?: string[];
   practitionerIds?: string[];
@@ -226,24 +234,24 @@ export const e2eTasks = {
   },
   async ensurePasSubmissionFixtures(): Promise<null> {
     await apiClient.upsertOrganization(SEED_CLINIC.id, SEED_CLINIC);
-    const systems = await Promise.all(
-      [
-        'claim-type',
-        'CMSPlaceofServiceCodes',
-        'loinc-clinical-notes',
-        'cpt',
-        'x12-755',
-        'x12-98',
-        'x12-1069',
-        'x12-1322',
-        'x12-1365',
-        'x12-1525',
-      ].map(readCodeSystem),
-    );
-    for (const system of systems) {
-      await seedTerminology(PAYER_HAPI, system);
-    }
-    await waitForFragmentLookups(PAYER_HAPI, systems);
+    await seedPayerCodeSystems([
+      'claim-type',
+      'CMSPlaceofServiceCodes',
+      'loinc-clinical-notes',
+      'cpt',
+      'x12-306',
+      'x12-755',
+      'x12-98',
+      'x12-1069',
+      'x12-1322',
+      'x12-1365',
+      'x12-1525',
+    ]);
+    await seedPasDemoValueSets(PAYER_HAPI);
+    return null;
+  },
+  async ensurePayerReviewTerminology(): Promise<null> {
+    await seedPayerCodeSystems(['cpt', 'x12-306']);
     await seedPasDemoValueSets(PAYER_HAPI);
     return null;
   },

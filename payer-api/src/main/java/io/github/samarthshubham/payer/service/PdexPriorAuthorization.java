@@ -2,11 +2,14 @@ package io.github.samarthshubham.payer.service;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 import java.util.UUID;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Claim;
 import org.hl7.fhir.r4.model.ClaimResponse;
 import org.hl7.fhir.r4.model.CodeType;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ExplanationOfBenefit;
 
 /** The member's view of a PAS decision, published in the same transaction as the decision. */
@@ -14,6 +17,16 @@ final class PdexPriorAuthorization {
   static final String PROFILE =
       "http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-priorauthorization";
   private static final String PDEX = "http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/";
+  private static final String PAS_HCPCS = "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets";
+  private static final String PDEX_HCPCS =
+      "https://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets";
+  private static final String DATA_ABSENT_REASON =
+      "http://terminology.hl7.org/CodeSystem/data-absent-reason";
+  private static final Set<String> PROCEDURE_SYSTEMS =
+      Set.of(
+          "http://www.ama-assn.org/go/cpt",
+          PDEX_HCPCS,
+          "https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/ProspMedicareFeeSvcPmtGen/HIPPSCodes");
   private static final String ID_SYSTEM =
       QuestionnairePackageService.PAYER_BASE + "/identifier/member-authorization";
 
@@ -49,7 +62,7 @@ final class PdexPriorAuthorization {
       var item =
           eob.addItem()
               .setSequence(line.getSequence())
-              .setProductOrService(line.getProductOrService().copy());
+              .setProductOrService(procedure(line.getProductOrService()));
       if (line.hasQuantity()) item.setQuantity(line.getQuantity().copy());
       if (line.hasServiced()) item.setServiced(line.getServiced().copy());
       response.getItem().stream()
@@ -97,6 +110,29 @@ final class PdexPriorAuthorization {
     if (initial)
       request.setMethod(Bundle.HTTPVerb.POST).setUrl("ExplanationOfBenefit").setIfNoneExist(match);
     else request.setMethod(Bundle.HTTPVerb.PUT).setUrl("ExplanationOfBenefit?" + match);
+  }
+
+  private static CodeableConcept procedure(CodeableConcept service) {
+    CodeableConcept procedure = new CodeableConcept().setText(service.getText());
+    for (Coding coding : service.getCoding()) {
+      String system = coding.getSystem();
+      if (PAS_HCPCS.equals(system)) {
+        procedure.addCoding(coding.copy().setSystem(PDEX_HCPCS));
+      } else if ((system != null && PROCEDURE_SYSTEMS.contains(system))
+          || (DATA_ABSENT_REASON.equals(system) && "not-applicable".equals(coding.getCode()))) {
+        procedure.addCoding(coding.copy());
+      }
+    }
+    if (!procedure.hasCoding()) {
+      procedure.addCoding(new Coding(DATA_ABSENT_REASON, "not-applicable", "Not Applicable"));
+      if (!procedure.hasText()) {
+        service.getCoding().stream()
+            .filter(Coding::hasDisplay)
+            .findFirst()
+            .ifPresent(coding -> procedure.setText(coding.getDisplay()));
+      }
+    }
+    return procedure;
   }
 
   private PdexPriorAuthorization() {}

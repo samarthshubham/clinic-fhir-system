@@ -246,10 +246,31 @@ describe('e2eTasks', () => {
     expect(waitForFragmentLookups).toHaveBeenCalledWith(
       PAYER_HAPI,
       expect.arrayContaining([
+        expect.objectContaining({ id: 'x12-306' }),
         expect.objectContaining({ id: 'x12-1525' }),
         expect.objectContaining({ id: 'x12-755' }),
         expect.objectContaining({ id: 'loinc-clinical-notes' }),
       ]),
+    );
+    expect(seedPasDemoValueSets).toHaveBeenCalledWith(PAYER_HAPI);
+    expect(seedPasDemoValueSets.mock.invocationCallOrder[0]).toBeGreaterThan(
+      waitForFragmentLookups.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('loads the native code fragments before the payer review binding', async () => {
+    seedTerminology.mockClear();
+    waitForFragmentLookups.mockClear();
+    seedPasDemoValueSets.mockClear();
+    const { e2eTasks } = await loadTasks();
+
+    await e2eTasks.ensurePayerReviewTerminology();
+
+    expect(
+      seedTerminology.mock.calls.map(([, fragment]) => fragment.id),
+    ).toEqual(['cpt', 'x12-306']);
+    expect(waitForFragmentLookups.mock.invocationCallOrder[0]).toBeGreaterThan(
+      seedTerminology.mock.invocationCallOrder[1],
     );
     expect(seedPasDemoValueSets).toHaveBeenCalledWith(PAYER_HAPI);
     expect(seedPasDemoValueSets.mock.invocationCallOrder[0]).toBeGreaterThan(

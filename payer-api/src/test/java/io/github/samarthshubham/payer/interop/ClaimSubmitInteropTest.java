@@ -21,10 +21,13 @@ import io.github.samarthshubham.payer.service.TokenService;
 import io.github.samarthshubham.payer.support.FhirClientStub;
 import io.github.samarthshubham.payer.support.TestAuth;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,6 +41,7 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DocumentReference;
+import org.hl7.fhir.r4.model.ExplanationOfBenefit;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
@@ -223,6 +227,61 @@ class ClaimSubmitInteropTest {
     assertThat(payerHapi.transactions()).hasSize(1);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "hcpcs, http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets, E2103, , https://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets, E2103",
+    "emergency, https://codesystem.x12.org/005010/1365, 86, Emergency services, http://terminology.hl7.org/CodeSystem/data-absent-reason, not-applicable"
+  })
+  void publishesTheServiceInThePdexProcedureBinding(
+      String variant,
+      String pasSystem,
+      String pasCode,
+      String serviceLabel,
+      String pdexSystem,
+      String pdexCode)
+      throws Exception {
+    givenActiveMember("member-tony");
+    Bundle request = fixture(Bundle.class, "pas/request-cardiac-stress-test.json");
+    resource(request, Claim.class)
+        .getItemFirstRep()
+        .setProductOrService(
+            new CodeableConcept().addCoding(new Coding(pasSystem, pasCode, serviceLabel)));
+
+    submit(request);
+
+    Bundle transaction = payerHapi.transactions().getFirst();
+    var benefit = resource(transaction, ExplanationOfBenefit.class);
+    var procedure = benefit.getItemFirstRep().getProductOrService();
+    assertThat(procedure.getCoding())
+        .singleElement()
+        .satisfies(
+            coding -> {
+              assertThat(coding.getSystem()).isEqualTo(pdexSystem);
+              assertThat(coding.getCode()).isEqualTo(pdexCode);
+            });
+    assertThat(procedure.getText()).isEqualTo(serviceLabel);
+    assertThat(
+            resource(transaction, Claim.class)
+                .getItemFirstRep()
+                .getProductOrService()
+                .getCodingFirstRep()
+                .getSystem())
+        .isEqualTo(pasSystem);
+    writeMemberAuthorization(variant, benefit);
+  }
+
+  private static void writeMemberAuthorization(String variant, ExplanationOfBenefit benefit)
+      throws IOException {
+    var output = Path.of("target/fhir-out/pdex/" + variant + "-prior-authorization.json");
+    Files.createDirectories(output.getParent());
+    Files.writeString(
+        output,
+        FhirContext.forR4Cached()
+            .newJsonParser()
+            .setPrettyPrint(true)
+            .encodeResourceToString(benefit));
+  }
+
   @Test
   void storesTheClaimForTheMemberWithItsDecisionDeadline() throws Exception {
     givenActiveMember("member-sandra");
@@ -231,21 +290,14 @@ class ClaimSubmitInteropTest {
 
     Bundle transaction = payerHapi.transactions().get(0);
     Claim claim = resource(transaction, Claim.class);
-    var benefit = resource(transaction, org.hl7.fhir.r4.model.ExplanationOfBenefit.class);
+    var benefit = resource(transaction, ExplanationOfBenefit.class);
     assertThat(benefit.getUse().toCode()).isEqualTo("preauthorization");
     assertThat(benefit.getPatient().getReference()).isEqualTo("Patient/member-sandra");
     assertThat(benefit.getDisposition())
         .isEqualTo(resource(transaction, ClaimResponse.class).getDisposition());
     assertThat(benefit.getInsuranceFirstRep().getCoverage().getReference())
         .isEqualTo("Coverage/payer-coverage");
-    var output = java.nio.file.Path.of("target/fhir-out/pdex/submitted-prior-authorization.json");
-    java.nio.file.Files.createDirectories(output.getParent());
-    java.nio.file.Files.writeString(
-        output,
-        FhirContext.forR4Cached()
-            .newJsonParser()
-            .setPrettyPrint(true)
-            .encodeResourceToString(benefit));
+    writeMemberAuthorization("submitted", benefit);
     assertThat(claim.getPatient().getReference()).isEqualTo("Patient/member-sandra");
     assertThat(claim.getInsuranceFirstRep().getCoverage().getReference())
         .isEqualTo("Coverage/payer-coverage");
