@@ -218,8 +218,23 @@ export interface CoveragePeriod {
   end?: string;
 }
 
+interface PayerCoverage {
+  id: string;
+  beneficiary?: { reference: string };
+  payor?: { reference: string }[];
+  period?: { start?: string; end?: string };
+}
+
 interface CoverageBundle {
-  entry?: Array<{ resource: { period?: { start?: string; end?: string } } }>;
+  entry?: { resource: PayerCoverage }[];
+}
+
+export interface SeedMemberCoverage {
+  memberId: string;
+  coverageId: string;
+  beneficiary: { reference: string };
+  payor: { reference: string };
+  periodStart: string;
 }
 
 interface InsurancePlanBundle {
@@ -441,7 +456,7 @@ class ApiClient {
     return (await response.json()) as FhirResource;
   }
 
-  private async ensurePayerResource(
+  async ensurePayerResource(
     resource: FhirResource,
     identifier: FhirIdentifier,
   ): Promise<CreatedResource> {
@@ -638,6 +653,43 @@ class ApiClient {
   async findMemberCoveragePeriod(
     memberId: string,
   ): Promise<CoveragePeriod | null> {
+    const period = (await this.searchMemberCoverage(memberId)).entry?.[0]
+      ?.resource.period;
+    if (!period?.start) return null;
+    return { start: period.start, ...(period.end && { end: period.end }) };
+  }
+
+  async findClaimHistoryCoverage(
+    memberId: string,
+  ): Promise<SeedMemberCoverage> {
+    const { entry } = await this.searchMemberCoverage(memberId);
+    const coverage = entry?.[0]?.resource;
+    const start = coverage?.period?.start;
+    const beneficiary = coverage?.beneficiary;
+    const payor = coverage?.payor?.[0];
+    if (
+      entry?.length !== 1 ||
+      !coverage?.id ||
+      !beneficiary?.reference ||
+      !payor?.reference ||
+      !start
+    ) {
+      throw new Error(
+        `Expected one payer Coverage with member, payer and start for ${memberId}`,
+      );
+    }
+    return {
+      memberId,
+      coverageId: coverage.id,
+      beneficiary,
+      payor,
+      periodStart: start,
+    };
+  }
+
+  private async searchMemberCoverage(
+    memberId: string,
+  ): Promise<CoverageBundle> {
     const query = `identifier=${encodeURIComponent(`${MEMBER_ID_SYSTEM}|${memberId}`)}`;
     const response = await this.fetchWithRetry(
       `${PAYER_FHIR}/Coverage?${query}`,
@@ -645,10 +697,7 @@ class ApiClient {
     );
     if (!response.ok)
       throw new Error(`GET /fhir/Coverage failed [${response.status}]`);
-    const bundle = (await response.json()) as CoverageBundle;
-    const period = bundle.entry?.[0]?.resource.period;
-    if (!period?.start) return null;
-    return { start: period.start, ...(period.end && { end: period.end }) };
+    return (await response.json()) as CoverageBundle;
   }
 
   ensureMemberPatient(

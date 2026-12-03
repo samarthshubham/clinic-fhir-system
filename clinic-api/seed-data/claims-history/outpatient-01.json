@@ -1,0 +1,140 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:3f00fdd6-349b-b019-2c89-8cbd4d721b7e",
+      "resource": {
+        "id": "3f00fdd6-349b-b019-2c89-8cbd4d721b7e",
+        "resourceType": "Claim",
+        "use": "claim",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "institutional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "urn:uuid:3f00fdd6-349b-b019-b85f-8acf0094aa58"
+        },
+        "billablePeriod": {
+          "start": "2020-03-28T08:00:57+00:00",
+          "end": "2020-03-28T09:00:57+00:00"
+        },
+        "total": {
+          "value": 1008.98,
+          "currency": "USD"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3fdfc7de-14ef-2b18-00de-cb79007bfd20",
+      "resource": {
+        "id": "3fdfc7de-14ef-2b18-00de-cb79007bfd20",
+        "resourceType": "ExplanationOfBenefit",
+        "status": "active",
+        "use": "claim",
+        "patient": {
+          "reference": "urn:uuid:3f00fdd6-349b-b019-b85f-8acf0094aa58"
+        },
+        "claim": {
+          "reference": "urn:uuid:3f00fdd6-349b-b019-2c89-8cbd4d721b7e"
+        },
+        "created": "2020-03-28T09:00:57+00:00",
+        "outcome": "complete",
+        "payment": {
+          "amount": {
+            "value": 690.24,
+            "currency": "USD"
+          }
+        },
+        "diagnosis": [
+          {
+            "sequence": 2,
+            "diagnosisReference": {
+              "reference": "urn:uuid:3f00fdd6-349b-b019-b05e-c2342d31e387"
+            },
+            "type": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/ex-diagnosistype",
+                    "code": "principal"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "50849002",
+                  "display": "Emergency room admission (procedure)"
+                }
+              ],
+              "text": "Emergency room admission (procedure)"
+            }
+          },
+          {
+            "sequence": 4,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "713024005",
+                  "display": "Plain X-ray of wrist region (procedure)"
+                }
+              ],
+              "text": "Plain X-ray of wrist region (procedure)"
+            },
+            "net": {
+              "value": 431.4,
+              "currency": "USD"
+            }
+          },
+          {
+            "sequence": 5,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "274474001",
+                  "display": "Bone immobilization (procedure)"
+                }
+              ],
+              "text": "Bone immobilization (procedure)"
+            },
+            "net": {
+              "value": 431.4,
+              "currency": "USD"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3f00fdd6-349b-b019-b05e-c2342d31e387",
+      "resource": {
+        "id": "3f00fdd6-349b-b019-b05e-c2342d31e387",
+        "resourceType": "Condition",
+        "code": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "263102004",
+              "display": "Fracture subluxation of wrist (disorder)"
+            }
+          ],
+          "text": "Fracture subluxation of wrist (disorder)"
+        }
+      }
+    }
+  ]
+}

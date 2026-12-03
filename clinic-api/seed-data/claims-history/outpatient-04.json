@@ -1,0 +1,174 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:697e1104-11a6-bd9e-d390-8b33a8bda5ea",
+      "resource": {
+        "id": "697e1104-11a6-bd9e-d390-8b33a8bda5ea",
+        "resourceType": "Claim",
+        "use": "claim",
+        "type": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+              "code": "institutional"
+            }
+          ]
+        },
+        "patient": {
+          "reference": "urn:uuid:697e1104-11a6-bd9e-ad7d-4767ee09e6fb"
+        },
+        "billablePeriod": {
+          "start": "2022-01-04T00:32:08+00:00",
+          "end": "2022-01-04T02:22:33+00:00"
+        },
+        "total": {
+          "value": 1871.78,
+          "currency": "USD"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9dd5c228-9a9d-6ed6-0a85-65f3db95abdf",
+      "resource": {
+        "id": "9dd5c228-9a9d-6ed6-0a85-65f3db95abdf",
+        "resourceType": "ExplanationOfBenefit",
+        "status": "active",
+        "use": "claim",
+        "patient": {
+          "reference": "urn:uuid:697e1104-11a6-bd9e-ad7d-4767ee09e6fb"
+        },
+        "claim": {
+          "reference": "urn:uuid:697e1104-11a6-bd9e-d390-8b33a8bda5ea"
+        },
+        "created": "2022-01-04T02:22:33+00:00",
+        "outcome": "complete",
+        "payment": {
+          "amount": {
+            "value": 1380.48,
+            "currency": "USD"
+          }
+        },
+        "diagnosis": [
+          {
+            "sequence": 1,
+            "diagnosisReference": {
+              "reference": "urn:uuid:697e1104-11a6-bd9e-4f85-baae5126430e"
+            },
+            "type": [
+              {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/ex-diagnosistype",
+                    "code": "principal"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "item": [
+          {
+            "sequence": 1,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "50849002",
+                  "display": "Emergency room admission (procedure)"
+                }
+              ],
+              "text": "Emergency room admission (procedure)"
+            }
+          },
+          {
+            "sequence": 3,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "1290789000",
+                  "display": "Plain X-ray of mandible (procedure)"
+                }
+              ],
+              "text": "Plain X-ray of mandible (procedure)"
+            },
+            "net": {
+              "value": 431.4,
+              "currency": "USD"
+            }
+          },
+          {
+            "sequence": 4,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "24832002",
+                  "display": "Closed reduction of mandibular fracture (procedure)"
+                }
+              ],
+              "text": "Closed reduction of mandibular fracture (procedure)"
+            },
+            "net": {
+              "value": 431.4,
+              "currency": "USD"
+            }
+          },
+          {
+            "sequence": 5,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "274474001",
+                  "display": "Bone immobilization (procedure)"
+                }
+              ],
+              "text": "Bone immobilization (procedure)"
+            },
+            "net": {
+              "value": 431.4,
+              "currency": "USD"
+            }
+          },
+          {
+            "sequence": 6,
+            "productOrService": {
+              "coding": [
+                {
+                  "system": "http://snomed.info/sct",
+                  "code": "37542007",
+                  "display": "Posttreatment stabilization, orthodontic device (procedure)"
+                }
+              ],
+              "text": "Posttreatment stabilization, orthodontic device (procedure)"
+            },
+            "net": {
+              "value": 431.4,
+              "currency": "USD"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:697e1104-11a6-bd9e-4f85-baae5126430e",
+      "resource": {
+        "id": "697e1104-11a6-bd9e-4f85-baae5126430e",
+        "resourceType": "Condition",
+        "code": {
+          "coding": [
+            {
+              "system": "http://snomed.info/sct",
+              "code": "263172003",
+              "display": "Fracture of mandible (disorder)"
+            }
+          ],
+          "text": "Fracture of mandible (disorder)"
+        }
+      }
+    }
+  ]
+}
