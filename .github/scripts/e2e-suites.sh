@@ -37,9 +37,9 @@ fi
 
 suites=()
 reasons=()
-if touches '^care-platform/apps/(clinician-app|patient-app|clinician-app-e2e)/|^clinic-api/'; then
+if touches '^care-platform/apps/(clinician-app|patient-app|payer-app|clinician-app-e2e)/|^(clinic-api|payer-api)/'; then
   suites+=(clinician-app-e2e)
-  reasons+=("clinician-app-e2e: clinician-app, patient-app, clinic-api or the suite changed")
+  reasons+=("clinician-app-e2e: an app, API or the suite changed")
 fi
 if touches '^care-platform/apps/(patient-app|patient-app-e2e)/|^clinic-api/'; then
   suites+=(patient-app-e2e)

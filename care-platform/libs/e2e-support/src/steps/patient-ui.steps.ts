@@ -28,7 +28,7 @@ Given(
         .clear()
         .type(password, { log: false });
       cy.contains('button', 'Sign in').click();
-      cy.location('pathname').should('eq', '/home');
+      cy.location('pathname', { timeout: 15_000 }).should('eq', '/home');
     });
   },
 );
@@ -118,16 +118,35 @@ Given(
   },
 );
 
-When('the patient opens My insurance', () => {
+function openInsurance(reference: string | null = null): void {
   cy.viewport('iphone-x');
-  cy.window().then((window) =>
-    cy.spy(window.console, 'error').as('insuranceConsoleError'),
-  );
   cy.intercept('GET', '/api/patients/*/insurance').as('insurance');
-  cy.contains('button:visible', 'My insurance').click();
-  cy.wait('@insurance').its('response.statusCode').should('eq', 200);
-  cy.location('pathname').should('eq', '/insurance');
-});
+  inPatientApp({ reference }, ({ reference }) => {
+    cy.window().then((window) =>
+      cy.spy(window.console, 'error').as('insuranceConsoleError'),
+    );
+    cy.contains('button:visible', 'My insurance').click();
+    cy.wait('@insurance').its('response.statusCode').should('eq', 200);
+    cy.location('pathname').should('eq', '/insurance');
+    if (reference) {
+      cy.get('[role="region"][aria-labelledby="insurance-prior-auths"]')
+        .contains('li', reference)
+        .should('contain.text', 'Approved');
+      cy.get('@insuranceConsoleError').should('not.have.been.called');
+    }
+  });
+}
+
+When('the patient opens My insurance', () => openInsurance());
+
+Then(
+  'the patient opens My insurance and sees the approved authorization for the order',
+  () => {
+    cy.get<string>('@priorAuthNumber').then((reference) =>
+      openInsurance(reference),
+    );
+  },
+);
 
 Then(
   'the patient sees the linked coverage, the approved authorization, and the processed claim',

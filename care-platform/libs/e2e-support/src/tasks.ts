@@ -45,6 +45,7 @@ async function seedPayerCodeSystems(names: string[]): Promise<void> {
 export interface TrackedData {
   patientIds?: string[];
   practitionerIds?: string[];
+  providerResources?: string[];
   payerResources?: string[];
 }
 
@@ -76,6 +77,7 @@ const GOLD_PPO = {
 const tracked = {
   patientIds: new Set<string>(),
   practitionerIds: new Set<string>(),
+  providerResources: new Set<string>(),
   payerResources: new Set<string>(),
 };
 let fhirStopped = false;
@@ -128,13 +130,19 @@ function deletePatient(id: string): Promise<void> {
   return retryOnConflict(() => apiClient.cascadeDeletePatient(id));
 }
 
-function deletePayerResource(reference: string): Promise<void> {
+function deleteTestResource(
+  location: 'provider' | 'payer',
+  reference: string,
+): Promise<void> {
+  const base = location === 'provider' ? HAPI : PAYER_HAPI;
   return retryOnConflict(async () => {
-    const response = await fetch(`${PAYER_HAPI}/${reference}?_cascade=delete`, {
+    const response = await fetch(`${base}/${reference}?_cascade=delete`, {
       method: 'DELETE',
     });
     if (!response.ok && response.status !== 404) {
-      throw new Error(`DELETE payer ${reference} failed [${response.status}]`);
+      throw new Error(
+        `DELETE ${location} ${reference} failed [${response.status}]`,
+      );
     }
   });
 }
@@ -142,8 +150,10 @@ function deletePayerResource(reference: string): Promise<void> {
 async function deleteData(data: TrackedData): Promise<void> {
   for (const id of data.patientIds ?? []) await deletePatient(id);
   for (const id of data.practitionerIds ?? []) await deletePractitioner(id);
+  for (const reference of data.providerResources ?? [])
+    await deleteTestResource('provider', reference);
   for (const reference of data.payerResources ?? [])
-    await deletePayerResource(reference);
+    await deleteTestResource('payer', reference);
 }
 
 async function sweepPayerTestData(): Promise<void> {
@@ -197,6 +207,9 @@ export const e2eTasks = {
   trackTestData(data: TrackedData): null {
     data.patientIds?.forEach((id) => tracked.patientIds.add(id));
     data.practitionerIds?.forEach((id) => tracked.practitionerIds.add(id));
+    data.providerResources?.forEach((reference) =>
+      tracked.providerResources.add(reference),
+    );
     data.payerResources?.forEach((reference) =>
       tracked.payerResources.add(reference),
     );
@@ -414,10 +427,12 @@ export async function cleanUpAfterSpec(failures: number): Promise<void> {
   const data = {
     patientIds: [...tracked.patientIds],
     practitionerIds: [...tracked.practitionerIds],
+    providerResources: [...tracked.providerResources],
     payerResources: [...tracked.payerResources],
   };
   tracked.patientIds.clear();
   tracked.practitionerIds.clear();
+  tracked.providerResources.clear();
   tracked.payerResources.clear();
   if (failures > 0) {
     console.log(

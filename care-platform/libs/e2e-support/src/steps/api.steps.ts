@@ -68,22 +68,25 @@ Given('a test patient {string}', (alias: string) => {
   });
 });
 
+function createLoginChart(alias: string, id: string, firstName: string): void {
+  cy.task('upsertTestPatient', {
+    id,
+    firstName,
+    lastName: 'E2E-login',
+    dateOfBirth: '1985-03-14',
+    gender: 'female',
+  });
+  ctx.ids[alias] = id;
+  ctx.names[alias] = 'E2E-login';
+}
+
 Given('the e2e login patients exist', () => {
-  const patients = [
-    { alias: 'patient', id: 'e2e-patient-1', firstName: 'Eve' },
-    { alias: 'other', id: 'e2e-patient-2', firstName: 'Evan' },
-  ];
-  for (const { alias, id, firstName } of patients) {
-    cy.task('upsertTestPatient', {
-      id,
-      firstName,
-      lastName: 'E2E-login',
-      dateOfBirth: '1985-03-14',
-      gender: 'female',
-    });
-    ctx.ids[alias] = id;
-    ctx.names[alias] = 'E2E-login';
-  }
+  createLoginChart('patient', 'e2e-patient-1', 'Eve');
+  createLoginChart('other', 'e2e-patient-2', 'Evan');
+});
+
+Given('the e2e patient account has a chart', () => {
+  createLoginChart('patient', 'e2e-patient-1', 'Eve');
 });
 
 Given(

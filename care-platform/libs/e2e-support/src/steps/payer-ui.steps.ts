@@ -27,17 +27,25 @@ Then('the payer app shows the review queue', () => {
   );
 });
 
-Given('a Praxis Gold PPO member {string}', (alias: string) => {
+function createTestMember(alias: string, birthDate?: string): void {
   const lastName = `E2E-${alias}-${runId}`;
   const memberId = `PHP-9${String(Math.floor(Math.random() * 10_000)).padStart(4, '0')}`;
-  cy.task<{ id: string }>('createTestMember', { lastName, memberId }).then(
-    ({ id }) => {
-      ctx.ids[alias] = id;
-      ctx.names[alias] = lastName;
-      ctx.names[memberIdKey(alias)] = memberId;
-    },
-  );
+  cy.task<{ id: string }>('createTestMember', {
+    lastName,
+    memberId,
+    birthDate,
+  }).then(({ id }) => {
+    ctx.ids[alias] = id;
+    ctx.names[alias] = lastName;
+    ctx.names[memberIdKey(alias)] = memberId;
+  });
+}
+
+Given('a Praxis Gold PPO member {string}', (alias: string) => {
+  createTestMember(alias);
 });
+
+Given('a Praxis Gold PPO member {string} born on {string}', createTestMember);
 
 Given(
   'the test patient has Praxis Gold PPO coverage as member {string}',

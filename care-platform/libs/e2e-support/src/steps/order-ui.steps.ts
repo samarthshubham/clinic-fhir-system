@@ -150,6 +150,26 @@ Then(
   },
 );
 
+When(
+  'I enter {int} weeks of conservative therapy with no deficit or prior imaging and complete the MRI documentation',
+  (weeks: number) => {
+    question('conservative-therapy-weeks')
+      .find('input')
+      .clear()
+      .type(String(weeks));
+    for (const linkId of ['neurological-deficit', 'prior-imaging-done']) {
+      question(linkId).find('mat-select').click();
+      cy.contains('mat-option', /^No$/).click();
+    }
+    documentation().contains('button[type="submit"]', 'Complete').click();
+    documentation()
+      .contains('[role="status"]', 'Documentation complete.', {
+        timeout: 20_000,
+      })
+      .should('be.visible');
+  },
+);
+
 When('I record a neurological deficit and no prior imaging', () => {
   question('neurological-deficit').find('mat-select').click();
   cy.contains('mat-option', /^Yes$/).click();

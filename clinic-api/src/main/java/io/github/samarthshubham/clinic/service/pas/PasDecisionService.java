@@ -275,17 +275,22 @@ public class PasDecisionService {
   }
 
   private void recordFinal(Bundle bundle, AuthorizationRecord record) {
+    var response = record.response();
     String outcome =
-        switch (record.response().status()) {
+        switch (response.status()) {
           case APPROVED -> "approved";
           case DENIED -> "denied";
           default -> "decision updated";
         };
+    String reason = "Prior authorization " + outcome;
+    if (response.status() == Status.APPROVED && response.authorizationNumber() != null) {
+      reason += ", auth #" + response.authorizationNumber();
+    }
     var alert =
         new ClinicianAlert(
             record.patientReference(),
             "Bundle/" + bundle.getIdPart(),
-            "Prior authorization " + outcome,
+            reason,
             ClinicianAlert.Kind.PRIOR_AUTH_DECISION);
     // Conditional Flag creation also deduplicates a retry after acknowledgment.
     notifiers.forEach(notifier -> notifier.send(alert));

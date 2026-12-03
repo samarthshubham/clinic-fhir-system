@@ -54,10 +54,11 @@ When('I open the clinician inbox', () => {
   cy.location('pathname').should('eq', '/inbox');
 });
 
+const highBpInboxItem = () =>
+  `li.inbox__item:has(.cp-status-badge--critical):has(a[href="/patients/${ctx.ids['patient']}"])`;
+
 When('I acknowledge the inbox alert for the test patient', () => {
-  cy.contains('li', ctx.names['patient'])
-    .contains('button', 'Acknowledge')
-    .click();
+  cy.get(highBpInboxItem()).contains('button', 'Acknowledge').click();
 });
 
 Then('I am on the patient roster', () => {
@@ -115,14 +116,14 @@ Then('the chart timeline shows {string}', (text: string) => {
 });
 
 Then('the inbox shows a high BP alert for the test patient', () => {
-  cy.contains('li', ctx.names['patient'], { timeout: 90_000 }).should(
+  cy.get(highBpInboxItem(), { timeout: 90_000 }).should(
     'contain.text',
     'High BP',
   );
 });
 
 Then('the inbox no longer shows the test patient', () => {
-  cy.contains('li', ctx.names['patient']).should('not.exist');
+  cy.get(highBpInboxItem()).should('not.exist');
 });
 
 const coverageCard = () =>

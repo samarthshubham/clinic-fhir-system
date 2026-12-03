@@ -146,6 +146,7 @@ describe('cleanUpAfterSpec', () => {
     e2eTasks.trackTestData({
       patientIds: ['p1'],
       practitionerIds: ['pr1'],
+      providerResources: ['Task/t1', 'Bundle/b1'],
       payerResources: ['Patient/m1', 'Claim/c1'],
     });
 
@@ -154,6 +155,8 @@ describe('cleanUpAfterSpec', () => {
     expect(cascadeDeletePatient).toHaveBeenCalledWith('p1');
     expect(requests()).toEqual([
       `DELETE ${HAPI}/Practitioner/pr1`,
+      `DELETE ${HAPI}/Task/t1?_cascade=delete`,
+      `DELETE ${HAPI}/Bundle/b1?_cascade=delete`,
       `DELETE ${PAYER_HAPI}/Patient/m1?_cascade=delete`,
       `DELETE ${PAYER_HAPI}/Claim/c1?_cascade=delete`,
     ]);
@@ -203,6 +206,16 @@ describe('cleanUpAfterSpec', () => {
     await cleanup;
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports provider artifact cleanup errors', async () => {
+    const { cleanUpAfterSpec, e2eTasks } = await loadTasks();
+    fetchMock.mockResolvedValue(status(500));
+    e2eTasks.trackTestData({ providerResources: ['Task/t1'] });
+
+    await expect(cleanUpAfterSpec(0)).rejects.toThrow(
+      'DELETE provider Task/t1 failed [500]',
+    );
   });
 
   it('fails on a payer delete error other than a conflict', async () => {
