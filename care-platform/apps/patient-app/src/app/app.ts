@@ -7,6 +7,7 @@ import {
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
+import { MatIconModule } from '@angular/material/icon';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { AuthService } from '@care-platform/auth';
 
@@ -15,7 +16,7 @@ import { AuthService } from '@care-platform/auth';
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterModule],
+  imports: [RouterModule, MatIconModule],
 })
 export class App {
   private readonly router = inject(Router);
@@ -50,6 +51,7 @@ export class App {
     const url = this.url();
     if (url.startsWith('/vitals')) return 'vitals';
     if (url.startsWith('/messages')) return 'messages';
+    if (url.startsWith('/insurance')) return 'insurance';
     if (url.startsWith('/profile')) return 'profile';
     return 'home';
   });

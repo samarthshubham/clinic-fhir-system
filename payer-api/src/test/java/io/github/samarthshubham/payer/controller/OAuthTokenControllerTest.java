@@ -11,6 +11,7 @@ import io.github.samarthshubham.payer.config.SecurityConfig;
 import io.github.samarthshubham.payer.dto.OAuthTokenResponse;
 import io.github.samarthshubham.payer.exception.OAuthException;
 import io.github.samarthshubham.payer.service.ClientCredentialsService;
+import io.github.samarthshubham.payer.service.MemberTokenService;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,28 @@ class OAuthTokenControllerTest {
   @Autowired private MockMvcTester mvc;
 
   @MockitoBean private ClientCredentialsService clientCredentialsService;
+  @MockitoBean private MemberTokenService memberTokenService;
+
+  @Test
+  void memberGrantUsesTheServerSideExchangeAndNeverCachesTheResponse() {
+    when(memberTokenService.exchange("clinic-api", "s3cret", null, "PHP-10001", "1980-05-15"))
+        .thenReturn(
+            new OAuthTokenResponse("member.jwt", "bearer", 300, "patient/*.rs", "member-a"));
+    assertThat(
+            mvc.post()
+                .uri("/oauth/token")
+                .header(HttpHeaders.AUTHORIZATION, basic("clinic-api", "s3cret"))
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .content(
+                    "grant_type="
+                        + MemberTokenService.MEMBER_ACCESS_GRANT
+                        + "&member_id=PHP-10001&birth_date=1980-05-15"))
+        .hasStatusOk()
+        .hasHeader(HttpHeaders.CACHE_CONTROL, "no-store")
+        .bodyJson()
+        .extractingPath("$.patient")
+        .isEqualTo("member-a");
+  }
 
   @Test
   void basicAuthenticatedClientGetsASmartTokenResponse() {

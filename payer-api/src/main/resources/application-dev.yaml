@@ -28,6 +28,7 @@ payer:
     clients:
       - client-id: clinic-api
         client-secret-hash: ${PAYER_CLINIC_API_CLIENT_SECRET_HASH:$2a$10$nF8XQgdUJX3XdbE9ctC.xuhvIZan8R.hqJ.iC0cnK6A3mwIRK0hzi}
+        member-access: true
         scopes:
           - system/Claim.c
           - system/Claim.r

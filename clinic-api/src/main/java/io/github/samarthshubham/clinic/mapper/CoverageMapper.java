@@ -27,6 +27,14 @@ public class CoverageMapper {
       "http://terminology.hl7.org/CodeSystem/organization-type";
   private static final String DEFAULT_RELATIONSHIP = "self";
 
+  public static boolean isForPayer(Coverage coverage, String payerId) {
+    return coverage.hasPayor()
+        && coverage.getPayor().size() == 1
+        && coverage.getPayorFirstRep().hasIdentifier()
+        && PAYER_SYSTEM.equals(coverage.getPayorFirstRep().getIdentifier().getSystem())
+        && payerId.equals(coverage.getPayorFirstRep().getIdentifier().getValue());
+  }
+
   public Organization toPayerOrganization(CoverageRequest request) {
     Organization payer = new Organization();
     payer.getMeta().addProfile(UsCoreProfiles.ORGANIZATION);

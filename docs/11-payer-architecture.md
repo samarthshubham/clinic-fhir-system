@@ -39,6 +39,8 @@ The Patient Access API serves member-scoped R4 reads and searches at `/fhir/{typ
 
 ExplanationOfBenefit includes CARIN claims and PDex prior authorizations. Select prior authorizations with the standard `_profile=http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-priorauthorization` filter. The public CapabilityStatement lists supported profiles and search parameters for each type. The supported grants and scopes are published at `/fhir/.well-known/smart-configuration`. [PDex 2.2 prior authorization profile](https://hl7.org/fhir/us/davinci-pdex/STU2.2/StructureDefinition-pdex-priorauthorization.html)
 
+My insurance reads `GET /api/patients/{id}/insurance` from clinic-api. The endpoint requires patient self-access. clinic-api exchanges for a member token using the chart's payer link, then searches Coverage and ExplanationOfBenefit at payer-api. The JSON summary includes current or most recent coverage, claims, and prior authorization decisions from the PDex review action codes. Historical claims remain available when coverage ends. See [member authentication](15-payer-auth.md#4-members-patientrs-and-the-patient-claim).
+
 
 ![PDex flows](diagrams/pdex-flows.png)
 

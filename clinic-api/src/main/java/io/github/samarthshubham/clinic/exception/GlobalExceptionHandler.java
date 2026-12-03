@@ -56,7 +56,11 @@ public class GlobalExceptionHandler {
     return ResponseEntity.badRequest().body(new ErrorResponse(400, ex.getMessage()));
   }
 
-  @ExceptionHandler({PasSubmissionUnavailableException.class, FormularyUnavailableException.class})
+  @ExceptionHandler({
+    PasSubmissionUnavailableException.class,
+    FormularyUnavailableException.class,
+    InsuranceUnavailableException.class
+  })
   public ResponseEntity<ErrorResponse> handlePayerUnavailable(RuntimeException ex) {
     return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
         .body(new ErrorResponse(503, ex.getMessage()));

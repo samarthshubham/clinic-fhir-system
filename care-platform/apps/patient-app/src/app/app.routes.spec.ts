@@ -21,6 +21,7 @@ describe('appRoutes', () => {
       'vitals/record',
       'messages',
       'profile',
+      'insurance',
     ]) {
       expect(route(path).canActivate).toEqual([authGuard]);
     }

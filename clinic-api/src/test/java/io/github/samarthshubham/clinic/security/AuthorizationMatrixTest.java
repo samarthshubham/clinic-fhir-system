@@ -22,6 +22,7 @@ import io.github.samarthshubham.clinic.service.EncounterService;
 import io.github.samarthshubham.clinic.service.FormularyService;
 import io.github.samarthshubham.clinic.service.GoalService;
 import io.github.samarthshubham.clinic.service.HighBpAlertService;
+import io.github.samarthshubham.clinic.service.InsuranceService;
 import io.github.samarthshubham.clinic.service.MedicationService;
 import io.github.samarthshubham.clinic.service.PatientService;
 import io.github.samarthshubham.clinic.service.PractitionerService;
@@ -97,6 +98,8 @@ class AuthorizationMatrixTest {
               {"firstName":"Anil","lastName":"Rao","specialty":"Cardiology"}
               """,
               ADMIN_ONLY),
+          get("/api/patients/p1/insurance", Set.of(PATIENT)),
+          get("/api/patients/p2/insurance", Set.of()),
           get("/api/patients/p1/snapshot", CLINICAL_STAFF_AND_OWNER),
           get("/api/patients/p1/trends", CLINICAL_STAFF_AND_OWNER),
           get("/api/patients/p1/timeline", CLINICAL_STAFF_AND_OWNER),
@@ -212,6 +215,7 @@ class AuthorizationMatrixTest {
   @MockitoBean CdexAttachmentService cdexAttachmentService;
   @MockitoBean private AuthService authService;
   @MockitoBean private CoverageService coverageService;
+  @MockitoBean private InsuranceService insuranceService;
   @MockitoBean private DirectoryService directoryService;
   @MockitoBean private FormularyService formularyService;
   @MockitoBean private DtrService dtrService;

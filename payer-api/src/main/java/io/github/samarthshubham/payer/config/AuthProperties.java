@@ -54,7 +54,8 @@ public record AuthProperties(
       String lastName,
       String title) {}
 
-  public record Client(String clientId, String clientSecretHash, List<String> scopes) {
+  public record Client(
+      String clientId, String clientSecretHash, List<String> scopes, boolean memberAccess) {
 
     public Client {
       scopes = scopes == null ? List.of() : List.copyOf(scopes);

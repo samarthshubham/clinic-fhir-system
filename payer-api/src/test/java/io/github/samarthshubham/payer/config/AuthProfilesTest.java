@@ -63,7 +63,8 @@ class AuthProfilesTest {
                     null,
                     null,
                     List.of(
-                        new AuthProperties.Client("clinic-api", "hash", List.of("patient/*.r")))))
+                        new AuthProperties.Client(
+                            "clinic-api", "hash", List.of("patient/*.r"), false))))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("client 'clinic-api' has 'patient/*.r'");
   }

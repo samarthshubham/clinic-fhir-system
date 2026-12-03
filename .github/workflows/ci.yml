@@ -186,6 +186,9 @@ jobs:
       - name: Test with coverage
         run: npx nx test clinician-app --coverage --watch=false
 
+      - name: Test the patient app
+        run: npx nx test patient-app --watch=false
+
       - name: Test payer-app with coverage
         run: npx nx test payer-app --coverage --watch=false
 

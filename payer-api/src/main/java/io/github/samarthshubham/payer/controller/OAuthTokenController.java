@@ -3,6 +3,7 @@ package io.github.samarthshubham.payer.controller;
 import io.github.samarthshubham.payer.dto.OAuthTokenResponse;
 import io.github.samarthshubham.payer.exception.OAuthException;
 import io.github.samarthshubham.payer.service.ClientCredentialsService;
+import io.github.samarthshubham.payer.service.MemberTokenService;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -24,8 +25,12 @@ public class OAuthTokenController {
 
   private final ClientCredentialsService clientCredentialsService;
 
-  public OAuthTokenController(ClientCredentialsService clientCredentialsService) {
+  private final MemberTokenService memberTokenService;
+
+  public OAuthTokenController(
+      ClientCredentialsService clientCredentialsService, MemberTokenService memberTokenService) {
     this.clientCredentialsService = clientCredentialsService;
+    this.memberTokenService = memberTokenService;
   }
 
   @PostMapping(path = "/oauth/token", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
@@ -33,9 +38,17 @@ public class OAuthTokenController {
       @RequestParam MultiValueMap<String, String> form,
       @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
     ClientCredentials client = clientCredentials(authorization, form);
+    String grantType = single(form, "grant_type");
+    String scope = single(form, "scope");
     OAuthTokenResponse token =
-        clientCredentialsService.issueToken(
-            single(form, "grant_type"), client.id(), client.secret(), single(form, "scope"));
+        MemberTokenService.MEMBER_ACCESS_GRANT.equals(grantType)
+            ? memberTokenService.exchange(
+                client.id(),
+                client.secret(),
+                scope,
+                single(form, "member_id"),
+                single(form, "birth_date"))
+            : clientCredentialsService.issueToken(grantType, client.id(), client.secret(), scope);
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
         .header(HttpHeaders.PRAGMA, "no-cache")

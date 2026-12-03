@@ -24,13 +24,28 @@ public class OAuthException extends RuntimeException {
 
   public static OAuthException unsupportedGrantType() {
     return new OAuthException(
-        HttpStatus.BAD_REQUEST,
-        "unsupported_grant_type",
-        "Only grant_type=client_credentials is supported");
+        HttpStatus.BAD_REQUEST, "unsupported_grant_type", "Grant type is not supported");
   }
 
   public static OAuthException invalidScope(String description) {
     return new OAuthException(HttpStatus.BAD_REQUEST, "invalid_scope", description);
+  }
+
+  public static OAuthException unauthorizedClient() {
+    return new OAuthException(
+        HttpStatus.BAD_REQUEST, "unauthorized_client", "Client is not registered for this grant");
+  }
+
+  public static OAuthException invalidMemberGrant() {
+    return new OAuthException(
+        HttpStatus.BAD_REQUEST, "invalid_grant", "Member could not be verified");
+  }
+
+  public static OAuthException memberDirectoryUnavailable() {
+    return new OAuthException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "temporarily_unavailable",
+        "Member directory is unavailable");
   }
 
   public HttpStatus status() {

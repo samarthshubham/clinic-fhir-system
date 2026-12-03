@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import {
   SnapshotResponse,
+  InsuranceOverview,
   DashboardResponse,
   TrendsApiResponse,
   AppointmentItem,
@@ -18,6 +19,12 @@ export class PatientAppService {
   getSnapshot(patientId: string): Observable<SnapshotResponse> {
     return this.http.get<SnapshotResponse>(
       `/api/patients/${patientId}/snapshot`,
+    );
+  }
+
+  getInsurance(patientId: string): Observable<InsuranceOverview> {
+    return this.http.get<InsuranceOverview>(
+      `/api/patients/${encodeURIComponent(patientId)}/insurance`,
     );
   }
 

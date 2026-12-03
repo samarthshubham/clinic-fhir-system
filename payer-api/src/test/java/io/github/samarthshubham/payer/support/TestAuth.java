@@ -44,7 +44,8 @@ public final class TestAuth {
             new AuthProperties.User(
                 "payeradmin", hash, Role.PAYER_ADMIN, "Sam", "Okoro", "Payer administrator")),
         List.of(
-            new AuthProperties.Client(CLIENT_ID, encoder.encode(CLIENT_SECRET), CLIENT_SCOPES)));
+            new AuthProperties.Client(
+                CLIENT_ID, encoder.encode(CLIENT_SECRET), CLIENT_SCOPES, true)));
   }
 
   public static TokenService tokenService(AuthProperties properties) {

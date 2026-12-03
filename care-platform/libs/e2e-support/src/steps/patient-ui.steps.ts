@@ -1,5 +1,6 @@
 import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
-import { PASSWORDS } from '../support/api';
+import { PASSWORDS, asStaff } from '../support/api';
+import { ctx, isoDate, runId } from '../support/context';
 
 const patientUrl = (): string => Cypress.env('patientUrl');
 
@@ -91,3 +92,56 @@ Then('the review step shows blood pressure {string}', (reading: string) => {
     );
   });
 });
+
+Given(
+  "the patient's chart is linked to an insured payer member with a claim and an approved authorization",
+  () => {
+    const memberId = `PHP-9${String(Date.now() % 10000).padStart(4, '0')}`;
+    ctx.names['insurance-member'] = memberId;
+    cy.task('createTestMember', {
+      lastName: `E2E-insurance-${runId}`,
+      birthDate: '1985-03-14',
+      memberId,
+    });
+    asStaff('clinician', 'POST', '/api/coverages', {
+      patientId: ctx.ids['patient'],
+      payerId: 'praxis-health-plan',
+      payerName: 'Praxis Health Plan',
+      memberId,
+      status: 'active',
+      periodStart: isoDate(-30),
+      planName: 'Praxis Gold PPO',
+    })
+      .its('status')
+      .should('eq', 201);
+    cy.task('createTestInsuranceBenefits', memberId, { timeout: 180_000 });
+  },
+);
+
+When('the patient opens My insurance', () => {
+  cy.viewport('iphone-x');
+  cy.window().then((window) =>
+    cy.spy(window.console, 'error').as('insuranceConsoleError'),
+  );
+  cy.intercept('GET', '/api/patients/*/insurance').as('insurance');
+  cy.contains('button:visible', 'My insurance').click();
+  cy.wait('@insurance').its('response.statusCode').should('eq', 200);
+  cy.location('pathname').should('eq', '/insurance');
+});
+
+Then(
+  'the patient sees the linked coverage, the approved authorization, and the processed claim',
+  () => {
+    cy.get('[role="region"][aria-labelledby="insurance-coverage"]')
+      .should('contain.text', 'Praxis Gold PPO')
+      .and('contain.text', ctx.names['insurance-member']);
+    cy.get('[role="region"][aria-labelledby="insurance-prior-auths"]')
+      .should('contain.text', 'Continuous glucose monitor')
+      .and('contain.text', 'Approved');
+    cy.get('[role="region"][aria-labelledby="insurance-claims"]')
+      .should('contain.text', 'Processed')
+      .and('contain.text', 'Amount billed')
+      .and('contain.text', 'Plan paid');
+    cy.get('@insuranceConsoleError').should('not.have.been.called');
+  },
+);

@@ -10,8 +10,10 @@ import io.github.samarthshubham.clinic.exception.ReferenceValidationException;
 import io.github.samarthshubham.clinic.exception.ResourceNotFoundException;
 import io.github.samarthshubham.clinic.mapper.CoverageMapper;
 import io.github.samarthshubham.clinic.mapper.PageMapper;
+import java.util.Optional;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.Identifier;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -58,6 +60,41 @@ public class CoverageService {
             .execute(),
         Coverage.class,
         coverageMapper::toResponse);
+  }
+
+  public Optional<String> memberIdForPayer(String patientId, String payerId) {
+    Bundle bundle =
+        fhirClient
+            .search()
+            .forResource(Coverage.class)
+            .where(new ReferenceClientParam("beneficiary").hasId("Patient/" + patientId))
+            .count(100)
+            .returnBundle(Bundle.class)
+            .execute();
+    if (bundle.getLink(Bundle.LINK_NEXT) != null) {
+      return Optional.empty();
+    }
+    var memberIds =
+        bundle.getEntry().stream()
+            .map(Bundle.BundleEntryComponent::getResource)
+            .filter(Coverage.class::isInstance)
+            .map(Coverage.class::cast)
+            .filter(coverage -> coverage.getStatus() != Coverage.CoverageStatus.ENTEREDINERROR)
+            .filter(
+                coverage ->
+                    "Patient"
+                        .equals(coverage.getBeneficiary().getReferenceElement().getResourceType()))
+            .filter(
+                coverage ->
+                    patientId.equals(coverage.getBeneficiary().getReferenceElement().getIdPart()))
+            .filter(coverage -> CoverageMapper.isForPayer(coverage, payerId))
+            .flatMap(coverage -> coverage.getIdentifier().stream())
+            .filter(identifier -> CoverageMapper.MEMBER_ID_SYSTEM.equals(identifier.getSystem()))
+            .filter(Identifier::hasValue)
+            .map(Identifier::getValue)
+            .distinct()
+            .toList();
+    return memberIds.size() == 1 ? Optional.of(memberIds.getFirst()) : Optional.empty();
   }
 
   public CoverageResponse findActiveCoverage(String patientId) {

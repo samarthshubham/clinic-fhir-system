@@ -8,6 +8,8 @@ import {
 } from '@seed-support/api-client';
 // eslint-disable-next-line @nx/enforce-module-boundaries -- same relative dates as the seed
 import { daysAgo } from '@seed-support/date-helpers';
+// eslint-disable-next-line @nx/enforce-module-boundaries -- exercises the same claim projection as the demo seed
+import { remapClaimHistory } from '@seed-support/claim-history';
 // eslint-disable-next-line @nx/enforce-module-boundaries -- uses the seed's fixture root
 import { repoPath } from '@seed-support/repo-paths';
 // eslint-disable-next-line @nx/enforce-module-boundaries -- uses the seed's native terminology import
@@ -61,6 +63,7 @@ export interface TestPatient {
 export interface TestMember {
   lastName: string;
   memberId: string;
+  birthDate?: string;
 }
 
 const PRAXIS = { organizationId: 'PHP01', name: 'Praxis Health Plan' };
@@ -217,7 +220,7 @@ export const e2eTasks = {
     const patient = await apiClient.ensureMemberPatient(member.memberId, {
       id: member.memberId,
       name: [{ family: member.lastName, given: ['Test'] }],
-      birthDate: '1980-05-15',
+      birthDate: member.birthDate ?? '1980-05-15',
       gender: 'female',
     });
     tracked.payerResources.add(`Patient/${patient.id}`);
@@ -231,6 +234,56 @@ export const e2eTasks = {
       periodStart: daysAgo(30),
     });
     return { id: patient.id };
+  },
+  async createTestInsuranceBenefits(memberId: string): Promise<null> {
+    await apiClient.upsertOrganization(SEED_CLINIC.id, SEED_CLINIC);
+    await seedPayerCodeSystems(['icd-10-cm', 'hcpcs-pdex', 'x12-306']);
+    await seedPasDemoValueSets(PAYER_HAPI);
+    const coverage = await apiClient.findClaimHistoryCoverage(memberId);
+    const source = JSON.parse(
+      await readFile(
+        repoPath('clinic-api/seed-data/claims-history/outpatient-01.json'),
+        'utf8',
+      ),
+    ) as Parameters<typeof remapClaimHistory>[0];
+    const claim = remapClaimHistory(source, coverage, 10);
+
+    const authorization = JSON.parse(
+      await readFile(
+        repoPath('fixtures/davinci/pdex/prior-authorization-eob.json'),
+        'utf8',
+      ),
+    ) as FhirResource;
+    delete authorization['careTeam'];
+    delete authorization['diagnosis'];
+    const [item] = authorization['item'] as Record<string, unknown>[];
+    delete item['category'];
+    item['productOrService'] = {
+      text: 'Continuous glucose monitor',
+      coding: [
+        {
+          system: 'https://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets',
+          code: 'E2103',
+        },
+      ],
+    };
+    authorization['patient'] = coverage.beneficiary;
+    authorization['insurer'] = coverage.payor;
+    authorization['insurance'] = [
+      {
+        focal: true,
+        coverage: { reference: `Coverage/${coverage.coverageId}` },
+      },
+    ];
+
+    for (const [kind, benefit] of [
+      ['claim', claim],
+      ['prior-auth', authorization],
+    ] as const) {
+      const id = `e2e-insurance-${kind}-${memberId}`;
+      await apiClient.putPayerResource({ ...benefit, id });
+    }
+    return null;
   },
   async ensurePasSubmissionFixtures(): Promise<null> {
     await apiClient.upsertOrganization(SEED_CLINIC.id, SEED_CLINIC);

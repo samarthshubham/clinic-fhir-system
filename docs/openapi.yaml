@@ -215,6 +215,36 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/patients/{id}/insurance:
+    get:
+      tags: [Patients]
+      summary: View the signed-in patient's payer coverage, authorizations and claims
+      description: The patient may only request their own record.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Insurance summary. An unlinked patient has null coverage and empty lists.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsuranceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Payer insurance details unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/patients/{id}/snapshot:
     get:
       tags: [Experience APIs]
@@ -3032,6 +3062,59 @@ components:
         resourceId:
           type: string
           example: "obs456"
+
+    InsuranceResponse:
+      type: object
+      required: [coverage, priorAuthorizations, claims]
+      properties:
+        coverage:
+          type: object
+          nullable: true
+          properties:
+            payerName: { type: string, nullable: true }
+            planName: { type: string, nullable: true }
+            memberId: { type: string, nullable: true }
+            status: { type: string, nullable: true }
+            periodStart: { type: string, format: date, nullable: true }
+            periodEnd: { type: string, format: date, nullable: true }
+        priorAuthorizations:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              reference: { type: string, nullable: true }
+              services:
+                type: array
+                items: { type: string }
+              status:
+                type: string
+                enum: [approved, partially-approved, denied, pending, not-required, mixed, cancelled, unknown]
+              updatedOn: { type: string, format: date, nullable: true }
+        claims:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              services:
+                type: array
+                items: { type: string }
+              serviceDate: { type: string, format: date, nullable: true }
+              status:
+                type: string
+                enum: [queued, complete, error, partial, cancelled, unknown]
+              billed:
+                $ref: '#/components/schemas/InsuranceAmount'
+              paid:
+                $ref: '#/components/schemas/InsuranceAmount'
+
+    InsuranceAmount:
+      type: object
+      nullable: true
+      properties:
+        value: { type: number }
+        currency: { type: string }
 
     SnapshotResponse:
       type: object
