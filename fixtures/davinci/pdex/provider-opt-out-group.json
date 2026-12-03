@@ -1,0 +1,12 @@
+{
+  "resourceType": "Group",
+  "id": "provider-sharing-opt-outs",
+  "active": true,
+  "type": "person",
+  "actual": true,
+  "name": "Provider sharing opt-outs",
+  "quantity": 1,
+  "member": [
+    { "entity": { "reference": "Patient/member-b" }, "inactive": false }
+  ]
+}
