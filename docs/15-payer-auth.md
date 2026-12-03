@@ -8,7 +8,7 @@ How payer-api decides who is calling and what they may do. The decision is [ADR 
 |---|---|---|---|
 | Payer staff (payer-app) | `POST /api/auth/login`, `POST /api/auth/refresh` | `roles` (`UM_REVIEWER`, `PAYER_ADMIN`) | `/api/**` JSON endpoints |
 | Systems (clinic-api, another payer) | `POST /oauth/token`, `grant_type=client_credentials` | `scope` with SMART v2 system scopes, `client_id` | `/fhir/**` interop, `POST /cds-services/*` CRD hooks |
-| Members (through clinic-api) | `TokenService.issueMemberToken`; the exchange that hands it to clinic-api is E6-S3 | `scope=patient/*.rs`, `patient` claim | `/fhir/**` interop, own compartment only |
+| Members (through clinic-api) | `POST /oauth/token`, payer-specific member grant | `scope=patient/*.rs`, `patient` claim | `/fhir/**` interop, own compartment only |
 
 All three are HS256 JWTs signed with `payer.auth.jwt-secret` (env `PAYER_JWT_SECRET`, at least 32 bytes), issuer `payer-api`, `token_type=access`. Staff refresh tokens have `token_type=refresh` and are rejected as bearer tokens, as in clinic-api.
 
@@ -48,7 +48,9 @@ Clients are registered in `payer.auth.clients` with a BCrypt hash of their secre
 
 ## 4. Members: `patient/*.rs` and the `patient` claim
 
-A member token has `scope=patient/*.rs` and `patient=<payer Patient id>`. ADR 0006 says clinic-api gets it on the patient's behalf; the endpoint that does that exchange arrives with E6-S3 ("My insurance"). Until then `TokenService.issueMemberToken` issues them and the tests use it.
+clinic-api calls `POST /oauth/token` with `grant_type=urn:praxis:oauth:grant-type:member-access`, `member_id`, and `birth_date` (YYYY-MM-DD). The grant uses the same confidential client authentication as the system grant and requires `member-access: true` on that client registration. It always returns a short-lived `scope=patient/*.rs` token with the matched payer Patient id. Unknown, ambiguous and mismatched member records return the same `invalid_grant` error. Keep this grant registration limited to clients trusted to verify which patient is signing in.
+
+clinic-api derives the member ID from the signed-in patient's chart coverage for this payer and uses the birth date from that patient's chart. It exchanges during each insurance request and uses the resulting member token for payer FHIR searches. The browser receives only the insurance summaries from clinic-api.
 
 ## 5. The interop server: `ScopeInterceptor`
 
@@ -92,7 +94,7 @@ Later stories register their providers as Spring beans (`IResourceProvider`) and
 |---|---|---|
 | `payer.auth.jwt-secret` | `${PAYER_JWT_SECRET:}`, so startup fails without it | dev default |
 | `payer.auth.users` | none | `reviewer` / `Reviewer#2026` (`UM_REVIEWER`), `payeradmin` / `PayerAdmin#2026` (`PAYER_ADMIN`) |
-| `payer.auth.clients` | none | `clinic-api` / `dev-only-clinic-api-client-secret` with `system/Claim.c`, `system/Claim.r`, `system/Coverage.r` (CRD hooks), `system/Questionnaire.r`; the hash can be replaced with `PAYER_CLINIC_API_CLIENT_SECRET_HASH` |
+| `payer.auth.clients` | none | `clinic-api` / `dev-only-clinic-api-client-secret` with `system/Claim.c`, `system/Claim.r`, `system/Coverage.r` (CRD hooks), `system/Questionnaire.r`; member grant enabled; the hash can be replaced with `PAYER_CLINIC_API_CLIENT_SECRET_HASH` |
 
 `/actuator/health`, `/actuator/info` and `/actuator/prometheus` are public, like clinic-api. Nothing logs tokens, secrets or member data (NFR-SEC-6).
 

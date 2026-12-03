@@ -44,6 +44,15 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    path: 'insurance',
+    title: 'My insurance',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/insurance/insurance.component').then(
+        (m) => m.CpInsuranceComponent,
+      ),
+  },
+  {
     path: 'profile',
     canActivate: [authGuard],
     loadComponent: () =>

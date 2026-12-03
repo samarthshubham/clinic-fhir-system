@@ -35,12 +35,15 @@ public class ClientCredentialsService {
     if (!CLIENT_CREDENTIALS.equals(grantType)) {
       throw OAuthException.unsupportedGrantType();
     }
+    AuthProperties.Client client = authenticateClient(clientId, clientSecret);
+    return tokenService.issueSystemToken(client.clientId(), grantedScopes(client, requestedScope));
+  }
+
+  AuthProperties.Client authenticateClient(String clientId, String clientSecret) {
     Optional<AuthProperties.Client> registered = authProperties.findClient(clientId);
     String hash = registered.map(AuthProperties.Client::clientSecretHash).orElse(unknownClientHash);
     boolean secretMatches = clientSecret != null && passwordEncoder.matches(clientSecret, hash);
-    AuthProperties.Client client =
-        registered.filter(found -> secretMatches).orElseThrow(OAuthException::invalidClient);
-    return tokenService.issueSystemToken(client.clientId(), grantedScopes(client, requestedScope));
+    return registered.filter(found -> secretMatches).orElseThrow(OAuthException::invalidClient);
   }
 
   private static List<String> grantedScopes(AuthProperties.Client client, String requestedScope) {

@@ -81,6 +81,18 @@
 
       <button
         class="pa-nav-item"
+        [class.active]="activeTab() === 'insurance'"
+        [attr.aria-current]="activeTab() === 'insurance' ? 'page' : null"
+        (click)="navigate('insurance')"
+      >
+        <span class="ico">
+          <mat-icon aria-hidden="true">health_and_safety</mat-icon>
+        </span>
+        My insurance
+      </button>
+
+      <button
+        class="pa-nav-item"
         [class.active]="activeTab() === 'profile'"
         [attr.aria-current]="activeTab() === 'profile' ? 'page' : null"
         (click)="navigate('profile')"
@@ -189,6 +201,19 @@
         </svg>
       </span>
       Messages
+    </button>
+
+    <button
+      class="pa-tab"
+      [class.active]="activeTab() === 'insurance'"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'insurance'"
+      (click)="navigate('insurance')"
+    >
+      <span class="pa-tab-icon">
+        <mat-icon aria-hidden="true">health_and_safety</mat-icon>
+      </span>
+      My insurance
     </button>
 
     <button

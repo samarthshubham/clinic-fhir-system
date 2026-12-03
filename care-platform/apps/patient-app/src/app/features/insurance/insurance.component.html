@@ -1,0 +1,166 @@
+<div class="cp-patient-content app-insurance">
+  <h1>My insurance</h1>
+
+  @let state = view();
+  @switch (state.kind) {
+    @case ('loading') {
+      <mat-progress-bar
+        mode="indeterminate"
+        aria-label="Loading insurance details"
+      />
+    }
+    @case ('error') {
+      <p role="alert">Insurance details are temporarily unavailable.</p>
+      <button mat-stroked-button (click)="retry()">Try again</button>
+    }
+    @case ('ready') {
+      <mat-card role="region" aria-labelledby="insurance-coverage">
+        <mat-card-header>
+          <h2 mat-card-title id="insurance-coverage">Coverage</h2>
+        </mat-card-header>
+        <mat-card-content>
+          @if (state.insurance.coverage; as coverage) {
+            <dl>
+              @if (coverage.planName) {
+                <div>
+                  <dt>Plan</dt>
+                  <dd>{{ coverage.planName }}</dd>
+                </div>
+              }
+              @if (coverage.payerName) {
+                <div>
+                  <dt>Payer</dt>
+                  <dd>{{ coverage.payerName }}</dd>
+                </div>
+              }
+              @if (coverage.memberId) {
+                <div>
+                  <dt>Member ID</dt>
+                  <dd class="cp-font-mono">{{ coverage.memberId }}</dd>
+                </div>
+              }
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  {{ coverageLabels[coverage.status ?? ''] ?? 'Unknown' }}
+                </dd>
+              </div>
+              @if (coverage.periodStart) {
+                <div>
+                  <dt>Start date</dt>
+                  <dd>{{ coverage.periodStart | date: 'mediumDate' }}</dd>
+                </div>
+              }
+              @if (coverage.periodEnd) {
+                <div>
+                  <dt>End date</dt>
+                  <dd>{{ coverage.periodEnd | date: 'mediumDate' }}</dd>
+                </div>
+              }
+            </dl>
+          } @else {
+            <p>No linked insurance coverage.</p>
+          }
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card role="region" aria-labelledby="insurance-prior-auths">
+        <mat-card-header>
+          <h2 mat-card-title id="insurance-prior-auths">
+            Prior authorizations
+          </h2>
+        </mat-card-header>
+        <mat-card-content>
+          @if (state.insurance.priorAuthorizations.length) {
+            <ul class="app-insurance__records">
+              @for (
+                authorization of state.insurance.priorAuthorizations;
+                track authorization.id
+              ) {
+                <li>
+                  <h3>
+                    {{
+                      authorization.services.join(', ') || 'Prior authorization'
+                    }}
+                  </h3>
+                  <dl>
+                    <div>
+                      <dt>Status</dt>
+                      <dd>
+                        {{
+                          authorizationLabels[authorization.status] ??
+                            'Decision unavailable'
+                        }}
+                      </dd>
+                    </div>
+                    @if (authorization.reference) {
+                      <div>
+                        <dt>Authorization reference</dt>
+                        <dd class="cp-font-mono">
+                          {{ authorization.reference }}
+                        </dd>
+                      </div>
+                    }
+                    @if (authorization.updatedOn) {
+                      <div>
+                        <dt>Updated</dt>
+                        <dd>
+                          {{ authorization.updatedOn | date: 'mediumDate' }}
+                        </dd>
+                      </div>
+                    }
+                  </dl>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p>No prior authorizations on file.</p>
+          }
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card role="region" aria-labelledby="insurance-claims">
+        <mat-card-header>
+          <h2 mat-card-title id="insurance-claims">Claims</h2>
+        </mat-card-header>
+        <mat-card-content>
+          @if (state.insurance.claims.length) {
+            <ul class="app-insurance__records">
+              @for (claim of state.insurance.claims; track claim.id) {
+                <li>
+                  <h3>{{ claim.services.join(', ') || 'Claim' }}</h3>
+                  <dl>
+                    <div>
+                      <dt>Status</dt>
+                      <dd>{{ claimLabels[claim.status] ?? 'Unknown' }}</dd>
+                    </div>
+                    @if (claim.serviceDate) {
+                      <div>
+                        <dt>Service date</dt>
+                        <dd>{{ claim.serviceDate | date: 'mediumDate' }}</dd>
+                      </div>
+                    }
+                    @if (claim.billed; as billed) {
+                      <div>
+                        <dt>Amount billed</dt>
+                        <dd>{{ billed.value | currency: billed.currency }}</dd>
+                      </div>
+                    }
+                    @if (claim.paid; as paid) {
+                      <div>
+                        <dt>Plan paid</dt>
+                        <dd>{{ paid.value | currency: paid.currency }}</dd>
+                      </div>
+                    }
+                  </dl>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p>No claims on file.</p>
+          }
+        </mat-card-content>
+      </mat-card>
+    }
+  }
+</div>

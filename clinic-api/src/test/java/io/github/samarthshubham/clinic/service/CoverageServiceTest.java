@@ -41,6 +41,34 @@ class CoverageServiceTest {
   }
 
   @Test
+  void memberLinkUsesTheMatchingPayerEvenAfterCoverageEnds() {
+    var coverage = new CoverageMapper().toFhir(REQUEST, "payer1");
+    coverage.setStatus(Coverage.CoverageStatus.CANCELLED);
+    var otherPayer = coverage.copy();
+    otherPayer.getPayorFirstRep().getIdentifier().setValue("another-payer");
+    otherPayer.getIdentifierFirstRep().setValue("PHP-10002");
+    var unrelatedPatient = coverage.copy().setBeneficiary(new Reference("Patient/p2"));
+    unrelatedPatient.getIdentifierFirstRep().setValue("PHP-10003");
+    fhir.givenSearchResult(Coverage.class, bundleOf(coverage, otherPayer, unrelatedPatient));
+
+    assertThat(service.memberIdForPayer("p1", "praxis-health-plan")).contains("PHP-10001");
+  }
+
+  @Test
+  void refusesAmbiguousMemberLinksAndIncompleteCoverageSearches() {
+    var coverage = new CoverageMapper().toFhir(REQUEST, "payer1");
+    var competing = coverage.copy();
+    competing.getIdentifierFirstRep().setValue("PHP-10002");
+    fhir.givenSearchResult(Coverage.class, bundleOf(coverage, competing));
+    assertThat(service.memberIdForPayer("p1", "praxis-health-plan")).isEmpty();
+
+    var page = bundleOf(coverage);
+    page.addLink().setRelation("next").setUrl("Coverage?_offset=100");
+    fhir.givenSearchResult(Coverage.class, page);
+    assertThat(service.memberIdForPayer("p1", "praxis-health-plan")).isEmpty();
+  }
+
+  @Test
   void createRegistersTheMissingPayerThenTheCoverage() {
     CoverageResponse coverage = service.createCoverage(REQUEST);
 

@@ -186,6 +186,7 @@ public final class FhirClientStub {
     IQuery<?> query = lenientMock(IQuery.class, Answers.RETURNS_SELF);
     ISort<?> sort = lenientMock(ISort.class, Answers.RETURNS_DEFAULTS);
     lenient().doReturn(sort).when(query).sort();
+    lenient().doReturn(query).when(query).totalMode(any());
     lenient()
         .doAnswer(
             inv -> record(type, "_sort=-" + ((IParam) inv.getArgument(0)).getParamName(), query))

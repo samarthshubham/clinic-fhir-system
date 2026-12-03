@@ -118,3 +118,34 @@ export interface PostVitalsRequest {
   spo2Percent?: number | null;
   heartRateBpm?: number | null;
 }
+
+export interface InsuranceOverview {
+  coverage: {
+    payerName: string | null;
+    planName: string | null;
+    memberId: string | null;
+    status: string | null;
+    periodStart: string | null;
+    periodEnd: string | null;
+  } | null;
+  priorAuthorizations: {
+    id: string;
+    reference: string | null;
+    services: string[];
+    status: string;
+    updatedOn: string | null;
+  }[];
+  claims: {
+    id: string;
+    services: string[];
+    serviceDate: string | null;
+    status: string;
+    billed: InsuranceAmount | null;
+    paid: InsuranceAmount | null;
+  }[];
+}
+
+interface InsuranceAmount {
+  value: number;
+  currency: string;
+}

@@ -522,6 +522,10 @@ At-a-glance clinical state. Lighter than `/dashboard` — use for panel refreshe
 
 ---
 
+### My insurance
+
+`GET /api/patients/{id}/insurance` requires the patient's own clinic access credential. The response returns `coverage` (nullable), `priorAuthorizations`, and `claims` from the payer's Patient Access API. A patient without a verified payer link receives empty lists and null coverage. The endpoint returns 503 when the payer cannot supply the data.
+
 ### GET /api/patients/{id}/trends?type=bp,spo2,weight&period=30d
 
 Chart-ready vitals series. `type=bp` returns paired `systolic[]` + `diastolic[]`. Periods: `7d`, `30d`, `90d`, `1y`.

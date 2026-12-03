@@ -12,6 +12,7 @@ const { cascadeDeletePatient, upsertPatient, execFileSync, payer } = vi.hoisted(
       findInsurancePlan: vi.fn(),
       ensureMemberPatient: vi.fn(),
       ensureMemberCoverage: vi.fn(),
+      findClaimHistoryCoverage: vi.fn(),
       putPayerResource: vi.fn(),
     },
   }),
@@ -298,6 +299,34 @@ describe('e2eTasks', () => {
     ]);
   });
 
+  it('writes both insurance benefit types with the test payer member and coverage', async () => {
+    const { e2eTasks } = await loadTasks();
+    payer.putPayerResource.mockClear();
+    payer.findClaimHistoryCoverage.mockResolvedValue({
+      memberId: 'PHP-91234',
+      coverageId: 'coverage-1',
+      beneficiary: { reference: 'Patient/member-1' },
+      payor: { reference: 'Organization/payer-1' },
+      periodStart: '2026-01-01',
+    });
+
+    await e2eTasks.createTestInsuranceBenefits('PHP-91234');
+
+    for (const use of ['claim', 'preauthorization']) {
+      expect(payer.putPayerResource).toHaveBeenCalledWith(
+        expect.objectContaining({
+          use,
+          resourceType: 'ExplanationOfBenefit',
+          patient: { reference: 'Patient/member-1' },
+          insurer: { reference: 'Organization/payer-1' },
+          insurance: [
+            { focal: true, coverage: { reference: 'Coverage/coverage-1' } },
+          ],
+        }),
+      );
+    }
+  });
+
   it('creates a payer member with Gold PPO coverage and tracks it for cleanup', async () => {
     const { cleanUpAfterSpec, e2eTasks } = await loadTasks();
     payer.ensurePayerOrganization.mockResolvedValue({ id: 'org1' });
@@ -309,6 +338,7 @@ describe('e2eTasks', () => {
     const member = await e2eTasks.createTestMember({
       lastName: 'E2E-member-x',
       memberId: 'PHP-91234',
+      birthDate: '1986-04-16',
     });
     await cleanUpAfterSpec(0);
 
@@ -327,6 +357,7 @@ describe('e2eTasks', () => {
       'PHP-91234',
       expect.objectContaining({
         name: [{ family: 'E2E-member-x', given: ['Test'] }],
+        birthDate: '1986-04-16',
       }),
     );
     expect(payer.ensureMemberCoverage).toHaveBeenCalledWith(
