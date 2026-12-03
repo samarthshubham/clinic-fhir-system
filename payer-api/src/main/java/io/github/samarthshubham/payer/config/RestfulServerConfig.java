@@ -4,6 +4,7 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.server.IResourceProvider;
 import io.github.samarthshubham.payer.interop.ClaimSubmitProvider;
 import io.github.samarthshubham.payer.interop.OperationScope;
+import io.github.samarthshubham.payer.interop.PatientAccessCatalog;
 import io.github.samarthshubham.payer.interop.PayerFhirServer;
 import io.github.samarthshubham.payer.interop.PublicPayerCatalog;
 import io.github.samarthshubham.payer.interop.QuestionnairePackageProvider;
@@ -22,7 +23,8 @@ public class RestfulServerConfig {
       ImplementationGuideProperties implementationGuides,
       ObjectProvider<IResourceProvider> resourceProviders,
       ObjectProvider<OperationScope> operationScopes,
-      PublicPayerCatalog directory) {
+      PublicPayerCatalog directory,
+      PatientAccessCatalog patientAccess) {
     ServletRegistrationBean<PayerFhirServer> registration =
         new ServletRegistrationBean<>(
             new PayerFhirServer(
@@ -30,11 +32,20 @@ public class RestfulServerConfig {
                 implementationGuides.canonicals(),
                 resourceProviders.orderedStream().toList(),
                 operationScopes.orderedStream().toList(),
-                directory),
+                directory,
+                patientAccess),
             "/fhir/*");
     registration.setName("fhirServlet");
     registration.setLoadOnStartup(1);
     return registration;
+  }
+
+  @Bean
+  ServletRegistrationBean<io.github.samarthshubham.payer.interop.SmartDiscoveryServlet>
+      smartDiscovery(com.fasterxml.jackson.databind.ObjectMapper mapper, AuthProperties auth) {
+    return new ServletRegistrationBean<>(
+        new io.github.samarthshubham.payer.interop.SmartDiscoveryServlet(mapper, auth),
+        "/fhir/.well-known/smart-configuration");
   }
 
   @Bean

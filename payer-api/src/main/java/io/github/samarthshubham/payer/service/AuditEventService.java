@@ -46,8 +46,13 @@ public class AuditEventService {
     event.setType(
         new Coding(
             "http://terminology.hl7.org/CodeSystem/audit-event-type", "rest", "RESTful Operation"));
-    event.addSubtype(new Coding("http://hl7.org/fhir/restful-interaction", "operation", null));
-    event.setAction(AuditEvent.AuditEventAction.E);
+    String interaction =
+        audit.interaction().endsWith("/read")
+            ? "read"
+            : audit.interaction().endsWith("/search-type") ? "search-type" : "operation";
+    event.addSubtype(new Coding("http://hl7.org/fhir/restful-interaction", interaction, null));
+    event.setAction(
+        "read".equals(interaction) ? AuditEvent.AuditEventAction.R : AuditEvent.AuditEventAction.E);
     event.setRecorded(Date.from(clock.instant()));
     event.setOutcome(outcome(audit.httpStatus()));
     event.setOutcomeDesc("HTTP " + audit.httpStatus());

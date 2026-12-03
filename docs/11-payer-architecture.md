@@ -35,6 +35,11 @@ The two sides share nothing but HTTP. A patient in the clinic and a member at th
 
 ### PDex flows
 
+The Patient Access API serves member-scoped R4 reads and searches at `/fhir/{type}` for Patient, Coverage, Encounter, Condition, Observation, MedicationDispense and ExplanationOfBenefit. A search without a patient parameter uses the authenticated member. The server applies that same compartment to subsequent pages and records each access as an AuditEvent.
+
+ExplanationOfBenefit includes CARIN claims and PDex prior authorizations. Select prior authorizations with the standard `_profile=http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-priorauthorization` filter. The public CapabilityStatement lists supported profiles and search parameters for each type. The supported grants and scopes are published at `/fhir/.well-known/smart-configuration`. [PDex 2.2 prior authorization profile](https://hl7.org/fhir/us/davinci-pdex/STU2.2/StructureDefinition-pdex-priorauthorization.html)
+
+
 ![PDex flows](diagrams/pdex-flows.png)
 
 ## 3. Inside payer-api
@@ -166,7 +171,7 @@ Each `return` parameter is a PAS Inquiry Response Bundle. Its first entry is the
 
 ### Utilization management queue
 
-`GET /api/prior-auths?status=pended` requires `priorauth:read` and returns `{items, total}`. Each row includes the payer Claim id, authorization reference, member and service labels, expedited status, deadline, signed seconds remaining and breach flag. The queue uses the latest matching PAS ClaimResponse and its X12 review actions. A final decision removes the request from the queue. The UI shows expedited requests first and sorts each priority by deadline.
+`GET /api/prior-auths?status=pended` requires `priorauth:read` and returns `{items, total}`. Each row includes the payer Claim id, authorization reference, member and service labels, expedited status, deadline, signed seconds remaining and breach flag. The queue uses the latest matching PAS ClaimResponse and its X12 review actions. Publishing the decision in a PDex prior authorization ExplanationOfBenefit requires the X12 306 review-action binding. PDex uses the HTTPS HCPCS canonical. A PAS service classification that supplies no procedure code appears as the PDex procedure value set’s `not-applicable` code with the original service label. The demo seeds a limited expansion for the four supported decisions from the published PAS ClaimResponse examples and the Utah Medicaid 278 companion guide (page 42). [PAS examples](https://hl7.org/fhir/us/davinci-pas/2.2.1/en/artifacts.html), [Utah Medicaid 278 companion guide](https://medicaid.utah.gov/Documents/pdfs/hipaa/PA-Health%20Care%20Services%20Request%20for%20Review%20and%20Response%20Companion%20Guide%20%28278%29.pdf#page=42). A final decision removes the request from the queue. The UI shows expedited requests first and sorts each priority by deadline.
 
 Decision for NFR-REG-1. The queue uses the deadline saved at submission, or applies the same `SlaClock` to older claims without a saved deadline. It flags a breach after the deadline passes and keeps overdue requests visible for review. [CMS-0057-F decision timeframes](https://www.cms.gov/newsroom/fact-sheets/cms-interoperability-prior-authorization-final-rule-cms-0057-f)
 

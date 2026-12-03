@@ -1,0 +1,129 @@
+{
+  "Condition": {
+    "profiles": [
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-condition-problems-health-concerns",
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-condition-encounter-diagnosis"
+    ],
+    "parameters": {
+      "_id": "token",
+      "_lastUpdated": "date",
+      "_profile": "uri",
+      "category": "token",
+      "clinical-status": "token",
+      "patient": "reference",
+      "onset-date": "date",
+      "asserted-date": "date",
+      "recorded-date": "date",
+      "abatement-date": "date",
+      "code": "token",
+      "encounter": "reference"
+    }
+  },
+  "Coverage": {
+    "profiles": [
+      "http://hl7.org/fhir/us/davinci-hrex/StructureDefinition/hrex-coverage",
+      "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-Coverage",
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-coverage"
+    ],
+    "parameters": {
+      "_id": "token",
+      "_lastUpdated": "date",
+      "_profile": "uri",
+      "patient": "reference"
+    }
+  },
+  "Encounter": {
+    "profiles": [
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-encounter"
+    ],
+    "parameters": {
+      "_id": "token",
+      "_lastUpdated": "date",
+      "_profile": "uri",
+      "class": "token",
+      "date": "date",
+      "identifier": "token",
+      "patient": "reference",
+      "location": "reference",
+      "status": "token",
+      "type": "token",
+      "discharge-disposition": "token"
+    }
+  },
+  "ExplanationOfBenefit": {
+    "profileVersion": "2.2.0",
+    "profiles": [
+      "http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-priorauthorization",
+      "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-ExplanationOfBenefit",
+      "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-ExplanationOfBenefit-Inpatient-Institutional",
+      "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-ExplanationOfBenefit-Outpatient-Institutional",
+      "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-ExplanationOfBenefit-Oral",
+      "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-ExplanationOfBenefit-Pharmacy",
+      "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-ExplanationOfBenefit-Professional-NonClinician"
+    ],
+    "parameters": {
+      "_id": "token",
+      "_lastUpdated": "date",
+      "_profile": "uri",
+      "patient": "reference",
+      "type": "token",
+      "identifier": "token",
+      "service-date": "date",
+      "service-start-date": "date",
+      "billable-period-start": "date"
+    }
+  },
+  "MedicationDispense": {
+    "profiles": [
+      "http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-medicationdispense",
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationdispense"
+    ],
+    "parameters": {
+      "_id": "token",
+      "_lastUpdated": "date",
+      "_profile": "uri",
+      "status": "token",
+      "type": "token",
+      "patient": "reference"
+    }
+  },
+  "Observation": {
+    "profiles": [
+      "http://hl7.org/fhir/us/core/StructureDefinition/pediatric-bmi-for-age",
+      "http://hl7.org/fhir/us/core/StructureDefinition/pediatric-weight-for-height",
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-pulse-oximetry",
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-smokingstatus",
+      "http://hl7.org/fhir/us/core/StructureDefinition/head-occipital-frontal-circumference-percentile",
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation-lab",
+      "http://hl7.org/fhir/StructureDefinition/vitalsigns"
+    ],
+    "parameters": {
+      "_id": "token",
+      "_lastUpdated": "date",
+      "_profile": "uri",
+      "status": "token",
+      "category": "token",
+      "code": "token",
+      "date": "date",
+      "patient": "reference"
+    }
+  },
+  "Patient": {
+    "profiles": [
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient",
+      "http://hl7.org/fhir/us/carin-bb/StructureDefinition/C4BB-Patient"
+    ],
+    "parameters": {
+      "_id": "token",
+      "_lastUpdated": "date",
+      "_profile": "uri",
+      "birthdate": "date",
+      "death-date": "date",
+      "family": "string",
+      "gender": "token",
+      "given": "string",
+      "identifier": "token",
+      "name": "string"
+    }
+  }
+}

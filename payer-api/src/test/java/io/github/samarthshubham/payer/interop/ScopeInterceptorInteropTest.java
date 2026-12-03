@@ -53,6 +53,11 @@ class ScopeInterceptorInteropTest {
 
   @BeforeEach
   void setUpClientContext() {
+    for (String member : List.of(MEMBER_A, MEMBER_B)) {
+      Patient patient = new Patient();
+      patient.setId(new org.hl7.fhir.r4.model.IdType("Patient", member));
+      org.mockito.Mockito.when(payerHapiClient.read(Patient.class, member)).thenReturn(patient);
+    }
     fhirContext = FhirContext.forR4();
     fhirContext.getRestfulClientFactory().setServerValidationMode(ServerValidationModeEnum.NEVER);
   }
@@ -78,17 +83,18 @@ class ScopeInterceptorInteropTest {
 
   @Test
   void readScopeDoesNotAllowSearch() {
-    IGenericClient client = withToken(systemToken("system/Patient.r"));
+    IGenericClient client = withToken(systemToken("system/Questionnaire.r"));
 
-    assertThat(client.read().resource(Patient.class).withId(MEMBER_A).execute()).isNotNull();
-    assertForbidden(() -> client.search().forResource(Patient.class).execute());
+    assertThat(client.read().resource(Questionnaire.class).withId(QUESTIONNAIRE).execute())
+        .isNotNull();
+    assertForbidden(() -> client.search().forResource(Questionnaire.class).execute());
   }
 
   @Test
   void searchScopeAllowsSearch() {
-    IGenericClient client = withToken(systemToken("system/Patient.s"));
+    IGenericClient client = withToken(systemToken("system/Questionnaire.s"));
 
-    assertThat(client.search().forResource(Patient.class).execute()).isNotNull();
+    assertThat(client.search().forResource(Questionnaire.class).execute()).isNotNull();
   }
 
   @Test

@@ -21,10 +21,13 @@ import io.github.samarthshubham.payer.service.TokenService;
 import io.github.samarthshubham.payer.support.FhirClientStub;
 import io.github.samarthshubham.payer.support.TestAuth;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,6 +41,7 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DocumentReference;
+import org.hl7.fhir.r4.model.ExplanationOfBenefit;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
@@ -223,14 +227,77 @@ class ClaimSubmitInteropTest {
     assertThat(payerHapi.transactions()).hasSize(1);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "hcpcs, http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets, E2103, , https://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets, E2103",
+    "emergency, https://codesystem.x12.org/005010/1365, 86, Emergency services, http://terminology.hl7.org/CodeSystem/data-absent-reason, not-applicable"
+  })
+  void publishesTheServiceInThePdexProcedureBinding(
+      String variant,
+      String pasSystem,
+      String pasCode,
+      String serviceLabel,
+      String pdexSystem,
+      String pdexCode)
+      throws Exception {
+    givenActiveMember("member-tony");
+    Bundle request = fixture(Bundle.class, "pas/request-cardiac-stress-test.json");
+    resource(request, Claim.class)
+        .getItemFirstRep()
+        .setProductOrService(
+            new CodeableConcept().addCoding(new Coding(pasSystem, pasCode, serviceLabel)));
+
+    submit(request);
+
+    Bundle transaction = payerHapi.transactions().getFirst();
+    var benefit = resource(transaction, ExplanationOfBenefit.class);
+    var procedure = benefit.getItemFirstRep().getProductOrService();
+    assertThat(procedure.getCoding())
+        .singleElement()
+        .satisfies(
+            coding -> {
+              assertThat(coding.getSystem()).isEqualTo(pdexSystem);
+              assertThat(coding.getCode()).isEqualTo(pdexCode);
+            });
+    assertThat(procedure.getText()).isEqualTo(serviceLabel);
+    assertThat(
+            resource(transaction, Claim.class)
+                .getItemFirstRep()
+                .getProductOrService()
+                .getCodingFirstRep()
+                .getSystem())
+        .isEqualTo(pasSystem);
+    writeMemberAuthorization(variant, benefit);
+  }
+
+  private static void writeMemberAuthorization(String variant, ExplanationOfBenefit benefit)
+      throws IOException {
+    var output = Path.of("target/fhir-out/pdex/" + variant + "-prior-authorization.json");
+    Files.createDirectories(output.getParent());
+    Files.writeString(
+        output,
+        FhirContext.forR4Cached()
+            .newJsonParser()
+            .setPrettyPrint(true)
+            .encodeResourceToString(benefit));
+  }
+
   @Test
-  void storesTheClaimForTheMemberWithItsDecisionDeadline() {
+  void storesTheClaimForTheMemberWithItsDecisionDeadline() throws Exception {
     givenActiveMember("member-sandra");
 
     submit("request-mri.json");
 
     Bundle transaction = payerHapi.transactions().get(0);
     Claim claim = resource(transaction, Claim.class);
+    var benefit = resource(transaction, ExplanationOfBenefit.class);
+    assertThat(benefit.getUse().toCode()).isEqualTo("preauthorization");
+    assertThat(benefit.getPatient().getReference()).isEqualTo("Patient/member-sandra");
+    assertThat(benefit.getDisposition())
+        .isEqualTo(resource(transaction, ClaimResponse.class).getDisposition());
+    assertThat(benefit.getInsuranceFirstRep().getCoverage().getReference())
+        .isEqualTo("Coverage/payer-coverage");
+    writeMemberAuthorization("submitted", benefit);
     assertThat(claim.getPatient().getReference()).isEqualTo("Patient/member-sandra");
     assertThat(claim.getInsuranceFirstRep().getCoverage().getReference())
         .isEqualTo("Coverage/payer-coverage");
@@ -250,7 +317,7 @@ class ClaimSubmitInteropTest {
                 .getValueAsString())
         .as("standard request created 2026-08-20T15:15:00Z, 7 days")
         .isEqualTo("2026-08-27T15:15:00+00:00");
-    assertThat(transaction.getEntry().get(transaction.getEntry().size() - 2).getRequest())
+    assertThat(entryOf(transaction, Claim.class).getRequest())
         .extracting(Bundle.BundleEntryRequestComponent::getIfNoneExist)
         .isEqualTo(
             "identifier=http%3A%2F%2Fpraxis.clinic%2Ffhir%2Fidentifier%2Fclaim%7CPX-PA-mri-lumbar-spine-sandra-okafor");
@@ -268,7 +335,7 @@ class ClaimSubmitInteropTest {
     ClaimResponse decision = resource(transaction, ClaimResponse.class);
     assertThat(decision.getPatient().getReference()).isEqualTo("Patient/member-sandra");
     assertThat(decision.getRequest().getReference())
-        .isEqualTo(transaction.getEntry().get(transaction.getEntry().size() - 2).getFullUrl());
+        .isEqualTo(entryOf(transaction, Claim.class).getFullUrl());
   }
 
   @Test
@@ -398,10 +465,8 @@ class ClaimSubmitInteropTest {
     assertThat(context.newJsonParser().encodeResourceToString(replay))
         .isEqualTo(context.newJsonParser().encodeResourceToString(initial));
     Bundle transaction = payerHapi.transactions().get(1);
-    assertThat(transaction.getEntry().getLast().getRequest().getIfNoneExist())
-        .isEqualTo(
-            "request="
-                + transaction.getEntry().get(transaction.getEntry().size() - 2).getFullUrl());
+    assertThat(entryOf(transaction, ClaimResponse.class).getRequest().getIfNoneExist())
+        .isEqualTo("request=" + entryOf(transaction, Claim.class).getFullUrl());
   }
 
   @Test
@@ -497,6 +562,14 @@ class ClaimSubmitInteropTest {
             java.net.URLEncoder.encode(
                 identifier.getSystem() + "|" + identifier.getValue(),
                 java.nio.charset.StandardCharsets.UTF_8));
+  }
+
+  private static Bundle.BundleEntryComponent entryOf(
+      Bundle bundle, Class<? extends org.hl7.fhir.r4.model.Resource> type) {
+    return bundle.getEntry().stream()
+        .filter(entry -> type.isInstance(entry.getResource()))
+        .findFirst()
+        .orElseThrow();
   }
 
   private static void givenExistingDecision(boolean conditionalMatch) {

@@ -1,0 +1,31 @@
+{
+  "resourceType": "CodeSystem",
+  "id": "x12-306",
+  "url": "https://codesystem.x12.org/005010/306",
+  "name": "PraxisDemoX12ReviewActionCode",
+  "title": "X12 review action codes used by the Praxis demo",
+  "status": "active",
+  "experimental": true,
+  "publisher": "Praxis Health Plan (demo)",
+  "description": "Limited fragment for the review actions published by the demo.",
+  "caseSensitive": true,
+  "content": "fragment",
+  "concept": [
+    {
+      "code": "A1",
+      "display": "Certified in total"
+    },
+    {
+      "code": "A3",
+      "display": "Not Certified"
+    },
+    {
+      "code": "A4",
+      "display": "Pending"
+    },
+    {
+      "code": "NA",
+      "display": "No Action Required"
+    }
+  ]
+}

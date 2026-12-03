@@ -41,6 +41,7 @@ When('the reviewer opens the pended authorization', () => {
 });
 
 When('the reviewer approves the authorization', () => {
+  cy.task('ensurePayerReviewTerminology', null, { timeout: 780_000 });
   cy.intercept('POST', '/api/prior-auths/*/decision').as('saveDecision');
   cy.contains('button', 'Approve').click();
   cy.wait('@saveDecision').its('response.statusCode').should('eq', 200);

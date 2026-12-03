@@ -37,6 +37,7 @@ Each file starts from an example in the published IG package (all CC0-1.0) and i
 | `cdex/submit-attachment.json` | Coded attachment submission with inline text from the demo chart | hl7.fhir.us.davinci-cdex#2.1.0 |
 | `cdex/task-attachment-request.json` | `Task/cdex-task-example19` | hl7.fhir.us.davinci-cdex#2.1.0 |
 | `cdex/submit-attachment-parameters.json` | `Parameters/cdex-parameters-example4` | hl7.fhir.us.davinci-cdex#2.1.0 |
+| `pdex/professional-claim-eob.json` | `ExplanationOfBenefit/EOBProfessional1` with local patient, coverage and claim identifiers | hl7.fhir.us.carin-bb#2.2.0 |
 | `pdex/prior-authorization-eob.json` | `ExplanationOfBenefit/PDexPriorAuth1` | hl7.fhir.us.davinci-pdex#2.2.0 |
 | `pdex/member-match-in.json` | `Parameters/payer-multi-member-match-in` (one member) | hl7.fhir.us.davinci-pdex#2.2.0 |
 | `plan-net/organization-payer.json` | `Organization/Acme` | hl7.fhir.us.davinci-pdex-plan-net#1.2.0 |

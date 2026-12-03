@@ -14,15 +14,19 @@ public class PayerFhirServer extends RestfulServer {
       List<String> implementationGuides,
       List<IResourceProvider> resourceProviders,
       List<OperationScope> operationScopes,
-      PublicPayerCatalog directory) {
+      PublicPayerCatalog directory,
+      PatientAccessCatalog patientAccess) {
     super(fhirContext);
     setServerName("Praxis Health Plan payer-api");
     setDefaultResponseEncoding(EncodingEnum.JSON);
     setResourceProviders(
-        Stream.concat(resourceProviders.stream(), directory.providers().stream()).toList());
+        Stream.of(resourceProviders, directory.providers(), patientAccess.providers())
+            .flatMap(List::stream)
+            .toList());
     registerInterceptor(new ImplementationGuideCapabilityInterceptor(implementationGuides));
     registerInterceptor(new SmartCapabilityInterceptor());
     registerInterceptor(directory);
+    registerInterceptor(patientAccess);
     registerInterceptor(new ScopeInterceptor(fhirContext, operationScopes, directory));
   }
 }

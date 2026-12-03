@@ -115,7 +115,7 @@ public class PriorAuthReviewService {
       updated.getMeta().addTag(PRIOR_AUTH_SYSTEM, STAFF_DECISION_TAG, null);
     }
     PriorAuthReviewResponse result = toResponse(review.claim(), updated);
-    store(updated, provenance(updated, request, reviewer, now), version);
+    store(review.claim(), updated, provenance(updated, request, reviewer, now), version);
     decisionMetrics.record(updated);
     return result;
   }
@@ -263,7 +263,7 @@ public class PriorAuthReviewService {
     return provenance;
   }
 
-  private void store(ClaimResponse response, Provenance provenance, String version) {
+  private void store(Claim claim, ClaimResponse response, Provenance provenance, String version) {
     Bundle transaction = new Bundle().setType(Bundle.BundleType.TRANSACTION);
     String resourcePath = referenceOf(response);
     transaction
@@ -281,6 +281,7 @@ public class PriorAuthReviewService {
         .getRequest()
         .setMethod(Bundle.HTTPVerb.POST)
         .setUrl("Provenance");
+    PdexPriorAuthorization.publish(transaction, claim, response, false);
     try {
       fhirClient.transaction().withBundle(transaction).execute();
     } catch (BaseServerResponseException ex) {

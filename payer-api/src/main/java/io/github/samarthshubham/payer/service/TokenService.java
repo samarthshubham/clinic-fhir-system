@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class TokenService {
 
-  public static final String MEMBER_SCOPE = "patient/*.r";
+  public static final String MEMBER_SCOPE = "patient/*.rs";
   private static final String OAUTH_TOKEN_TYPE = "bearer";
 
   private final JwtEncoder jwtEncoder;

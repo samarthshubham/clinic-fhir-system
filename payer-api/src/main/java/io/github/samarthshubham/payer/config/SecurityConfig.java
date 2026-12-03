@@ -76,9 +76,18 @@ public class SecurityConfig {
   @Order(1)
   SecurityFilterChain fhirSecurityFilterChain(
       HttpSecurity http,
+      org.springframework.beans.factory.ObjectProvider<
+              io.github.samarthshubham.payer.service.AuditEventService>
+          audits,
       FhirSecurityErrorHandler errorHandler,
       JwtAuthenticationConverter jwtAuthenticationConverter)
       throws Exception {
+    audits.ifAvailable(
+        service ->
+            http.addFilterBefore(
+                new io.github.samarthshubham.payer.interop.PatientAccessAuditFilter(service),
+                org.springframework.security.oauth2.server.resource.web.authentication
+                    .BearerTokenAuthenticationFilter.class));
     statelessBearer(
             http.securityMatcher(PathPatternRequestMatcher.withDefaults().matcher("/fhir/**")),
             jwtAuthenticationConverter,

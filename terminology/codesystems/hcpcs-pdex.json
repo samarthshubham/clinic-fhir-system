@@ -1,0 +1,19 @@
+{
+  "resourceType": "CodeSystem",
+  "id": "hcpcs-pdex",
+  "url": "https://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets",
+  "name": "PraxisDemoPdexHcpcs",
+  "title": "HCPCS codes used in the Praxis PDex demo",
+  "status": "active",
+  "experimental": true,
+  "publisher": "Praxis Health Plan (demo)",
+  "description": "The demo HCPCS Level II procedure under the HTTPS canonical in PDex 2.2.0 PDexPAInstitutionalProcedureCodesVS.",
+  "caseSensitive": true,
+  "content": "fragment",
+  "concept": [
+    {
+      "code": "E2103",
+      "display": "Non-adjunctive, non-implanted continuous glucose monitor or receiver"
+    }
+  ]
+}
