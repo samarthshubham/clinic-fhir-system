@@ -1,0 +1,6 @@
+require 'davinci_crd_test_kit'
+require 'davinci_dtr_test_kit'
+require 'davinci_pas_test_kit'
+require 'davinci_pdex_test_kit'
+require 'davinci_plan_net_test_kit'
+require 'davinci_us_drug_formulary_test_kit'

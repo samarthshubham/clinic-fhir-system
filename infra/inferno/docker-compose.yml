@@ -1,0 +1,66 @@
+x-inferno: &inferno
+  image: clinic-inferno:1.6.0
+  build: .
+  environment:
+    INFERNO_HOST: http://inferno:4567
+    REDIS_URL: redis://redis:6379/0
+    FHIR_RESOURCE_VALIDATOR_URL: http://hl7-validator:3500
+    FHIRPATH_URL: http://fhirpath:6789
+    FHIR_REFERENCE_SERVER: http://host.docker.internal:8080/fhir
+    INITIALIZE_VALIDATOR_SESSIONS: "false"
+  extra_hosts:
+    - host.docker.internal:host-gateway
+  volumes:
+    - inferno-data:/opt/inferno/data
+
+services:
+  migrate:
+    <<: *inferno
+    command:
+      [
+        bundle,
+        exec,
+        ruby,
+        -r,
+        inferno/config/application,
+        -r,
+        inferno/utils/migration,
+        -e,
+        "Inferno::Utils::Migration.new.run",
+      ]
+  inferno:
+    <<: *inferno
+    ports:
+      - "127.0.0.1:4567:4567"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+      hl7-validator:
+        condition: service_started
+      fhirpath:
+        condition: service_started
+  worker:
+    <<: *inferno
+    command: [bundle, exec, sidekiq, -r, ./worker.rb, -c, "1"]
+    depends_on:
+      inferno:
+        condition: service_started
+  redis:
+    image: redis:7.4-alpine
+  hl7-validator:
+    image: infernocommunity/inferno-resource-validator:1.0.84
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx${INFERNO_VALIDATOR_HEAP:-4g} -Djava.net.preferIPv4Stack=true
+      VALIDATION_SERVICE_PRESETS_FILE_PATH: ignore-this-do-not-load-presets
+      VALIDATION_SERVICE_ENGINE_RELOAD_THRESHOLD: "128000000"
+      SESSION_CACHE_DURATION: "5"
+    volumes:
+      - fhir-package-cache:/home/ktor/.fhir
+  fhirpath:
+    image: infernocommunity/fhirpath-service@sha256:8bfdd53894e6708ad4e663175c0805281c968777ac732a9688780c275df71636
+
+volumes:
+  inferno-data:
+  fhir-package-cache:
