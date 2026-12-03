@@ -73,8 +73,8 @@ The Spring Boot API requires a JWT, so a Cucumber `BeforeAll` hook (`src/support
 Expected output on success:
 
 ```
-19 scenarios (19 passed)
-228 steps (228 passed)
+31 scenarios (31 passed)
+245 steps (245 passed)
 ```
 
 An HTML report is written to `apps/seed-demo-data/reports/seed-data-report.html` after each run.
@@ -89,17 +89,20 @@ The clinic organization (`seed-default-org`) has a fictional work phone number f
 
 ### Payer data (`src/features/payer/`)
 
-`cucumber.json` runs the payer features after the patient profiles: plans, members, terminology, questionnaires, formulary, directory, then prior authorizations:
+`cucumber.json` runs the payer features after the patient profiles: plans, members, terminology, questionnaires, formulary, directory, claims history, then prior authorizations:
 
 | Feature                        | Seeds                                                                                                                                                                                                                                                                               |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `payer-plans.feature`          | Praxis Health Plan (`Organization`) and two `InsurancePlan`s, Praxis Gold PPO and Praxis Silver HMO, in the payer HAPI                                                                                                                                                              |
 | `payer-members.feature`        | for each of the 8 profiles: the provider `Coverage` (through clinic-api), and a member `Patient` + `Coverage` in the payer HAPI. Aisha Chen's payer `Coverage` is `cancelled` while her provider `Coverage` stays `active`, so CRD answers "Coverage could not be verified" for her |
-| `payer-terminology.feature`    | CPT, HCPCS, ICD-10-CM, X12, NUCC provider taxonomy, RxNorm and LOINC demo fragments, plus complete THO and DTR CodeSystems from `terminology/codesystems/`                                                                                                                                 |
+| `payer-terminology.feature`    | CPT, HCPCS, ICD-10-CM, X12, NUCC provider taxonomy, RxNorm and LOINC demo fragments, plus complete THO and DTR CodeSystems from `terminology/codesystems/`                                                                                                                          |
 | `payer-questionnaires.feature` | the DTR `Questionnaire`s, CQL `Library`s and `ValueSet`s from `fixtures/davinci/dtr/` (MRI lumbar spine, polysomnography, CGM, echocardiogram), PUT under their fixed ids; then checks that payer-api's `$questionnaire-package` returns the right form for each order code         |
 | `payer-formulary.feature`      | RxNorm drugs in the seed profiles and their FormularyItem coverage, PUT by stable id. Runs before the directory publishes the Gold PPO plan with its formulary reference.                                                                                                           |
 | `payer-directory.feature`      | Plan-Net directory fixtures from `fixtures/davinci/plan-net/`, including the clinic’s two seeded clinicians. Updates the existing payer and plans in place and verifies public directory searches.                                                                                  |
+| `payer-claims-history.feature` | One CARIN outpatient institutional EOB per member. The seed remaps each Synthea claim and EOB pair to the payer member and coverage and conditionally creates it by its stable identifier.                                                                                          |
 | `payer-prior-auths.feature`    | Tony Stark’s cardiac stress test request, backdated eight days and submitted through PAS `Claim/$submit`. The seed checks for the pended decision and reuses it on subsequent seeds.                                                                                                |
+
+The claims history seed uses the [Synthea source excerpts](../../../clinic-api/seed-data/claims-history/README.md). Dates are offsets from the payer Coverage start, so historical claims also appear for the member whose coverage has ended. Repeating the seed keeps the same eight EOBs and their versions.
 
 The complete snapshots preserve the concepts from `hl7.terminology.r4#7.1.0` (claim type and CMS place of service) and `hl7.fhir.us.davinci-dtr#2.2.0` (information origin, completion time and intended audience). For a new or changed complete system, the seed writes its published concepts to the matching CodeSystem resource and verifies each code with versioned `CodeSystem/$lookup` before recording the source digest. For fragment imports it checks every final batch entry, then waits until each demo code resolves without a version, as PAS submits it. [HAPI 8.12 terminology uploader](https://github.com/hapifhir/hapi-fhir/blob/v8.12.0/hapi-fhir-jpaserver-base/src/main/java/ca/uhn/fhir/jpa/provider/TerminologyUploaderProvider.java)
 

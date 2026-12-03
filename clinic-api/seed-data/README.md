@@ -13,6 +13,8 @@ seed-data/
 └── README.md
 ```
 
+The separate [claims history excerpts](claims-history/README.md) provide source data to the payer's Cucumber seed.
+
 ## Prerequisites
 
 - Java 11+ (required to run Synthea)
@@ -30,6 +32,7 @@ curl -LO https://github.com/synthetichealth/synthea/releases/latest/download/syn
 ### 2. Generate patients
 
 Works on all platforms (same command):
+
 ```bash
 java -jar synthea-with-dependencies.jar -p 10 --exporter.fhir.export=true --exporter.baseDirectory=./synthea-output Massachusetts
 ```

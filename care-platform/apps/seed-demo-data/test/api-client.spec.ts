@@ -389,6 +389,34 @@ describe('PAS seed client', () => {
 });
 
 describe('payer HAPI conditional creates', () => {
+  it('keeps the same conditional key for a repeated history seed', async () => {
+    const identifier = {
+      system: 'http://example.org/claim',
+      value: 'outpatient-claim',
+    };
+    const eob = {
+      resourceType: 'ExplanationOfBenefit',
+      identifier: [identifier],
+    };
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ id: 'proof-claim' }, 201))
+      .mockResolvedValueOnce(jsonResponse({ id: 'proof-claim' }));
+
+    await expect(
+      apiClient.ensurePayerResource(eob, identifier),
+    ).resolves.toEqual({ id: 'proof-claim' });
+    await expect(
+      apiClient.ensurePayerResource(eob, identifier),
+    ).resolves.toEqual({ id: 'proof-claim' });
+    for (const { url, init } of calls()) {
+      expect(url).toBe(`${PAYER_HAPI}/ExplanationOfBenefit`);
+      expect(init?.method).toBe('POST');
+      expect(new Headers(init?.headers).get('If-None-Exist')).toBe(
+        `identifier=${encodeURIComponent('http://example.org/claim|outpatient-claim')}`,
+      );
+    }
+  });
+
   const plan = {
     id: 'ip1',
     planId: 'praxis-gold-ppo',
@@ -639,6 +667,55 @@ describe('payer HAPI and provider HAPI reads', () => {
     expect(calls()[0].url).toBe(
       `${PAYER_HAPI}/Coverage?identifier=${encodeURIComponent(`${MEMBER_ID_SYSTEM}|PHP-10008`)}`,
     );
+  });
+
+  it('resolves the actual payer beneficiary and insurer for claims history', async () => {
+    const beneficiary = { reference: 'Patient/85913' };
+    const payor = { reference: 'Organization/7248' };
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        entry: [
+          {
+            resource: {
+              id: '9423',
+              beneficiary,
+              payor: [payor],
+              period: { start: '2025-10-07' },
+            },
+          },
+        ],
+      }),
+    );
+
+    await expect(
+      apiClient.findClaimHistoryCoverage('PHP-10008'),
+    ).resolves.toEqual({
+      memberId: 'PHP-10008',
+      coverageId: '9423',
+      beneficiary,
+      payor,
+      periodStart: '2025-10-07',
+    });
+    expect(calls()[0].url).toBe(
+      `${PAYER_HAPI}/Coverage?identifier=${encodeURIComponent(`${MEMBER_ID_SYSTEM}|PHP-10008`)}`,
+    );
+  });
+
+  it('rejects ambiguous or incomplete payer coverage for claims history', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(bundle('coverage-one', 'coverage-two')),
+      )
+      .mockResolvedValueOnce(jsonResponse(bundle('coverage-one')))
+      .mockResolvedValueOnce(jsonResponse({ resourceType: 'Bundle' }));
+
+    for (let response = 0; response < 3; response++) {
+      await expect(
+        apiClient.findClaimHistoryCoverage('PHP-10001'),
+      ).rejects.toThrow(
+        'Expected one payer Coverage with member, payer and start for PHP-10001',
+      );
+    }
   });
 
   it('leaves the end out of an open member coverage period', async () => {
