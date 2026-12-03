@@ -5,9 +5,11 @@ import static io.github.samarthshubham.clinic.security.Role.CLINICIAN;
 import static io.github.samarthshubham.clinic.security.Role.FRONT_DESK;
 import static io.github.samarthshubham.clinic.security.Role.PATIENT;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 import io.github.samarthshubham.clinic.config.AuthProperties;
 import io.github.samarthshubham.clinic.config.SecurityConfig;
+import io.github.samarthshubham.clinic.dto.ProviderImportResult;
 import io.github.samarthshubham.clinic.interop.CdexTaskEndpoint;
 import io.github.samarthshubham.clinic.service.AlertService;
 import io.github.samarthshubham.clinic.service.AppointmentService;
@@ -36,6 +38,7 @@ import io.github.samarthshubham.clinic.service.dtr.DtrService;
 import io.github.samarthshubham.clinic.service.pas.CdexAttachmentService;
 import io.github.samarthshubham.clinic.service.pas.PasDecisionService;
 import io.github.samarthshubham.clinic.service.pas.PriorAuthService;
+import io.github.samarthshubham.clinic.service.pdex.ProviderImportService;
 import io.github.samarthshubham.clinic.support.TestAuth;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -65,6 +68,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @Import(SecurityConfig.class)
 class AuthorizationMatrixTest {
 
+  private static final String IMPORT_JOB = "5c166b90-0f41-48d7-a2a4-e31063eb38dd";
   private static final String PAS_WEBHOOK = "/api/alerts/prior-auth-subscription";
   private static final Set<Role> EVERYONE = EnumSet.of(ADMIN, CLINICIAN, FRONT_DESK);
   private static final Set<Role> EVERYONE_AND_OWNER =
@@ -75,6 +79,8 @@ class AuthorizationMatrixTest {
 
   private static final List<Endpoint> ENDPOINTS =
       List.of(
+          post("/api/provider-imports", null, ADMIN_ONLY),
+          post("/api/provider-imports/" + IMPORT_JOB + "/poll", null, ADMIN_ONLY),
           get("/api/patients", EVERYONE),
           get("/api/patients/p1", EVERYONE_AND_OWNER),
           post(
@@ -219,6 +225,7 @@ class AuthorizationMatrixTest {
   @MockitoBean private DirectoryService directoryService;
   @MockitoBean private FormularyService formularyService;
   @MockitoBean private DtrService dtrService;
+  @MockitoBean private ProviderImportService providerImports;
 
   static Stream<Arguments> endpoints() {
     return ENDPOINTS.stream().map(endpoint -> Arguments.of(endpoint));
@@ -261,6 +268,9 @@ class AuthorizationMatrixTest {
   }
 
   private MvcTestResult send(Endpoint endpoint, Role role) {
+    when(providerImports.poll(
+            org.mockito.ArgumentMatchers.eq(IMPORT_JOB), org.mockito.ArgumentMatchers.anyString()))
+        .thenReturn(new ProviderImportResult(5, 0, 0, 0));
     var request = mvc.method(endpoint.method()).uri(endpoint.uri());
     if (endpoint.body() != null) {
       request = request.contentType(MediaType.APPLICATION_JSON).content(endpoint.body());

@@ -40,6 +40,7 @@ Each file starts from an example in the published IG package (all CC0-1.0) and i
 | `pdex/professional-claim-eob.json` | `ExplanationOfBenefit/EOBProfessional1` with local patient, coverage and claim identifiers | hl7.fhir.us.carin-bb#2.2.0 |
 | `pdex/prior-authorization-eob.json` | `ExplanationOfBenefit/PDexPriorAuth1` | hl7.fhir.us.davinci-pdex#2.2.0 |
 | `pdex/provider-attribution-group.json` | `Group/Example-PDex-Provider-Group`, with the Plan-Net clinic and a demo member | hl7.fhir.us.davinci-pdex#2.2.0, hl7.fhir.us.davinci-atr#2.1.0 |
+| `pdex/export-*.ndjson` | Bulk Data output with a Patient, Coverage and the `prior-authorization-eob.json` fixture | Clinic import contract, using local Patient and Coverage as the match anchors |
 | `pdex/provider-opt-out-group.json` | R4 Group used internally for provider sharing opt-outs | hl7.fhir.r4.core#4.0.1 |
 | `pdex/member-match-in.json` | `Parameters/payer-multi-member-match-in` (one member) | hl7.fhir.us.davinci-pdex#2.2.0 |
 | `plan-net/organization-payer.json` | `Organization/Acme` | hl7.fhir.us.davinci-pdex-plan-net#1.2.0 |

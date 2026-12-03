@@ -2,6 +2,8 @@
 # a packaged jar does not, so production has no demo users and no default JWT secret.
 clinic:
   payer:
+    provider-access-group: ${CLINIC_PAYER_PROVIDER_ACCESS_GROUP:praxis-clinic-attribution}
+    scope: ${CLINIC_PAYER_SCOPE:system/Claim.c system/Claim.r system/Coverage.r system/Questionnaire.r system/Group.rs system/Patient.r system/Condition.r system/Encounter.r system/Observation.r system/MedicationDispense.r system/ExplanationOfBenefit.r}
     decision-webhook-secret: ${PAS_DECISION_WEBHOOK_SECRET:dev-only-pas-decision-webhook-secret}
     client-secret: ${CLINIC_PAYER_CLIENT_SECRET:dev-only-clinic-api-client-secret}
   cdex:

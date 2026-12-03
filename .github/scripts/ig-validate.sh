@@ -51,7 +51,7 @@ collect_files() {
   local target
   for target in "$@"; do
     [[ -e "$target" ]] || continue
-    find "$target" -type f -name '*.json' | sort
+    find "$target" -type f \( -name '*.json' -o -name '*.ndjson' \) | sort
   done
 }
 
@@ -59,9 +59,34 @@ collect_files() {
 embedded_dir=$(mktemp -d)
 trap 'rm -rf "$embedded_dir"' EXIT
 
-expand_cds_hooks_json() {
+expand_ndjson() {
+  local file=$1
+  local name row output i=0
+  name=$(basename "$file" .ndjson)
+  while IFS= read -r row || [[ -n "$row" ]]; do
+    [[ "$row" =~ ^[[:space:]]*$ ]] && continue
+    i=$((i + 1))
+    output="$embedded_dir/$name.ndjson.$i.json"
+    if ! jq -ces 'if length == 1 and (.[0] | type == "object" and (.resourceType | type == "string"))
+      then .[0] else error("Expected one FHIR resource per line") end' <<<"$row" >"$output"; then
+      echo "::error::$file contains an invalid NDJSON resource" >&2
+      return 1
+    fi
+    echo "$output"
+  done <"$file"
+  if [[ $i -eq 0 ]]; then
+    echo "::error::$file contains no NDJSON resources" >&2
+    return 1
+  fi
+}
+
+expand_inputs() {
   local file
   for file in "$@"; do
+    if [[ "$file" == *.ndjson ]]; then
+      expand_ndjson "$file" || return 1
+      continue
+    fi
     if jq -e 'has("resourceType")' "$file" >/dev/null; then
       echo "$file"
       continue
@@ -87,10 +112,10 @@ fi
 
 mapfile -t json_files < <(collect_files "$@")
 if [[ ${#json_files[@]} -eq 0 ]]; then
-  echo "::error::No FHIR JSON files found in: $*" >&2
+  echo "::error::No FHIR JSON or NDJSON files found in: $*" >&2
   exit 1
 fi
-expanded=$(expand_cds_hooks_json "${json_files[@]}")
+expanded=$(expand_inputs "${json_files[@]}")
 mapfile -t files <<<"$expanded"
 
 mapfile -t igs < <(ig_arguments)
