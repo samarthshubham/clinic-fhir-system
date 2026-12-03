@@ -220,6 +220,34 @@ For an outstanding request, the clinician selects finalized diagnostic report su
 
 The clinic renders a selected report conclusion as a plain-text progress note and identifies the source report in the note. The demo seed supplies the published Progress Note LOINC code and its document-scale property for US Core validation. The payer stores the documents and supporting information links in a version-checked FHIR transaction. Until the final submission, the claim stays outside the actionable review queue. The final submission returns it to the queue, and the clinic completes its Task when the payer confirms receipt. A replay of the same document content reuses the stored links. Outside local development, configure the clinic's existing payer client with `system/Claim.c`.
 
+### Provider Access bulk export
+
+A registered provider client reads or searches its own PDex Provider Group, which
+conforms to ATR. Each registration binds the client to one in-network Organization
+and its attribution list. A payer-private Group holds member opt-outs. The
+provider-facing list excludes any current opt-out, including a member still present
+in the source attribution list.
+
+The client sends `Prefer: respond-async` to `Group/{id}/$export` or posts FHIR
+Parameters to `Group/{id}/$davinci-data-export`. The permitted patient set is
+fixed before HAPI starts its asynchronous job. HAPI's `Patient/$export` receives
+those exact patient references, so an addition to an attribution list while the
+job is queued cannot widen the request. An empty intersection produces an empty
+manifest. The payer records the requesting client and member set in an AuditEvent.
+[PDex Provider Access](https://hl7.org/fhir/us/davinci-pdex/STU2.2/provider-access-api.html)
+
+The kick-off response provides a payer-api polling URL in `Content-Location`.
+The completed manifest links to payer-api download URLs. The original client
+needs the same Group and resource scopes when polling and downloading. The payer
+rechecks current affiliation and attribution, including opt-outs, before each
+request. It may refuse an already-generated file if a member stops sharing. The
+single-instance prototype keeps job ownership and its manifest for up to 24
+hours or until the payer-api restarts. Clients can submit a new request after expiry.
+
+Provider downloads retain PDex prior authorization decisions and use CARIN
+Basis claims profiles with financial amounts removed. The HAPI files stay on
+the payer's internal FHIR store.
+
 ### Public Plan-Net directory
 
 Payer-api serves unauthenticated FHIR read, versioned read and search at `/fhir/{resourceType}` for the [Plan-Net 1.2.0 capability statement](https://hl7.org/fhir/us/davinci-pdex-plan-net/STU1.2/CapabilityStatement-plan-net.html) types. This includes OrganizationAffiliation and the Network profile of Organization. `/fhir/metadata` lists their profiles, search fields and allowed inclusions. Other operations keep their existing SMART scope checks.

@@ -6,15 +6,18 @@ import io.github.samarthshubham.payer.interop.ClaimSubmitProvider;
 import io.github.samarthshubham.payer.interop.OperationScope;
 import io.github.samarthshubham.payer.interop.PatientAccessCatalog;
 import io.github.samarthshubham.payer.interop.PayerFhirServer;
+import io.github.samarthshubham.payer.interop.ProviderAccessProvider;
 import io.github.samarthshubham.payer.interop.PublicPayerCatalog;
 import io.github.samarthshubham.payer.interop.QuestionnairePackageProvider;
 import io.github.samarthshubham.payer.security.SmartPermission;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+@EnableConfigurationProperties(ProviderAccessProperties.class)
 public class RestfulServerConfig {
 
   @Bean
@@ -61,6 +64,30 @@ public class RestfulServerConfig {
   @Bean
   public OperationScope claimInquiryScope() {
     return new OperationScope(ClaimSubmitProvider.INQUIRE, "Claim", SmartPermission.READ, true);
+  }
+
+  @Bean
+  OperationScope groupExportScope() {
+    return providerOperation(ProviderAccessProvider.EXPORT);
+  }
+
+  @Bean
+  OperationScope davinciExportScope() {
+    return providerOperation(ProviderAccessProvider.DAVINCI_EXPORT);
+  }
+
+  @Bean
+  OperationScope exportStatusScope() {
+    return providerOperation(ProviderAccessProvider.STATUS);
+  }
+
+  @Bean
+  OperationScope exportFileScope() {
+    return providerOperation(ProviderAccessProvider.FILE);
+  }
+
+  private static OperationScope providerOperation(String name) {
+    return new OperationScope(name, "Group", SmartPermission.READ, true);
   }
 
   @Bean

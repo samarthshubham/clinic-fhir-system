@@ -9,10 +9,13 @@ import static io.github.samarthshubham.payer.support.GoldenFhir.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
+import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.samarthshubham.payer.cdshooks.CrdHookService;
 import io.github.samarthshubham.payer.dto.PageResponse;
 import io.github.samarthshubham.payer.dto.PriorAuthReviewResponse;
@@ -26,6 +29,7 @@ import io.github.samarthshubham.payer.service.MemberService;
 import io.github.samarthshubham.payer.service.PriorAuthMetricsService;
 import io.github.samarthshubham.payer.service.PriorAuthQueueService;
 import io.github.samarthshubham.payer.service.PriorAuthReviewService;
+import io.github.samarthshubham.payer.service.ProviderBulkExport;
 import io.github.samarthshubham.payer.service.TokenService;
 import io.github.samarthshubham.payer.support.TestAuth;
 import io.github.samarthshubham.payer.support.TestInteropProviders;
@@ -44,6 +48,7 @@ import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.ExplanationOfBenefit;
+import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Parameters;
@@ -85,6 +90,9 @@ class AuthorizationMatrixTest {
   private static final String FORM = "application/x-www-form-urlencoded";
   private static final String JSON = "application/json";
   private static final String FHIR_JSON = "application/fhir+json";
+  private static final String GROUP_ID = "praxis-clinic-attribution";
+  private static final String GROUP = "/fhir/Group/" + GROUP_ID;
+  private static final String EXPORT_ID = "00000000-0000-0000-0000-000000000001";
   private static final String EMPTY_PARAMETERS = "{\"resourceType\":\"Parameters\"}";
   private static final String QUESTIONNAIRE_PACKAGE_FOR_A_CBC =
       """
@@ -147,6 +155,14 @@ class AuthorizationMatrixTest {
               "/fhir/Questionnaire/$questionnaire-package",
               QUESTIONNAIRE_PACKAGE_FOR_A_CBC,
               EnumSet.of(CLINIC_API, SYSTEM_READER)),
+          fhir("GET", "/fhir/Group", null, EnumSet.of(CLINIC_API)),
+          fhir("GET", GROUP, null, EnumSet.of(CLINIC_API)),
+          fhir("GET", GROUP + "/$export", null, EnumSet.of(CLINIC_API)),
+          fhir("POST", GROUP + "/$davinci-data-export", EMPTY_PARAMETERS, EnumSet.of(CLINIC_API)),
+          fhir("GET", GROUP + "/$export-status?job=" + EXPORT_ID, null, EnumSet.of(CLINIC_API)),
+          fhir("DELETE", GROUP + "/$export-status?job=" + EXPORT_ID, null, EnumSet.of(CLINIC_API)),
+          fhir(
+              "GET", GROUP + "/$export-file?file=0&job=" + EXPORT_ID, null, EnumSet.of(CLINIC_API)),
           json("GET", "/cds-services", null, null, EVERYONE),
           cdsHook("/cds-services/order-sign-crd", EnumSet.of(CLINIC_API, SYSTEM_READER)),
           cdsHook("/cds-services/order-select-crd", EnumSet.of(CLINIC_API, SYSTEM_READER)));
@@ -171,6 +187,7 @@ class AuthorizationMatrixTest {
   @MockitoBean private CrdHookService crdHookService;
   @MockitoBean private ClaimSubmitService claimSubmitService;
   @MockitoBean private ClaimInquiryService claimInquiryService;
+  @MockitoBean private ProviderBulkExport providerExport;
 
   private static List<Resource> memberRecords(String id) {
     Reference patient = new Reference("Patient/" + id);
@@ -187,7 +204,7 @@ class AuthorizationMatrixTest {
   }
 
   @BeforeEach
-  void stubAllowedOperations() {
+  void stubAllowedOperations() throws IOException {
     for (String id : List.of(TestInteropProviders.MEMBER_A, TestInteropProviders.MEMBER_B)) {
       for (Resource record : memberRecords(id)) {
         doReturn(record).when(payerHapiClient).read(record.getClass(), id);
@@ -213,6 +230,56 @@ class AuthorizationMatrixTest {
     when(priorAuthReviewService.review(any())).thenReturn(review);
     when(priorAuthReviewService.requestDocuments(any())).thenReturn(review);
     when(priorAuthReviewService.decide(any(), any(), any())).thenReturn(review);
+    when(providerExport.groupId(anyString()))
+        .thenAnswer(
+            invocation -> {
+              requireRegisteredProvider(invocation.getArgument(0));
+              return GROUP_ID;
+            });
+    when(providerExport.group(anyString(), anyString()))
+        .thenAnswer(
+            invocation -> {
+              requireRegisteredProvider(invocation.getArgument(0));
+              return fixture(Group.class, "pdex/provider-attribution-group.json");
+            });
+    when(providerExport.launch(anyString(), anyString(), any(), any(), anyString()))
+        .thenAnswer(
+            invocation -> {
+              requireRegisteredProvider(invocation.getArgument(0));
+              return EXPORT_ID;
+            });
+    when(providerExport.status(anyString(), anyString(), any(), anyString(), anyString()))
+        .thenAnswer(
+            invocation -> {
+              requireRegisteredProvider(invocation.getArgument(0));
+              return new ProviderBulkExport.Status(new ObjectMapper().createObjectNode(), null);
+            });
+    doAnswer(
+            invocation -> {
+              requireRegisteredProvider(invocation.getArgument(0));
+              return null;
+            })
+        .when(providerExport)
+        .cancel(anyString(), anyString(), any(), anyString());
+    doAnswer(
+            invocation -> {
+              requireRegisteredProvider(invocation.getArgument(0));
+              return null;
+            })
+        .when(providerExport)
+        .download(
+            anyString(),
+            anyString(),
+            any(),
+            anyString(),
+            org.mockito.ArgumentMatchers.anyInt(),
+            any());
+  }
+
+  private static void requireRegisteredProvider(String clientId) {
+    if (!TestAuth.CLIENT_ID.equals(clientId)) {
+      throw new ForbiddenOperationException("Provider attribution is required");
+    }
   }
 
   static Stream<Arguments> endpointsByCaller() {
@@ -261,6 +328,9 @@ class AuthorizationMatrixTest {
                 endpoint.body() == null
                     ? HttpRequest.BodyPublishers.noBody()
                     : HttpRequest.BodyPublishers.ofString(endpoint.body()));
+    if (endpoint.path().contains("/Group/")) {
+      request.header("Prefer", "respond-async");
+    }
     if (endpoint.contentType() != null) {
       request.header("Content-Type", endpoint.contentType());
     }
@@ -277,8 +347,11 @@ class AuthorizationMatrixTest {
           tokenService.issueStaffTokens(TestAuth.user(Role.UM_REVIEWER)).accessToken();
       case PAYER_ADMIN ->
           tokenService.issueStaffTokens(TestAuth.user(Role.PAYER_ADMIN)).accessToken();
-      case CLINIC_API ->
-          tokenService.issueSystemToken(TestAuth.CLIENT_ID, TestAuth.CLIENT_SCOPES).accessToken();
+      case CLINIC_API -> {
+        var scopes = new ArrayList<>(TestAuth.CLIENT_SCOPES);
+        scopes.add("system/Group.rs");
+        yield tokenService.issueSystemToken(TestAuth.CLIENT_ID, scopes).accessToken();
+      }
       case SYSTEM_READER ->
           tokenService.issueSystemToken("reader", List.of("system/*.rs")).accessToken();
       case MEMBER_A ->

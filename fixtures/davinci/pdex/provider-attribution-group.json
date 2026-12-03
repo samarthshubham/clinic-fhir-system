@@ -1,0 +1,74 @@
+{
+  "resourceType": "Group",
+  "id": "praxis-clinic-attribution",
+  "meta": {
+    "lastUpdated": "2026-06-01T00:00:00Z",
+    "profile": [
+      "http://hl7.org/fhir/us/davinci-atr/StructureDefinition/atr-group",
+      "http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-provider-group"
+    ]
+  },
+  "extension": [
+    {
+      "url": "http://hl7.org/fhir/us/davinci-atr/StructureDefinition/ext-attributionListStatus",
+      "valueCode": "open"
+    },
+    {
+      "url": "http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/base-ext-members-opted-out",
+      "valueQuantity": { "value": 1 }
+    }
+  ],
+  "identifier": [
+    {
+      "system": "https://praxishealthplan.example/fhir/identifier/attribution-list",
+      "value": "praxis-clinic-attribution"
+    }
+  ],
+  "active": true,
+  "type": "person",
+  "actual": true,
+  "code": {
+    "coding": [
+      {
+        "system": "http://hl7.org/fhir/us/davinci-pdex/CodeSystem/PdexMemberAttributionCS",
+        "code": "pdexprovidergroup",
+        "display": "PDex Provider Group"
+      }
+    ]
+  },
+  "name": "Praxis Clinic Provider Access",
+  "quantity": 1,
+  "managingEntity": { "reference": "Organization/praxis-health-plan" },
+  "characteristic": [
+    {
+      "code": {
+        "coding": [
+          {
+            "system": "http://hl7.org/fhir/us/davinci-pdex/CodeSystem/PdexMemberAttributionCS",
+            "code": "pdexprovidergroup",
+            "display": "PDex Provider Group"
+          }
+        ]
+      },
+      "valueReference": { "reference": "Organization/praxis-clinic" },
+      "exclude": false,
+      "period": { "start": "2026-06-01" }
+    }
+  ],
+  "member": [
+    {
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/us/davinci-atr/StructureDefinition/ext-coverageReference",
+          "valueReference": { "reference": "Coverage/member-a-coverage" }
+        },
+        {
+          "url": "http://hl7.org/fhir/us/davinci-atr/StructureDefinition/ext-attributedProvider",
+          "valueReference": { "reference": "Organization/praxis-clinic" }
+        }
+      ],
+      "entity": { "reference": "Patient/member-a" },
+      "inactive": false
+    }
+  ]
+}

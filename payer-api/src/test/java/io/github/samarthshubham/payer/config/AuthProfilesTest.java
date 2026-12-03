@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 class AuthProfilesTest {
 
   @Configuration
-  @EnableConfigurationProperties(AuthProperties.class)
+  @EnableConfigurationProperties({AuthProperties.class, ProviderAccessProperties.class})
   static class AuthPropertiesOnly {}
 
   private final ApplicationContextRunner runner =
@@ -29,6 +29,7 @@ class AuthProfilesTest {
           AuthProperties properties = context.getBean(AuthProperties.class);
           assertThat(properties.users()).isEmpty();
           assertThat(properties.clients()).isEmpty();
+          assertThat(context.getBean(ProviderAccessProperties.class).clients()).isEmpty();
         });
   }
 
@@ -47,7 +48,20 @@ class AuthProfilesTest {
                       "system/Claim.c",
                       "system/Claim.r",
                       "system/Coverage.r",
-                      "system/Questionnaire.r");
+                      "system/Questionnaire.r",
+                      "system/Group.rs",
+                      "system/Patient.r",
+                      "system/Condition.r",
+                      "system/Encounter.r",
+                      "system/Observation.r",
+                      "system/MedicationDispense.r",
+                      "system/ExplanationOfBenefit.r");
+              assertThat(context.getBean(ProviderAccessProperties.class).clients())
+                  .containsOnlyKeys("clinic-api")
+                  .containsEntry(
+                      "clinic-api",
+                      new ProviderAccessProperties.Registration(
+                          "praxis-clinic", "praxis-clinic-attribution"));
             });
   }
 

@@ -80,6 +80,21 @@ clinic-api derives the member ID from the signed-in patient's chart coverage for
 
 Later stories register their providers as Spring beans (`IResourceProvider`) and declare an `OperationScope` per operation; `RestfulServerConfig` picks both up.
 
+### Provider Access
+
+A Provider Access registration under `payer.provider-access.clients` maps an
+OAuth client ID to its permitted `organization-id` and `group-id`. The scoped
+client needs `system/Group.r` for Group reads and export operations and
+`system/Group.s` for Group searches. Request `system/Group.rs` for both, along
+with read scopes for each resource type in the export. For example,
+`system/Group.rs system/Patient.r system/ExplanationOfBenefit.r` allows patient
+and claims downloads for the registered attribution list.
+
+The dev registration binds `clinic-api` to the seeded Praxis Clinic list. A
+deployment supplies its own client registration and keeps the backing HAPI
+store internal. The bearer at each polling and file URL must identify the same
+provider client and still authorize the exported resource types.
+
 ### CDS Hooks
 
 `/cds-services/**` has its own filter chain, with the same `OperationOutcome` errors as `/fhir/**` (`FhirSecurityErrorHandler`):
