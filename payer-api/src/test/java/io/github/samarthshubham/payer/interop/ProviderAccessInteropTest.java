@@ -52,6 +52,7 @@ class ProviderAccessInteropTest {
   private static volatile String binaryLine;
   private static volatile boolean pending;
   private static volatile String fileUrl;
+  private static volatile String fileType;
   private static final HttpClient HTTP = HttpClient.newHttpClient();
 
   @LocalServerPort private int port;
@@ -81,6 +82,7 @@ class ProviderAccessInteropTest {
   void setUp() {
     kickoff = null;
     pending = false;
+    fileType = "Patient";
     fileUrl = upstream() + "/Binary/native-file";
     binaryLine = "{\"resourceType\":\"Patient\",\"id\":\"member-a\"}\n";
     var attribution = fixture(Group.class, "pdex/provider-attribution-group.json");
@@ -197,7 +199,7 @@ class ProviderAccessInteropTest {
   }
 
   @Test
-  void rejectsUnexpectedFileLinksAndOutOfCompartmentRows() throws Exception {
+  void rejectsUnexpectedFileLinksAndMalformedRows() throws Exception {
     var auth = token("clinic-api", SCOPES);
     String status = location(call("GET", GROUP + "/$export", auth, null));
     fileUrl = "https://example.invalid/fhir/Binary/native-file";
@@ -205,10 +207,28 @@ class ProviderAccessInteropTest {
     fileUrl = upstream() + "/Binary/native-file";
     var result = call("GET", status, auth, null);
     String download = mapper.readTree(result.body()).path("output").get(0).path("url").asText();
-    binaryLine = "{\"resourceType\":\"Patient\",\"id\":\"member-b\"}\n";
+    binaryLine = "{\"resourceType\":\"Patient\"}\n";
+    assertThat(call("GET", download, auth, null).statusCode()).isEqualTo(502);
+    binaryLine = "{\"resourceType\":\"Coverage\"}\n";
+    assertThat(call("GET", download, auth, null).statusCode()).isEqualTo(502);
+  }
+
+  @Test
+  void omitsCoverageForAnIneligibleBeneficiaryAndKeepsTheRestOfTheFile() throws Exception {
+    fileType = "Coverage";
+    var auth = token("clinic-api", List.of("system/Group.rs", "system/Coverage.r"));
+    String status = location(call("GET", GROUP + "/$export?_type=Coverage", auth, null));
+    var result = call("GET", status, auth, null);
+    String download = mapper.readTree(result.body()).path("output").get(0).path("url").asText();
+    String coverage =
+        """
+        {"resourceType":"Coverage","id":"%s","status":"active","subscriber":{"reference":"Patient/member-a"},"beneficiary":{"reference":"Patient/%s"},"payor":[{"reference":"Organization/praxis-clinic"}]}
+        """;
+    String eligibleCoverage = coverage.formatted("coverage-a", "member-a");
+    binaryLine = coverage.formatted("coverage-b", "member-b") + eligibleCoverage;
     var file = call("GET", download, auth, null);
-    assertThat(file.statusCode()).isEqualTo(502);
-    assertThat(file.body()).doesNotContain("member-b");
+    assertThat(file.statusCode()).isEqualTo(200);
+    assertThat(file.body()).isEqualTo(eligibleCoverage);
   }
 
   @Test
@@ -273,9 +293,9 @@ class ProviderAccessInteropTest {
               "application/json",
               """
               {"transactionTime":"2026-10-01T12:00:00Z","requiresAccessToken":false,
-               "output":[{"type":"Patient","url":"%s"}]}
+               "output":[{"type":"%s","url":"%s"}]}
               """
-                  .formatted(fileUrl));
+                  .formatted(fileType, fileUrl));
         }
       }
       case "/fhir/Binary/native-file" -> send(exchange, "application/fhir+ndjson", binaryLine);

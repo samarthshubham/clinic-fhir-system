@@ -173,9 +173,15 @@ public class ProviderBulkExport {
             new InputStreamReader(hapi.file(file.binaryId()), StandardCharsets.UTF_8))) {
       for (String line; (line = reader.readLine()) != null; ) {
         if (!(mapper.readTree(line) instanceof ObjectNode resource)
-            || !file.type().equals(resource.path("resourceType").asText())
-            || !job.members.contains(subject(resource, file.type()))) {
+            || !file.type().equals(resource.path("resourceType").asText())) {
           throw HapiBulkExportClient.unavailable();
+        }
+        String subject = subject(resource, file.type());
+        if (subject == null || subject.isBlank()) {
+          throw HapiBulkExportClient.unavailable();
+        }
+        if (!job.members.contains(subject)) {
+          continue;
         }
         if ("ExplanationOfBenefit".equals(file.type()) && !ProviderClaimExport.project(resource)) {
           continue;
@@ -210,12 +216,17 @@ public class ProviderBulkExport {
   }
 
   private static String subject(ObjectNode resource, String type) {
-    return switch (type) {
-      case "Patient" -> "Patient/" + resource.path("id").asText();
-      case "Coverage" -> resource.path("beneficiary").path("reference").asText();
-      case "ExplanationOfBenefit" -> resource.path("patient").path("reference").asText();
-      default -> resource.path("subject").path("reference").asText();
-    };
+    String reference =
+        switch (type) {
+          case "Patient" -> resource.path("id").textValue();
+          case "Coverage" -> resource.path("beneficiary").path("reference").textValue();
+          case "ExplanationOfBenefit" -> resource.path("patient").path("reference").textValue();
+          default -> resource.path("subject").path("reference").textValue();
+        };
+    if ("Patient".equals(type) && reference != null && !reference.isBlank()) {
+      return "Patient/" + reference;
+    }
+    return reference;
   }
 
   public record Status(ObjectNode manifest, String retryAfter) {}
