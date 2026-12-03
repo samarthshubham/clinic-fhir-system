@@ -125,7 +125,7 @@ class PasDecisionServiceTest {
             new ClinicianAlert(
                 "Patient/gerald-horton",
                 "Bundle/tracking-1",
-                "Prior authorization approved",
+                "Prior authorization approved, auth #PHP-PA-A6041E2F",
                 ClinicianAlert.Kind.PRIOR_AUTH_DECISION));
   }
 

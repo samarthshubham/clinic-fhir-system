@@ -10,9 +10,13 @@ public class LoggingSmsNotifier implements Notifier {
 
   @Override
   public void send(ClinicianAlert alert) {
+    String description =
+        alert.kind() == ClinicianAlert.Kind.PRIOR_AUTH_DECISION
+            ? "Prior authorization decision"
+            : alert.reason();
     log.info(
         "[mock-sms] Clinician alert: {} for {} ({})",
-        alert.reason(),
+        description,
         alert.patientReference(),
         alert.sourceReference());
   }

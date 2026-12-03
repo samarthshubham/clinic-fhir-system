@@ -109,7 +109,8 @@ jobs:
           docker compose -f infra/docker-compose.yml logs hapi-fhir-payer
           exit 1
 
-      - name: Run e2e suites
+      # The clinician suite discovers the @journey @payer spec and starts both other apps.
+      - name: Run e2e suites including the cross-app prior authorization journey
         working-directory: care-platform
         run: npx nx run-many -t e2e -p ${{ needs.changes.outputs.suites }} --parallel=1
 

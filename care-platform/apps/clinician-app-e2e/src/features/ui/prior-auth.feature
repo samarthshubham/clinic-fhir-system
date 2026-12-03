@@ -2,7 +2,7 @@
 Feature: Clinician prior authorization
 
   Scenario: Submit a stress test and receive the payer's approval
-    Given the payer can validate a PAS request for a cardiac stress test
+    Given the payer can validate a PAS submission
     And a Praxis Gold PPO member "pas-member"
     And a test patient "pas"
     And the test patient has Praxis Gold PPO coverage as member "pas-member"
@@ -19,7 +19,7 @@ Feature: Clinician prior authorization
     And the clinician app logged no errors during prior authorization
 
   Scenario: The clinician sends requested documents and the payer can resume review
-    Given the payer can validate a PAS request for a cardiac stress test
+    Given the payer can validate a PAS submission
     And a Praxis Gold PPO member "cdex-member"
     And a test patient "pas"
     And the test patient has Praxis Gold PPO coverage as member "cdex-member"
@@ -47,7 +47,7 @@ Feature: Clinician prior authorization
     And the clinician app logged no errors during prior authorization
 
   Scenario: Supporting documents reach the review screen with the initial request
-    Given the payer can validate a PAS request for a cardiac stress test
+    Given the payer can validate a PAS submission
     And a Praxis Gold PPO member "pas-documents-member"
     And a test patient "pas"
     And the test patient has Praxis Gold PPO coverage as member "pas-documents-member"
