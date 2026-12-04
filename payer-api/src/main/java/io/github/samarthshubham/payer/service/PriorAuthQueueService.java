@@ -1,6 +1,5 @@
 package io.github.samarthshubham.payer.service;
 
-import static io.github.samarthshubham.payer.service.ClaimSubmitService.DECISION_DEADLINE;
 import static io.github.samarthshubham.payer.service.ClaimSubmitService.REVIEW_ACTION;
 import static io.github.samarthshubham.payer.service.ClaimSubmitService.REVIEW_ACTION_CODE;
 import static io.github.samarthshubham.payer.service.ClaimSubmitService.X12_REVIEW_ACTION_SYSTEM;
@@ -23,7 +22,6 @@ import org.hl7.fhir.r4.model.Claim;
 import org.hl7.fhir.r4.model.ClaimResponse;
 import org.hl7.fhir.r4.model.ClaimResponse.AdjudicationComponent;
 import org.hl7.fhir.r4.model.CodeableConcept;
-import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.stereotype.Service;
@@ -104,13 +102,7 @@ public class PriorAuthQueueService {
   private PriorAuthQueueItem toItem(
       Claim claim, ClaimResponse response, Patient patient, Instant now) {
     boolean expedited = PasRequest.expedited(claim);
-    Extension stored = claim.getExtensionByUrl(DECISION_DEADLINE);
-    Instant deadline =
-        stored != null && stored.getValue() instanceof DateTimeType time && time.hasValue()
-            ? time.getValue().toInstant()
-            : slaClock.decisionDeadline(
-                slaClock.received(claim.hasCreated() ? claim.getCreated().toInstant() : null, now),
-                expedited);
+    Instant deadline = slaClock.deadlineFor(claim, expedited, now);
     return mapper.toItem(
         claim, response, patient, expedited, deadline, slaClock.remaining(deadline, now));
   }

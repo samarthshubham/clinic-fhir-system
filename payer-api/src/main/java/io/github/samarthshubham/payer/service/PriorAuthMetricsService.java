@@ -13,7 +13,6 @@ import io.github.samarthshubham.payer.service.PriorAuthDecisionMetrics.Outcome;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.MeterBinder;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -36,14 +35,14 @@ public class PriorAuthMetricsService implements MeterBinder {
   private static final Duration SNAPSHOT_TTL = Duration.ofSeconds(10);
 
   private final IGenericClient fhirClient;
-  private final Clock clock;
+  private final SlaClock slaClock;
   private final PriorAuthDecisionMetrics decisions;
   private Snapshot snapshot;
 
   PriorAuthMetricsService(
-      IGenericClient fhirClient, Clock clock, PriorAuthDecisionMetrics decisions) {
+      IGenericClient fhirClient, SlaClock slaClock, PriorAuthDecisionMetrics decisions) {
     this.fhirClient = fhirClient;
-    this.clock = clock;
+    this.slaClock = slaClock;
     this.decisions = decisions;
   }
 
@@ -57,6 +56,9 @@ public class PriorAuthMetricsService implements MeterBinder {
 
   @Override
   public void bindTo(MeterRegistry registry) {
+    Gauge.builder("payer.prior.auth.overdue", this, service -> service.overdue())
+        .description("Pending prior authorizations past the decision deadline")
+        .register(registry);
     for (int days : PERIOD_DAYS) {
       String period = period(days);
       registerCount(registry, period, APPROVED, report -> report.approved().count());
@@ -98,8 +100,13 @@ public class PriorAuthMetricsService implements MeterBinder {
         : Double.NaN;
   }
 
+  private double overdue() {
+    Snapshot current = snapshot();
+    return current.failure() == null ? current.overdue() : Double.NaN;
+  }
+
   private synchronized Snapshot snapshot() {
-    Instant now = clock.instant();
+    Instant now = slaClock.now();
     if (snapshot != null && now.isBefore(snapshot.expiresAt())) {
       return snapshot;
     }
@@ -109,23 +116,22 @@ public class PriorAuthMetricsService implements MeterBinder {
       for (int days : PERIOD_DAYS) {
         reports.put(period(days), summarize(days, requests, now));
       }
-      snapshot = new Snapshot(clock.instant().plus(SNAPSHOT_TTL), Map.copyOf(reports), null);
+      long overdue = requests.stream().filter(RequestOutcome::overdue).count();
+      snapshot =
+          new Snapshot(slaClock.now().plus(SNAPSHOT_TTL), Map.copyOf(reports), overdue, null);
     } catch (BaseServerResponseException ex) {
-      snapshot = new Snapshot(clock.instant().plus(SNAPSHOT_TTL), Map.of(), ex);
+      snapshot = new Snapshot(slaClock.now().plus(SNAPSHOT_TTL), Map.of(), 0, ex);
     }
     return snapshot;
   }
 
   private List<RequestOutcome> requestOutcomes(Instant now) {
-    Instant earliest =
-        now.minus(PERIOD_DAYS.getLast(), ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
     Bundle page =
         fhirClient
             .search()
             .forResource(Claim.class)
             .where(Claim.USE.exactly().code(Claim.Use.PREAUTHORIZATION.toCode()))
             .and(Claim.STATUS.exactly().code(Claim.ClaimStatus.ACTIVE.toCode()))
-            .and(Claim.CREATED.afterOrEquals().second(earliest.toString()))
             .revInclude(ClaimResponse.INCLUDE_REQUEST)
             .count(100)
             .returnBundle(Bundle.class)
@@ -166,10 +172,19 @@ public class PriorAuthMetricsService implements MeterBinder {
                   decisions
                       .outcome(response)
                       .ifPresent(
-                          outcome ->
-                              requests.add(
-                                  new RequestOutcome(
-                                      submitted, response.getCreated().toInstant(), outcome))));
+                          outcome -> {
+                            boolean overdue =
+                                outcome == PENDED
+                                    && now.isAfter(
+                                        slaClock.deadlineFor(
+                                            claim, PasRequest.expedited(claim), now));
+                            requests.add(
+                                new RequestOutcome(
+                                    submitted,
+                                    response.getCreated().toInstant(),
+                                    outcome,
+                                    overdue));
+                          }));
     }
   }
 
@@ -217,10 +232,12 @@ public class PriorAuthMetricsService implements MeterBinder {
     return days + "d";
   }
 
-  private record RequestOutcome(Instant submitted, Instant decided, Outcome outcome) {}
+  private record RequestOutcome(
+      Instant submitted, Instant decided, Outcome outcome, boolean overdue) {}
 
   private record Snapshot(
       Instant expiresAt,
       Map<String, PriorAuthMetricsResponse> reports,
+      long overdue,
       BaseServerResponseException failure) {}
 }
