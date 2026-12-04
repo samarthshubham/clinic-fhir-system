@@ -1,0 +1,1378 @@
+openapi: 3.0.3
+info:
+  title: Praxis Payer API
+  version: 1.0.0
+  description:
+    Payer staff JSON endpoints, CDS Hooks and FHIR R4 interop. FHIR payload schemas describe envelopes. Consult
+    the published IG profiles and /fhir/metadata for resource constraints and the server search contract. The seeded
+    Postman collections supply request examples.
+servers:
+  - url: http://localhost:9095
+    description: Local development
+paths:
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Log in as payer staff
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Staff access and refresh tokens
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffToken" }
+        "400": { $ref: "#/components/responses/StaffBadRequest" }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+  /api/auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Refresh a payer staff session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "200":
+          description: New staff access and refresh tokens
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffToken" }
+        "400": { $ref: "#/components/responses/StaffBadRequest" }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+  /oauth/token:
+    post:
+      tags: [Authentication]
+      summary: Obtain a SMART system or member access token
+      description:
+        Use HTTP Basic or provide client_id and client_secret in the form. With client_credentials, scope
+        is optional and restricted to registered SMART system scopes. The Praxis member grant requires a trusted client
+        registration, member_id and birth_date. It returns patient/*.rs and the matched payer Patient ID.
+      security: [{ ClientBasic: [] }, {}]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/OAuthGrant" }
+      responses:
+        "200":
+          description: Short-lived bearer token
+          headers:
+            Cache-Control:
+              schema: { type: string, example: no-store }
+            Pragma:
+              schema: { type: string, example: no-cache }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OAuthToken" }
+        "400": { $ref: "#/components/responses/OAuthBadRequest" }
+        "401": { $ref: "#/components/responses/OAuthUnauthorized" }
+  /api/members:
+    get:
+      tags: [Payer staff]
+      summary: Search members
+      description: Requires member:read. Results are limited to 100 members.
+      security: [{ StaffBearer: [] }]
+      parameters:
+        - name: name
+          in: query
+          schema: { type: string }
+        - name: memberId
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Requested data
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberPage" }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+        "403": { $ref: "#/components/responses/StaffForbidden" }
+        "502": { $ref: "#/components/responses/StaffBadGateway" }
+        "503": { $ref: "#/components/responses/StaffUnavailable" }
+  /api/members/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+    get:
+      tags: [Payer staff]
+      summary: Read member detail
+      description: Requires member:read. The path ID is the payer Patient ID.
+      security: [{ StaffBearer: [] }]
+      responses:
+        "200":
+          description: Requested data
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberDetail" }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+        "403": { $ref: "#/components/responses/StaffForbidden" }
+        "404": { $ref: "#/components/responses/StaffNotFound" }
+        "502": { $ref: "#/components/responses/StaffBadGateway" }
+        "503": { $ref: "#/components/responses/StaffUnavailable" }
+  /api/directory:
+    get:
+      tags: [Payer staff]
+      summary: Search the provider directory
+      description: Requires member:read. Returns providers from the published Plan-Net catalog.
+      security: [{ StaffBearer: [] }]
+      parameters:
+        - name: specialty
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - name: city
+          in: query
+          schema: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: Requested data
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { $ref: "#/components/schemas/DirectoryProvider" },
+                }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+        "403": { $ref: "#/components/responses/StaffForbidden" }
+        "400": { $ref: "#/components/responses/StaffBadRequest" }
+        "502": { $ref: "#/components/responses/StaffBadGateway" }
+        "503": { $ref: "#/components/responses/StaffUnavailable" }
+  /api/prior-auths:
+    get:
+      tags: [Payer staff]
+      summary: List pended prior authorizations
+      description: Requires priorauth:read. The deadline and signed seconds remaining are calculated on the server.
+      security: [{ StaffBearer: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pended], default: pended }
+      responses:
+        "200":
+          description: Requested data
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QueuePage" }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+        "403": { $ref: "#/components/responses/StaffForbidden" }
+        "400": { $ref: "#/components/responses/StaffBadRequest" }
+        "502": { $ref: "#/components/responses/StaffBadGateway" }
+        "503": { $ref: "#/components/responses/StaffUnavailable" }
+  /api/prior-auths/{claimId}:
+    parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+    get:
+      tags: [Payer staff]
+      summary: Read a prior authorization review
+      description: Requires priorauth:read.
+      security: [{ StaffBearer: [] }]
+      responses:
+        "200":
+          description: Requested data
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+        "403": { $ref: "#/components/responses/StaffForbidden" }
+        "400": { $ref: "#/components/responses/StaffBadRequest" }
+        "404": { $ref: "#/components/responses/StaffNotFound" }
+        "502": { $ref: "#/components/responses/StaffBadGateway" }
+        "503": { $ref: "#/components/responses/StaffUnavailable" }
+  /api/prior-auths/{claimId}/document-request:
+    parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+    post:
+      tags: [Payer staff]
+      summary: Request clinical documents
+      description: Requires priorauth:decide (UM_REVIEWER). Sends a CDex Task for a pended request.
+      security: [{ StaffBearer: [] }]
+      responses:
+        "200":
+          description: Updated review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+        "403": { $ref: "#/components/responses/StaffForbidden" }
+        "400": { $ref: "#/components/responses/StaffBadRequest" }
+        "404": { $ref: "#/components/responses/StaffNotFound" }
+        "409": { $ref: "#/components/responses/StaffConflict" }
+        "502": { $ref: "#/components/responses/StaffBadGateway" }
+        "503": { $ref: "#/components/responses/StaffUnavailable" }
+  /api/prior-auths/{claimId}/decision:
+    parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+    post:
+      tags: [Payer staff]
+      summary: Save a reviewer decision
+      description:
+        Requires priorauth:decide (UM_REVIEWER). Denials require reasonCode and nonblank reasonText. The payer
+        records decision Provenance for the stored ClaimResponse version.
+      security: [{ StaffBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Decision" }
+      responses:
+        "200":
+          description: Updated review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+        "403": { $ref: "#/components/responses/StaffForbidden" }
+        "400": { $ref: "#/components/responses/StaffBadRequest" }
+        "404": { $ref: "#/components/responses/StaffNotFound" }
+        "409": { $ref: "#/components/responses/StaffConflict" }
+        "502": { $ref: "#/components/responses/StaffBadGateway" }
+        "503": { $ref: "#/components/responses/StaffUnavailable" }
+  /api/metrics/prior-auth:
+    get:
+      tags: [Payer staff]
+      summary: Read prior authorization decision statistics
+      description: Requires priorauth:read. The report includes counts, percentages and median decision time in seconds.
+      security: [{ StaffBearer: [] }]
+      parameters:
+        - name: period
+          in: query
+          schema: { type: string, enum: [7d, 30d, 90d], default: 30d }
+      responses:
+        "200":
+          description: Requested data
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Metrics" }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+        "403": { $ref: "#/components/responses/StaffForbidden" }
+        "400": { $ref: "#/components/responses/StaffBadRequest" }
+        "502": { $ref: "#/components/responses/StaffBadGateway" }
+        "503": { $ref: "#/components/responses/StaffUnavailable" }
+  /cds-services:
+    get:
+      tags: [CRD]
+      summary: Discover CRD hook services
+      security: []
+      responses:
+        "200":
+          description: Services and their prefetch templates
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CdsDiscovery" }
+  /cds-services/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          {
+            type: string,
+            enum:
+              [
+                order-sign-crd,
+                order-select-crd,
+                appointment-book-crd,
+                encounter-start-crd,
+                order-dispatch-crd,
+              ],
+          }
+    post:
+      tags: [CRD]
+      summary: Evaluate coverage requirements for a hook
+      description:
+        Requires a payer system bearer granting Coverage read. Use the prefetch keys advertised for the selected
+        hook. A hook may provide FHIR authorization for allow-listed prefetch fallback reads.
+      security: [{ SystemBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CdsRequest" }
+      responses:
+        "200":
+          description: CDS Hooks cards and optional system actions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CdsResponse" }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+        "412": { $ref: "#/components/responses/FhirPrecondition" }
+        "502": { $ref: "#/components/responses/FhirBadGateway" }
+        "503": { $ref: "#/components/responses/FhirUnavailable" }
+      externalDocs:
+        description: CRD 2.2.1
+        url: https://hl7.org/fhir/us/davinci-crd/en/foundation.html
+  /fhir/metadata:
+    get:
+      tags: [FHIR catalogs and Patient Access]
+      summary: Read the payer CapabilityStatement
+      security: []
+      responses:
+        "200":
+          description: FHIR R4 server capabilities
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/CapabilityStatement" }
+  /fhir/.well-known/smart-configuration:
+    get:
+      tags: [Authentication]
+      summary: Read SMART configuration
+      security: []
+      responses:
+        "200":
+          description: Token endpoint and supported client authentication
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SmartConfiguration" }
+  /fhir/Questionnaire/$questionnaire-package:
+    post:
+      tags: [DTR]
+      summary: Retrieve DTR questionnaire packages
+      description:
+        Requires a system token with system/Questionnaire.r. Supply Coverage and at least one order or questionnaire
+        canonical. changedsince filters unchanged packages. The packagebundle parameters carry the forms, response shells
+        and dependencies.
+      security: [{ SystemBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema: { $ref: "#/components/schemas/Parameters" }
+      responses:
+        "200":
+          description: Operation response
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/Parameters" }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+      externalDocs:
+        description: DTR 2.2.0
+        url: https://hl7.org/fhir/us/davinci-dtr/2.2.0/en/OperationDefinition-questionnaire-package.html
+  /fhir/Claim/$submit:
+    post:
+      tags: [Prior authorization]
+      summary: Submit a PAS request
+      description:
+        Requires a system token with system/Claim.c. Send the PAS request Bundle directly or as a resource
+        parameter in Parameters. A repeated Claim identifier returns the initial response.
+      security: [{ SystemBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema:
+              {
+                oneOf:
+                  [
+                    { $ref: "#/components/schemas/Bundle" },
+                    { $ref: "#/components/schemas/Parameters" },
+                  ],
+              }
+      responses:
+        "200":
+          description: Operation response
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/Bundle" }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "422": { $ref: "#/components/responses/FhirInvalid" }
+      externalDocs:
+        description: PAS 2.2.1
+        url: https://hl7.org/fhir/us/davinci-pas/en/specification.html
+  /fhir/Claim/$inquire:
+    post:
+      tags: [Prior authorization]
+      summary: Inquire about a PAS authorization
+      description:
+        Requires a system token with system/Claim.r. Send the inquiry Bundle directly or as a resource parameter
+        in Parameters. Matching return parameters contain the latest response; an unmatched inquiry returns empty Parameters.
+      security: [{ SystemBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema:
+              {
+                oneOf:
+                  [
+                    { $ref: "#/components/schemas/Bundle" },
+                    { $ref: "#/components/schemas/Parameters" },
+                  ],
+              }
+      responses:
+        "200":
+          description: Operation response
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/Parameters" }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "422": { $ref: "#/components/responses/FhirInvalid" }
+      externalDocs:
+        description: PAS inquiry
+        url: https://hl7.org/fhir/us/davinci-pas/en/specification.html#prior-authorization-inquiries
+  /fhir/Claim/$submit-attachment:
+    post:
+      tags: [CDex]
+      summary: Submit CDex documentation
+      description:
+        Requires a system token with system/Claim.c. Send FHIR JSON Parameters with inline DocumentReferences
+        and the association identifiers from the Task. The original submitting client must match.
+      security: [{ SystemBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema: { $ref: "#/components/schemas/Parameters" }
+      responses:
+        "200":
+          description: Attachment accepted
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+        "409": { $ref: "#/components/responses/FhirConflict" }
+        "422": { $ref: "#/components/responses/FhirInvalid" }
+      externalDocs:
+        description: CDex 2.1.0
+        url: https://hl7.org/fhir/us/davinci-cdex/STU2.1/OperationDefinition-submit-attachment.html
+  /fhir/Group:
+    get:
+      tags: [Provider Access]
+      summary: Search the registered attribution list
+      description:
+        Requires system/Group.s and a Provider Access registration. Results contain at most the registered
+        Group, filtered for opt-out.
+      security: [{ SystemBearer: [] }]
+      parameters:
+        - name: identifier
+          in: query
+          schema: { type: string }
+        - name: characteristic
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: ATR Group search results
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/Bundle" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+  /fhir/Group/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+    get:
+      tags: [Provider Access]
+      summary: Read the registered attribution list
+      description: Requires system/Group.r and the matching provider client registration.
+      security: [{ SystemBearer: [] }]
+      responses:
+        "200":
+          description: ATR Group filtered for opt-out
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/Group" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+  /fhir/Group/{id}/$export:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+    get:
+      tags: [Provider Access]
+      summary: Start a Group bulk export
+      description:
+        The system token needs system/Group.r and read scope for each output resource type. Only the registered
+        provider client and Group can access the job.
+      security: [{ SystemBearer: [] }]
+      parameters:
+        - name: Prefer
+          in: header
+          required: true
+          schema: { type: string, enum: [respond-async] }
+        - name: _type
+          in: query
+          description: Comma-separated resource types. Defaults to the caller’s supported read scopes.
+          schema: { type: string }
+        - name: _since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: _until
+          in: query
+          schema: { type: string, format: date-time }
+        - name: _typeFilter
+          in: query
+          schema: { type: array, items: { type: string } }
+        - name: _outputFormat
+          in: query
+          schema: { type: string, default: application/fhir+ndjson }
+        - name: exportType
+          in: query
+          description: PDex provider download, delta or snapshot canonical code. Delta requires _since.
+          schema: { type: string }
+        - name: patient
+          in: query
+          description: Patient references to intersect with the attributed cohort.
+          schema: { type: array, items: { type: string } }
+      responses:
+        "202":
+          description: Export accepted
+          headers:
+            Content-Location:
+              description: Payer polling URL
+              schema: { type: string, format: uri }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+  /fhir/Group/{id}/$davinci-data-export:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+    post:
+      tags: [Provider Access]
+      summary: Start a PDex Provider Access export
+      description:
+        The system token needs system/Group.r and read scope for each output resource type. Only the registered
+        provider client and Group can access the job. Send exportType, _type, _since, _until, _typeFilter, _outputFormat
+        and patient as applicable.
+      security: [{ SystemBearer: [] }]
+      parameters:
+        - name: Prefer
+          in: header
+          required: true
+          schema: { type: string, enum: [respond-async] }
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema: { $ref: "#/components/schemas/Parameters" }
+      responses:
+        "202":
+          description: Export accepted
+          headers:
+            Content-Location:
+              description: Payer polling URL
+              schema: { type: string, format: uri }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+      externalDocs:
+        description: PDex Provider Access
+        url: https://hl7.org/fhir/us/davinci-pdex/STU2.2/provider-access-api.html
+  /fhir/Group/{id}/$export-status:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+      - name: job
+        in: query
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Provider Access]
+      summary: Poll a Provider Access export
+      description:
+        The system token needs system/Group.r and read scope for each output resource type. Only the registered
+        provider client and Group can access the job.
+      security: [{ SystemBearer: [] }]
+      responses:
+        "200":
+          description: Completed export manifest
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportManifest" }
+        "202":
+          description: Export in progress
+          headers:
+            Retry-After:
+              description: Seconds before the next poll
+              schema: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+    delete:
+      tags: [Provider Access]
+      summary: Cancel a Provider Access export
+      description:
+        The system token needs system/Group.r and read scope for each output resource type. Only the registered
+        provider client and Group can access the job.
+      security: [{ SystemBearer: [] }]
+      responses:
+        "202":
+          description: Cancellation accepted
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+  /fhir/Group/{id}/$export-file:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+      - name: job
+        in: query
+        required: true
+        schema: { type: string, format: uuid }
+      - name: file
+        in: query
+        required: true
+        schema: { type: string, pattern: "^(?:[0-9]{1,9}|errors)$" }
+    get:
+      tags: [Provider Access]
+      summary: Download an output file
+      description:
+        The system token needs system/Group.r and read scope for each output resource type. Only the registered
+        provider client and Group can access the job.
+      security: [{ SystemBearer: [] }]
+      responses:
+        "200":
+          description: FHIR resources or OperationOutcome entries, one JSON object per line
+          content:
+            application/fhir+ndjson:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+  /fhir/{resourceType}:
+    parameters:
+      - name: resourceType
+        in: path
+        required: true
+        schema:
+          {
+            type: string,
+            enum:
+              [
+                Basic,
+                Condition,
+                Coverage,
+                Encounter,
+                Endpoint,
+                ExplanationOfBenefit,
+                HealthcareService,
+                InsurancePlan,
+                Location,
+                MedicationDispense,
+                MedicationKnowledge,
+                Observation,
+                Organization,
+                OrganizationAffiliation,
+                Patient,
+                Practitioner,
+                PractitionerRole,
+              ],
+          }
+    get:
+      tags: [FHIR catalogs and Patient Access]
+      summary: Search a published or member-scoped resource type
+      description:
+        Public Plan-Net and Formulary types require no token. Patient Access types require a member token
+        granting search on the type. The server constrains member searches to the authenticated Patient. Search selectors
+        and allowed includes vary by type and are advertised in /fhir/metadata.
+      security: [{}, { MemberBearer: [] }]
+      parameters:
+        - name: _id
+          in: query
+          schema: { type: string }
+        - name: _profile
+          in: query
+          schema: { type: string }
+        - name: patient
+          in: query
+          schema: { type: string }
+        - name: identifier
+          in: query
+          schema: { type: string }
+        - name: code
+          in: query
+          schema: { type: string }
+        - name: type
+          in: query
+          schema: { type: string }
+        - name: address-city
+          in: query
+          schema: { type: string }
+        - name: _count
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: _offset
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: _include
+          in: query
+          schema: { type: array, items: { type: string } }
+        - name: _revinclude
+          in: query
+          schema: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: FHIR searchset Bundle
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/Bundle" }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+  /fhir/{resourceType}/{id}:
+    parameters:
+      - name: resourceType
+        in: path
+        required: true
+        schema:
+          {
+            type: string,
+            enum:
+              [
+                Basic,
+                Condition,
+                Coverage,
+                Encounter,
+                Endpoint,
+                ExplanationOfBenefit,
+                HealthcareService,
+                InsurancePlan,
+                Location,
+                MedicationDispense,
+                MedicationKnowledge,
+                Observation,
+                Organization,
+                OrganizationAffiliation,
+                Patient,
+                Practitioner,
+                PractitionerRole,
+              ],
+          }
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+    get:
+      tags: [FHIR catalogs and Patient Access]
+      summary: Read a published or member-scoped resource
+      description:
+        Public Plan-Net and Formulary records require no token. Patient Access reads require a member token
+        with read permission for the type and a resource in the member compartment.
+      security: [{}, { MemberBearer: [] }]
+      responses:
+        "200":
+          description: FHIR resource
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/FhirResource" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+  /fhir/{resourceType}/{id}/_history/{versionId}:
+    parameters:
+      - name: resourceType
+        in: path
+        required: true
+        schema:
+          {
+            type: string,
+            enum:
+              [
+                Basic,
+                Endpoint,
+                HealthcareService,
+                InsurancePlan,
+                Location,
+                MedicationKnowledge,
+                Organization,
+                OrganizationAffiliation,
+                Practitioner,
+                PractitionerRole,
+              ],
+          }
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+      - name: versionId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [FHIR catalogs and Patient Access]
+      summary: Read a published catalog resource version
+      security: []
+      responses:
+        "200":
+          description: FHIR resource version
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/FhirResource" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+components:
+  securitySchemes:
+    StaffBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Payer staff access token issued at /api/auth/login.
+    SystemBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Payer SMART system access token from /oauth/token using client_credentials.
+    MemberBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Payer member token for the matched Patient from the trusted Praxis member grant.
+    ClientBasic:
+      type: http
+      scheme: basic
+      description: Registered payer client credentials.
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1 }
+        password: { type: string, minLength: 1, format: password }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string, minLength: 1 }
+    StaffUser:
+      type: object
+      required: [username, name, title, roles]
+      properties:
+        username: { type: string }
+        name: { type: string }
+        title: { type: string }
+        roles:
+          {
+            type: array,
+            items: { type: string, enum: [UM_REVIEWER, PAYER_ADMIN] },
+          }
+    StaffToken:
+      type: object
+      required: [accessToken, refreshToken, tokenType, expiresIn, user]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        tokenType: { type: string }
+        expiresIn: { type: integer, format: int64 }
+        user: { $ref: "#/components/schemas/StaffUser" }
+    OAuthGrant:
+      type: object
+      required: [grant_type]
+      properties:
+        grant_type:
+          {
+            type: string,
+            enum:
+              [client_credentials, "urn:praxis:oauth:grant-type:member-access"],
+          }
+        scope: { type: string }
+        client_id: { type: string }
+        client_secret: { type: string, format: password }
+        member_id: { type: string }
+        birth_date: { type: string, format: date }
+    OAuthToken:
+      type: object
+      required: [access_token, token_type, expires_in, scope]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string }
+        expires_in: { type: integer, format: int64 }
+        scope: { type: string }
+        patient: { type: string }
+    OAuthError:
+      type: object
+      required: [error, error_description]
+      properties:
+        error: { type: string }
+        error_description: { type: string }
+    StaffError:
+      type: object
+      required: [status, message]
+      properties:
+        status: { type: integer }
+        message: { type: string }
+    MemberPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          { type: array, items: { $ref: "#/components/schemas/MemberSummary" } }
+        total: { type: integer }
+    MemberSummary:
+      type: object
+      required:
+        [
+          id,
+          memberId,
+          firstName,
+          lastName,
+          dateOfBirth,
+          gender,
+          planName,
+          coverageStatus,
+        ]
+      properties:
+        id: { type: string }
+        memberId: { type: string, nullable: true }
+        firstName: { type: string, nullable: true }
+        lastName: { type: string, nullable: true }
+        dateOfBirth: { type: string, format: date, nullable: true }
+        gender: { type: string, nullable: true }
+        planName: { type: string, nullable: true }
+        coverageStatus: { type: string, nullable: true }
+    MemberDetail:
+      type: object
+      required:
+        [
+          id,
+          memberId,
+          firstName,
+          lastName,
+          dateOfBirth,
+          gender,
+          coverages,
+          priorAuths,
+        ]
+      properties:
+        id: { type: string }
+        memberId: { type: string, nullable: true }
+        firstName: { type: string, nullable: true }
+        lastName: { type: string, nullable: true }
+        dateOfBirth: { type: string, format: date, nullable: true }
+        gender: { type: string, nullable: true }
+        coverages:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/MemberCoverage" },
+          }
+        priorAuths:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/PriorAuthSummary" },
+          }
+    MemberCoverage:
+      type: object
+      required:
+        [id, status, periodStart, periodEnd, payerName, relationship, plan]
+      properties:
+        id: { type: string }
+        status: { type: string, nullable: true }
+        periodStart: { type: string, format: date, nullable: true }
+        periodEnd: { type: string, format: date, nullable: true }
+        payerName: { type: string, nullable: true }
+        relationship: { type: string, nullable: true }
+        plan: { $ref: "#/components/schemas/Plan" }
+    Plan:
+      type: object
+      required: [id, planId, name, type]
+      properties:
+        id: { type: string }
+        planId: { type: string, nullable: true }
+        name: { type: string, nullable: true }
+        type: { type: string, nullable: true }
+      nullable: true
+    PriorAuthSummary:
+      type: object
+      required: [id, status, submitted, service, outcome, preAuthRef]
+      properties:
+        id: { type: string }
+        status: { type: string, nullable: true }
+        submitted: { type: string, format: date, nullable: true }
+        service: { type: string, nullable: true }
+        outcome: { type: string, nullable: true }
+        preAuthRef: { type: string, nullable: true }
+    DirectoryProvider:
+      type: object
+      required: [id, name, specialties, location, address, organization]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        specialties: { type: array, items: { type: string } }
+        location: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        organization: { type: string, nullable: true }
+    QueuePage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          { type: array, items: { $ref: "#/components/schemas/QueueItem" } }
+        total: { type: integer }
+    QueueItem:
+      type: object
+      required:
+        [
+          claimId,
+          authorizationReference,
+          memberId,
+          memberName,
+          service,
+          expedited,
+          decisionDeadline,
+          secondsRemaining,
+          breached,
+        ]
+      properties:
+        claimId: { type: string }
+        authorizationReference: { type: string }
+        memberId: { type: string, nullable: true }
+        memberName: { type: string, nullable: true }
+        service: { type: string, nullable: true }
+        expedited: { type: boolean }
+        decisionDeadline: { type: string, format: date-time }
+        secondsRemaining: { type: integer, format: int64 }
+        breached: { type: boolean }
+    Review:
+      type: object
+      required:
+        [
+          claimId,
+          authorizationReference,
+          disposition,
+          pended,
+          canRequestDocuments,
+          documentsRequested,
+          lines,
+          answers,
+          attachments,
+        ]
+      properties:
+        claimId: { type: string }
+        authorizationReference: { type: string }
+        disposition: { type: string, nullable: true }
+        pended: { type: boolean }
+        canRequestDocuments: { type: boolean }
+        documentsRequested: { type: boolean }
+        lines:
+          { type: array, items: { $ref: "#/components/schemas/ReviewLine" } }
+        answers:
+          { type: array, items: { $ref: "#/components/schemas/ReviewAnswer" } }
+        attachments:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/ReviewAttachment" },
+          }
+    ReviewLine:
+      type: object
+      required: [sequence, service, code, rule]
+      properties:
+        sequence: { type: integer }
+        service: { type: string, nullable: true }
+        code: { type: string, nullable: true }
+        rule: { $ref: "#/components/schemas/CoverageRule" }
+    CoverageRule:
+      type: object
+      required: [name, requiresPriorAuth, criteria]
+      properties:
+        name: { type: string }
+        requiresPriorAuth: { type: boolean }
+        criteria:
+          { type: array, items: { $ref: "#/components/schemas/Criterion" } }
+      nullable: true
+    Criterion:
+      type: object
+      required: [linkId, operator, expected, matched]
+      properties:
+        linkId: { type: string }
+        operator: { type: string }
+        expected: { type: string }
+        matched: { type: boolean }
+    ReviewAnswer:
+      type: object
+      required: [linkId, question, values]
+      properties:
+        linkId: { type: string }
+        question: { type: string, nullable: true }
+        values: { type: array, items: { type: string } }
+    ReviewAttachment:
+      type: object
+      required: [title, contentType, size]
+      properties:
+        title: { type: string, nullable: true }
+        contentType: { type: string, nullable: true }
+        size: { type: integer, nullable: true }
+    Decision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVE, DENY, PEND] }
+        reasonCode:
+          { type: string, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$" }
+        reasonText: { type: string, maxLength: 1000 }
+    Metrics:
+      type: object
+      required: [period, total, approved, denied, pended, medianDecisionSeconds]
+      properties:
+        period: { type: string, enum: [7d, 30d, 90d] }
+        total: { type: integer, format: int64 }
+        approved: { $ref: "#/components/schemas/MetricOutcome" }
+        denied: { $ref: "#/components/schemas/MetricOutcome" }
+        pended: { $ref: "#/components/schemas/MetricOutcome" }
+        medianDecisionSeconds: { type: number, nullable: true }
+    MetricOutcome:
+      type: object
+      required: [count, percent]
+      properties:
+        count: { type: integer, format: int64 }
+        percent: { type: number }
+    CdsDiscovery:
+      type: object
+      required: [services]
+      properties:
+        services:
+          { type: array, items: { $ref: "#/components/schemas/CdsService" } }
+    CdsService:
+      type: object
+      required: [hook, title, description, id, prefetch, extension]
+      properties:
+        hook: { type: string }
+        title: { type: string }
+        description: { type: string }
+        id: { type: string }
+        prefetch: { type: object, additionalProperties: { type: string } }
+        extension: { type: object, additionalProperties: true }
+    CdsRequest:
+      type: object
+      required: [hook, hookInstance, context]
+      properties:
+        hook: { type: string }
+        hookInstance: { type: string }
+        context: { type: object, additionalProperties: true }
+        prefetch: { type: object, additionalProperties: true }
+        fhirServer: { type: string, format: uri }
+        fhirAuthorization: { type: object, additionalProperties: true }
+    CdsResponse:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          { type: array, items: { type: object, additionalProperties: true } }
+        systemActions:
+          { type: array, items: { type: object, additionalProperties: true } }
+    FhirResource:
+      type: object
+      required: [resourceType]
+      properties:
+        resourceType: { type: string }
+        id: { type: string }
+    CapabilityStatement:
+      type: object
+      required: [resourceType]
+      properties:
+        resourceType: { type: string, enum: [CapabilityStatement] }
+        rest:
+          { type: array, items: { type: object, additionalProperties: true } }
+    Bundle:
+      type: object
+      required: [resourceType]
+      properties:
+        resourceType: { type: string, enum: [Bundle] }
+        type: { type: string }
+        entry:
+          { type: array, items: { type: object, additionalProperties: true } }
+    Group:
+      type: object
+      required: [resourceType]
+      properties:
+        resourceType: { type: string, enum: [Group] }
+        member:
+          { type: array, items: { type: object, additionalProperties: true } }
+    Parameters:
+      type: object
+      required: [resourceType]
+      properties:
+        resourceType: { type: string, enum: [Parameters] }
+        parameter:
+          {
+            type: array,
+            items:
+              {
+                type: object,
+                required: [name],
+                properties:
+                  {
+                    name: { type: string },
+                    resource: { $ref: "#/components/schemas/FhirResource" },
+                  },
+              },
+          }
+    OperationOutcome:
+      type: object
+      required: [resourceType]
+      properties:
+        resourceType: { type: string, enum: [OperationOutcome] }
+        issue:
+          { type: array, items: { type: object, additionalProperties: true } }
+    ExportManifest:
+      type: object
+      required: [transactionTime, request, requiresAccessToken, output, error]
+      properties:
+        transactionTime: { type: string, format: date-time }
+        request: { type: string }
+        requiresAccessToken: { type: boolean }
+        output:
+          { type: array, items: { $ref: "#/components/schemas/ExportOutput" } }
+        error:
+          { type: array, items: { $ref: "#/components/schemas/ExportOutput" } }
+    ExportOutput:
+      type: object
+      required: [type, url]
+      properties:
+        type: { type: string }
+        url: { type: string, format: uri }
+    SmartConfiguration:
+      type: object
+      required:
+        [
+          token_endpoint,
+          capabilities,
+          grant_types_supported,
+          scopes_supported,
+          token_endpoint_auth_methods_supported,
+          code_challenge_methods_supported,
+        ]
+      properties:
+        token_endpoint: { type: string, format: uri }
+        capabilities: { type: array, items: { type: string } }
+        grant_types_supported: { type: array, items: { type: string } }
+        scopes_supported: { type: array, items: { type: string } }
+        token_endpoint_auth_methods_supported:
+          { type: array, items: { type: string } }
+        code_challenge_methods_supported:
+          { type: array, items: { type: string } }
+  responses:
+    StaffBadRequest:
+      description: Invalid JSON request or parameter
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/StaffError" }
+    StaffUnauthorized:
+      description: Staff authentication required or invalid
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/StaffError" }
+    StaffForbidden:
+      description: Staff permission denied
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/StaffError" }
+    StaffNotFound:
+      description: The requested record is missing
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/StaffError" }
+    StaffConflict:
+      description: The current state prevents the requested action
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/StaffError" }
+    StaffBadGateway:
+      description: A dependent service rejected the operation
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/StaffError" }
+    StaffUnavailable:
+      description: The dependent service is unavailable
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/StaffError" }
+    FhirBadRequest:
+      description: Invalid request or operation parameter
+      content:
+        application/fhir+json:
+          schema: { $ref: "#/components/schemas/OperationOutcome" }
+    FhirUnauthorized:
+      description: Missing or invalid bearer token
+      content:
+        application/fhir+json:
+          schema: { $ref: "#/components/schemas/OperationOutcome" }
+    FhirForbidden:
+      description: Scope, registration or member compartment denies access
+      content:
+        application/fhir+json:
+          schema: { $ref: "#/components/schemas/OperationOutcome" }
+    FhirNotFound:
+      description: Resource, hook or export job unavailable
+      content:
+        application/fhir+json:
+          schema: { $ref: "#/components/schemas/OperationOutcome" }
+    FhirBadGateway:
+      description: The payer data store rejected the request
+      content:
+        application/fhir+json:
+          schema: { $ref: "#/components/schemas/OperationOutcome" }
+    FhirUnavailable:
+      description: The payer data store is unavailable
+      content:
+        application/fhir+json:
+          schema: { $ref: "#/components/schemas/OperationOutcome" }
+    FhirPrecondition:
+      description: Required prefetch could not be resolved
+      content:
+        application/fhir+json:
+          schema: { $ref: "#/components/schemas/OperationOutcome" }
+    FhirConflict:
+      description: The resource state prevents the operation
+      content:
+        application/fhir+json:
+          schema: { $ref: "#/components/schemas/OperationOutcome" }
+    FhirInvalid:
+      description: Profile validation failed
+      content:
+        application/fhir+json:
+          schema: { $ref: "#/components/schemas/OperationOutcome" }
+    OAuthBadRequest:
+      description: Invalid OAuth grant, request or scope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/OAuthError" }
+    OAuthUnauthorized:
+      description: Client authentication failed
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Basic }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/OAuthError" }

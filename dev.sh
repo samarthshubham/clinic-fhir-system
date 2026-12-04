@@ -225,12 +225,13 @@ startup() {
   cd "$SCRIPT_DIR"
 
   # 4. Swagger UI
-  info "Swagger UI (:8082)"
+  info "Swagger UI for clinic-api and payer-api (:8082)"
 
   docker rm -f clinic-swagger-ui > /dev/null 2>&1 || true
   docker run --rm --name clinic-swagger-ui -p 8082:8080 \
-    -e SWAGGER_JSON=/spec/openapi.yaml \
-    -v "$SCRIPT_DIR/docs/openapi.yaml:/spec/openapi.yaml:ro" \
+    -e 'URLS=[{"url":"/openapi.yaml","name":"Clinic API"},{"url":"/payer-openapi.yaml","name":"Payer API"}]' \
+    -v "$SCRIPT_DIR/docs/openapi.yaml:/usr/share/nginx/html/openapi.yaml:ro" \
+    -v "$SCRIPT_DIR/payer-api/openapi.yaml:/usr/share/nginx/html/payer-openapi.yaml:ro" \
     swaggerapi/swagger-ui 2>&1 | log_with_ts "$LOG_DIR/swagger.log" &
   SWAGGER_PID=$!
   echo "$SWAGGER_PID" >> "$PID_FILE"
@@ -257,7 +258,7 @@ startup() {
   echo -e "    Postgres      → localhost:5432"
   echo ""
   echo -e "  ${CYAN}Utilities${NC}"
-  echo -e "    Swagger UI    → http://localhost:8082"
+  echo -e "    Swagger UI    → http://localhost:8082 (Clinic API and Payer API)"
   echo -e "    Prometheus    → http://localhost:9091"
   echo -e "    Grafana       → http://localhost:3000 (admin/admin)"
   echo ""
@@ -265,6 +266,7 @@ startup() {
   echo -e "  tail -f logs/clinic-api.log"
   echo -e "  tail -f logs/payer-api.log"
   echo -e "  tail -f logs/clinician-app.log"
+  echo -e "  tail -f logs/payer-app.log"
   echo -e "  docker compose -f infra/docker-compose.yml logs -f hapi-fhir"
   echo -e "  Inferno conformance: infra/inferno/README.md"
   echo ""
