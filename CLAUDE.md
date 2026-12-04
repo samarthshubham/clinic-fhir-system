@@ -105,6 +105,8 @@ payer-api/          Payer Spring Boot service (Maven, port 9095), client of the 
                     CoverageRuleService (coverage-rules.yaml), MemberCoverageService, AuditEventService,
                     ClaimSubmitService + PasRequest + PriorAuthAdjudicator + SlaClock (PAS: validate, adjudicate, store, deadline)
     security/ dto/ exception/   same layout as clinic-api
+  openapi.yaml      Payer staff JSON, CDS Hooks and FHIR API reference
+  integration-tests/ Postman collections for the seeded payer stack
 
 care-platform/      Angular 21 Nx monorepo
   apps/clinician-app/   Clinician-facing UI: login, patient roster, 3-panel dashboard, Inbox
@@ -151,13 +153,16 @@ docs/
   08-design-system.md   Angular Material M3 design system spec
   09-bp-alerts-demo.md  High BP subscription alerts + scripted demo
   10-auth.md            JWT authentication + role → permission RBAC
-  11-payer-architecture.md  Payer side: payer-api, payer HAPI, Da Vinci calls (planned)
+  11-payer-architecture.md  Payer service and FHIR boundaries
+  12-prior-auth-crd-dtr-pas.md  Prior authorization and CDex walkthrough
+  13-payer-data-exchange-pdex.md  Patient Access, Provider Access and clinic import
+  14-directory-formulary.md  Public Plan-Net and Drug Formulary catalogs
   15-payer-auth.md      payer-api staff login, /oauth/token client_credentials, SMART scope enforcement
   16-payer-test-strategy.md Test levels and test data for the payer work
   roadmap/payer-davinci.md  Payer + Da Vinci roadmap: goal, NFRs, backlog with AC
   adr/                  Architecture decision records (payer work)
   diagrams/             Mermaid sources + rendered PNGs
-  openapi.yaml          OpenAPI spec served by Swagger UI (./swagger.sh, dev.sh)
+  openapi.yaml          Clinic OpenAPI reference served by Swagger UI (./swagger.sh, dev.sh)
 ```
 
 ---
@@ -200,6 +205,12 @@ docker compose -f infra/docker-compose.yml down -v  # stop + wipe data
 ```
 
 ### payer-api (run from payer-api/)
+
+`dev.sh` starts payer-api on 9095 and payer-app on 4400. The Swagger UI
+selector on 8082 serves both API references. Seed the stack before exercising
+payer workflows. Use the app's dev reviewer or payer administrator login
+for the queue, members, directory and metrics. FHIR and CRD clients use the
+separate payer OAuth flow. [Payer authentication](docs/15-payer-auth.md)
 ```bash
 ./mvnw spring-boot:run  # http://localhost:9095/fhir/metadata
 ./mvnw verify           # tests + JaCoCo; fails below 90% line coverage
@@ -681,20 +692,20 @@ color: #334155;
 ### Status
 - **clinician-app**: login, patient roster, 3-panel patient dashboard (snapshot, timeline, care panel with trend charts), alerts Inbox.
 - **patient-app**: login, home, vitals with charts and recording, messages (static), profile.
-- **payer-app**: login (`reviewer` / `payeradmin`, dev only), sidenav shell, prior authorization review queue, member search and detail (coverage, plan, prior auth history); Directory and Metrics are placeholders until their roadmap stories.
+- **payer-app**: login (`reviewer` / `payeradmin`, dev only), sidenav shell, prior authorization review queue, member search and detail (coverage, plan, prior auth history); Directory searches published Plan-Net providers, and Metrics shows prior authorization outcomes and median decision time.
 - **libs/design-system, libs/ui, libs/shared**: Defined in `docs/08-design-system.md` but not yet created; each app keeps its own `styles.scss` tokens.
 
 ---
 
-## Project Status (as of 2026-10-27)
+## Project Status
 
 **Backend (clinic-api):** 12 FHIR resource types (Coverage added for the payer work, with US Core profiles on the mappers), 4 experience APIs, clinical intelligence layer (auto-condition detection, goal progress), JWT auth with role → permission RBAC and patient self-access, high BP alerts via FHIR Subscriptions stored as `Flag`s, Prometheus metrics.
 
-**Frontend (care-platform):** clinician-app and patient-app both implemented, payer-app skeleton, all sharing `libs/auth`. Cucumber e2e suites cover the API and both apps.
+**Frontend (care-platform):** clinician-app, patient-app and payer-app share `libs/auth`. The cross-app Cypress journey verifies the prior authorization flow through all three apps.
 
 **Seed data:** `apps/seed-demo-data` — 8 idempotent patient profiles, each in its own `.feature` file.
 
-**Planned:** payer side and Da Vinci IGs (CRD, DTR, PAS, CDex, PDex, Plan-Net, Formulary) per `docs/roadmap/payer-davinci.md`.
+**Payer:** CRD, DTR, PAS and CDex support the prior authorization flow. PDex covers Patient Access, Provider Access and clinic import. Plan-Net and Drug Formulary publish the provider and medication catalogs. See the [test strategy](docs/16-payer-test-strategy.md#4-known-conformance-gaps) for Inferno findings and the [roadmap](docs/roadmap/payer-davinci.md) for follow-ups.
 
 **Open items:** CORS config (the apps use the dev-server proxy); `libs/design-system`, `libs/ui`, `libs/shared`.
 

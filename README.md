@@ -20,12 +20,18 @@ HAPI FHIR JPA Server  (FHIR resource storage + validation)
 PostgreSQL 15  (managed entirely by HAPI)
 ```
 
+The payer app uses payer-api on port 9095. Payer-api publishes its own
+FHIR R4 and CDS Hooks endpoints and stores payer data in a separate HAPI
+instance on port 8081. The two Spring services exchange data through those
+interfaces. [Payer architecture](./docs/11-payer-architecture.md)
+
 ## Repository Layout
 
 | Folder | Stack | Purpose |
 |---|---|---|
 | `clinic-api/` | Java 25, Spring Boot 3.5 | Backend REST API + FHIR integration |
-| `care-platform/` | Angular 21, Nx monorepo | `clinician-app` · `patient-app` · `seed-demo-data` · e2e suites (`*-e2e`) · libs `auth`, `e2e-support` |
+| `payer-api/` | Java 25, Spring Boot 3.5 | Staff JSON API, CDS Hooks and Da Vinci FHIR operations |
+| `care-platform/` | Angular 21, Nx monorepo | `clinician-app` · `patient-app` · `payer-app` · `seed-demo-data` · e2e suites (`*-e2e`) · libs `auth`, `e2e-support` |
 | `infra/` | Docker Compose | HAPI FHIR JPA Server, the payer HAPI FHIR server with the Da Vinci IGs, PostgreSQL 15, Prometheus and Grafana |
 | `docs/` | Markdown | Architecture, API reference, design docs |
 
@@ -37,7 +43,7 @@ PostgreSQL 15  (managed entirely by HAPI)
 
 - Java 25
 - Docker Desktop
-- Node.js 18+
+- Node.js 22 (the version used in CI)
 
 ### Clone and install hooks
 
@@ -45,7 +51,8 @@ PostgreSQL 15  (managed entirely by HAPI)
 git clone <repo-url>
 cd clinic-fhir-system
 npm install   # installs Husky pre-commit hooks
-chmod +x dev.sh swagger.sh clinic-api/mvnw clinic-api/seed-data/load.sh   # make scripts executable
+npm --prefix care-platform ci
+chmod +x dev.sh swagger.sh clinic-api/mvnw payer-api/mvnw clinic-api/seed-data/load.sh
 ```
 
 ### Start everything
@@ -57,7 +64,7 @@ chmod +x dev.sh swagger.sh clinic-api/mvnw clinic-api/seed-data/load.sh   # make
 ./dev.sh restart   # stop then start
 ```
 
-Services start in the correct order, each waiting for the previous to be healthy:
+The script starts the development services and waits for payer HAPI metadata before reporting readiness.
 
 | Service | URL |
 |---|---|
@@ -65,13 +72,28 @@ Services start in the correct order, each waiting for the previous to be healthy
 | HAPI FHIR JPA Server | `http://localhost:8080/fhir` |
 | Payer HAPI FHIR server (Da Vinci IGs) | `http://localhost:8081/fhir` |
 | clinic-api (Spring Boot) | `http://localhost:9090` |
+| payer-api (Spring Boot) | `http://localhost:9095` |
 | clinician-app (Angular) | `http://localhost:4200` |
 | patient-app (Angular) | `http://localhost:4300` |
-| Swagger UI | `http://localhost:8082` |
+| payer-app (Angular) | `http://localhost:4400` |
+| Swagger UI with a Clinic API / Payer API selector | `http://localhost:8082` |
 | Prometheus | `http://localhost:9091` |
 | Grafana | `http://localhost:3000` (login `admin` / `admin`) |
 
 Grafana loads the **Clinic → clinic-api** dashboard (request rate, p50/p95/p99 latency, 4xx and 5xx rates per endpoint) and a 5xx error rate alert from `infra/grafana/`. Prometheus scrapes `http://localhost:9090/actuator/prometheus` every 5s. The `admin` / `admin` login is for local development only; skip the password change prompt on first login.
+
+The first payer HAPI start installs its pinned implementation guides.
+Allow up to ten minutes on a fresh database. Once `dev.sh` reports ready,
+seed both stores from a separate terminal.
+
+```bash
+cd care-platform
+npx nx run seed-demo-data:seed
+```
+
+Open **Payer API** in the Swagger selector to browse the wire reference.
+Use curl or the [seeded Postman examples](./payer-api/integration-tests/README.md)
+to call payer-api directly.
 
 ### Demo logins (dev only)
 
@@ -87,7 +109,14 @@ The API, clinician-app and patient-app require a login. These accounts live in t
 | `e2e-patient` | `E2ePatient#2026` | `PATIENT` (`e2e-patient-1`) | e2e suite only: its patient is created and deleted by the tests |
 | `e2e-patient-2` | `E2ePatient#2026` | `PATIENT` (`e2e-patient-2`) | e2e suite only: used to check one patient cannot read another |
 
-A packaged jar (`java -jar`) does not use the `dev` profile, so it has no demo users and refuses to start until `CLINIC_JWT_SECRET` (at least 32 bytes) is set; provide real users through `clinic.auth.users`. Production builds of both apps swap the quick-login accounts for an empty list (`fileReplacements`), so the passwords never reach the bundle. In Swagger UI, call `POST /api/auth/login`, then click **Authorize** and paste the `accessToken`. See [docs/10-auth.md](./docs/10-auth.md).
+A packaged jar (`java -jar`) does not use the `dev` profile, so it has no demo users and refuses to start until `CLINIC_JWT_SECRET` (at least 32 bytes) is set; provide real users through `clinic.auth.users`. Production builds of both apps swap the quick-login accounts for an empty list (`fileReplacements`), so the passwords never reach the bundle. For clinic API authentication, see [Clinic authentication](./docs/10-auth.md).
+
+The payer app has its own dev quick-login buttons. **Reviewer** (login
+`reviewer`, role `UM_REVIEWER`) can request documents and decide prior
+authorizations. **Payer admin** (login `payeradmin`, role `PAYER_ADMIN`)
+can read the queue, member records, directory and metrics. The payer app
+uses payer-api staff credentials. System and member FHIR access uses
+`/oauth/token`. [Payer authentication](./docs/15-payer-auth.md)
 
 > **First boot:** HAPI FHIR takes up to ~5 minutes to initialize on a fresh volume. Subsequent starts are much faster.
 
@@ -257,7 +286,14 @@ See [`docs/`](./docs) for full system design:
 - [Design System](./docs/08-design-system.md)
 - [High BP Alerts Demo](./docs/09-bp-alerts-demo.md)
 - [Authentication & RBAC](./docs/10-auth.md)
-- [OpenAPI spec](./docs/openapi.yaml) (served by Swagger UI)
+- [Clinic OpenAPI reference](./docs/openapi.yaml)
+- [Payer architecture](./docs/11-payer-architecture.md)
+- [Prior authorization with CRD, DTR, PAS and CDex](./docs/12-prior-auth-crd-dtr-pas.md)
+- [PDex Patient and Provider Access](./docs/13-payer-data-exchange-pdex.md)
+- [Plan-Net directory and drug formulary](./docs/14-directory-formulary.md)
+- [Payer OpenAPI reference](./payer-api/openapi.yaml)
+- [Payer authentication](./docs/15-payer-auth.md)
+- [Payer test strategy](./docs/16-payer-test-strategy.md)
 
 ---
 
