@@ -1,0 +1,42 @@
+{
+  "info": {
+    "name": "Da Vinci Plan-Net",
+    "description": "Search the public directory by city.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Find Springfield locations",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The search returns matching seeded resources\", () => {",
+              "    pm.expect(body.resourceType).to.equal(\"Bundle\");",
+              "    pm.expect(body.type).to.equal(\"searchset\");",
+              "    const matches = (body.entry || []).map(({ resource }) => resource);",
+              "    pm.expect(matches.some(resource => resource.resourceType === \"Location\" && resource.address.city === \"Springfield\" && resource.meta.profile.some(profile => profile.includes(\"/plannet-Location\")))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/Location?address-city=Springfield"
+      }
+    }
+  ]
+}

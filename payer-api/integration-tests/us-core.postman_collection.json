@@ -1,0 +1,136 @@
+{
+  "info": {
+    "name": "US Core",
+    "description": "Read the seeded member’s US Core Patient by the id returned by the member grant.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get seeded member credential",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"accessToken\");",
+              "pm.collectionVariables.unset(\"payerPatientId\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"A bearer credential was issued\", () => {",
+              "    pm.expect(body.token_type.toLowerCase()).to.equal(\"bearer\");",
+              "    pm.expect(body.access_token).to.be.a(\"string\").and.not.empty;",
+              "  });",
+              "  pm.collectionVariables.set(\"accessToken\", body.access_token);",
+              "  pm.test(\"The member grant resolves a Patient\", () => pm.expect(body.patient).to.be.a(\"string\").and.not.empty);",
+              "  pm.collectionVariables.set(\"payerPatientId\", body.patient);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{payerUrl}}/oauth/token",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "client_id",
+              "value": "{{clientId}}",
+              "type": "text"
+            },
+            {
+              "key": "client_secret",
+              "value": "{{clientSecret}}",
+              "type": "text"
+            },
+            {
+              "key": "grant_type",
+              "value": "urn:praxis:oauth:grant-type:member-access",
+              "type": "text"
+            },
+            {
+              "key": "member_id",
+              "value": "{{memberId}}",
+              "type": "text"
+            },
+            {
+              "key": "birth_date",
+              "value": "{{birthDate}}",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Read member Patient",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The payer returns the signed-in member’s US Core Patient\", () => {",
+              "    pm.expect(body.resourceType).to.equal(\"Patient\");",
+              "    pm.expect(body.id).to.equal(pm.collectionVariables.get(\"payerPatientId\"));",
+              "    pm.expect(body.meta.profile.some(profile => profile.includes(\"/us-core-patient\"))).to.equal(true);",
+              "    pm.expect(body.identifier.some(identifier => identifier.value === pm.collectionVariables.get(\"memberId\"))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/Patient/{{payerPatientId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "memberId",
+      "value": "PHP-10003"
+    },
+    {
+      "key": "birthDate",
+      "value": "1974-11-04"
+    }
+  ]
+}
