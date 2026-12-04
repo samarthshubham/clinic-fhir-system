@@ -1,0 +1,42 @@
+{
+  "info": {
+    "name": "Da Vinci US Drug Formulary",
+    "description": "Find a seeded public FormularyDrug by RxNorm code.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Find metformin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The search returns matching seeded resources\", () => {",
+              "    pm.expect(body.resourceType).to.equal(\"Bundle\");",
+              "    pm.expect(body.type).to.equal(\"searchset\");",
+              "    const matches = (body.entry || []).map(({ resource }) => resource);",
+              "    pm.expect(matches.some(resource => resource.resourceType === \"MedicationKnowledge\" && resource.code.coding.some(coding => coding.code === \"861004\") && resource.meta.profile.some(profile => profile.includes(\"/usdf-FormularyDrug\")))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/MedicationKnowledge?code=http%3A%2F%2Fwww.nlm.nih.gov%2Fresearch%2Fumls%2Frxnorm%7C861004"
+      }
+    }
+  ]
+}

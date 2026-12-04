@@ -1,0 +1,136 @@
+{
+  "info": {
+    "name": "Da Vinci PDex",
+    "description": "Read the seeded member’s prior authorization history with a member-scoped SMART credential.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get seeded member credential",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"accessToken\");",
+              "pm.collectionVariables.unset(\"payerPatientId\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"A bearer credential was issued\", () => {",
+              "    pm.expect(body.token_type.toLowerCase()).to.equal(\"bearer\");",
+              "    pm.expect(body.access_token).to.be.a(\"string\").and.not.empty;",
+              "  });",
+              "  pm.collectionVariables.set(\"accessToken\", body.access_token);",
+              "  pm.test(\"The member grant resolves a Patient\", () => pm.expect(body.patient).to.be.a(\"string\").and.not.empty);",
+              "  pm.collectionVariables.set(\"payerPatientId\", body.patient);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{payerUrl}}/oauth/token",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "client_id",
+              "value": "{{clientId}}",
+              "type": "text"
+            },
+            {
+              "key": "client_secret",
+              "value": "{{clientSecret}}",
+              "type": "text"
+            },
+            {
+              "key": "grant_type",
+              "value": "urn:praxis:oauth:grant-type:member-access",
+              "type": "text"
+            },
+            {
+              "key": "member_id",
+              "value": "{{memberId}}",
+              "type": "text"
+            },
+            {
+              "key": "birth_date",
+              "value": "{{birthDate}}",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Find member prior authorizations",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The search returns matching seeded resources\", () => {",
+              "    pm.expect(body.resourceType).to.equal(\"Bundle\");",
+              "    pm.expect(body.type).to.equal(\"searchset\");",
+              "    const matches = (body.entry || []).map(({ resource }) => resource);",
+              "    pm.expect(matches.some(resource => resource.resourceType === \"ExplanationOfBenefit\" && resource.use === \"preauthorization\" && resource.patient.reference === \"Patient/\" + pm.collectionVariables.get(\"payerPatientId\"))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/ExplanationOfBenefit?_profile=http%3A%2F%2Fhl7.org%2Ffhir%2Fus%2Fdavinci-pdex%2FStructureDefinition%2Fpdex-priorauthorization",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "memberId",
+      "value": "PHP-10003"
+    },
+    {
+      "key": "birthDate",
+      "value": "1974-11-04"
+    }
+  ]
+}

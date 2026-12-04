@@ -1,0 +1,118 @@
+{
+  "info": {
+    "name": "Da Vinci ATR",
+    "description": "Read the seeded clinic attribution list through the registered provider.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get system credential",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"accessToken\");",
+              "pm.collectionVariables.unset(\"payerPatientId\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"A bearer credential was issued\", () => {",
+              "    pm.expect(body.token_type.toLowerCase()).to.equal(\"bearer\");",
+              "    pm.expect(body.access_token).to.be.a(\"string\").and.not.empty;",
+              "  });",
+              "  pm.collectionVariables.set(\"accessToken\", body.access_token);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{payerUrl}}/oauth/token",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "client_id",
+              "value": "{{clientId}}",
+              "type": "text"
+            },
+            {
+              "key": "client_secret",
+              "value": "{{clientSecret}}",
+              "type": "text"
+            },
+            {
+              "key": "grant_type",
+              "value": "client_credentials",
+              "type": "text"
+            },
+            {
+              "key": "scope",
+              "value": "system/Group.rs",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Read clinic attribution",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The provider receives an ATR Group with attributed Patients\", () => {",
+              "    pm.expect(body.resourceType).to.equal(\"Group\");",
+              "    pm.expect(body.meta.profile).to.include(\"http://hl7.org/fhir/us/davinci-atr/StructureDefinition/atr-group\");",
+              "    pm.expect(body.member.some(member => member.entity.reference.startsWith(\"Patient/\"))).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/Group/praxis-clinic-attribution",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

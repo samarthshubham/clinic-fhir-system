@@ -1,0 +1,241 @@
+{
+  "info": {
+    "name": "Da Vinci PAS",
+    "description": "Submit a synthetic sleep study for the seeded member, replay the submission, then inquire by the original Claim identifier.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get system credential",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"accessToken\");",
+              "pm.collectionVariables.unset(\"payerPatientId\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"A bearer credential was issued\", () => {",
+              "    pm.expect(body.token_type.toLowerCase()).to.equal(\"bearer\");",
+              "    pm.expect(body.access_token).to.be.a(\"string\").and.not.empty;",
+              "  });",
+              "  pm.collectionVariables.set(\"accessToken\", body.access_token);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{payerUrl}}/oauth/token",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "client_id",
+              "value": "{{clientId}}",
+              "type": "text"
+            },
+            {
+              "key": "client_secret",
+              "value": "{{clientSecret}}",
+              "type": "text"
+            },
+            {
+              "key": "grant_type",
+              "value": "client_credentials",
+              "type": "text"
+            },
+            {
+              "key": "scope",
+              "value": "system/Claim.c system/Claim.r",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Submit a prior authorization",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  const response = body.entry[0].resource;",
+              "  pm.test(\"The sleep study produces a ClaimResponse\", () => {",
+              "    pm.expect(response.resourceType).to.equal(\"ClaimResponse\");",
+              "    pm.expect(response.use).to.equal(\"preauthorization\");",
+              "    pm.expect(response.preAuthRef).to.be.a(\"string\").and.not.empty;",
+              "  });",
+              "  pm.collectionVariables.set(\"authorizationNumber\", response.preAuthRef);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/Claim/$submit",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"resourceType\": \"Bundle\",\n  \"id\": \"pas-request-polysomnography-gerald-horton\",\n  \"meta\": {\n    \"profile\": [\n      \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-pas-request-bundle\"\n    ]\n  },\n  \"identifier\": {\n    \"system\": \"http://praxis.clinic/fhir/identifier/pas-submission\",\n    \"value\": \"PX-PA-POSTMAN-0001\"\n  },\n  \"type\": \"collection\",\n  \"timestamp\": \"2026-08-20T10:15:00-05:00\",\n  \"entry\": [\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Claim/pa-polysomnography-gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"Claim\",\n        \"id\": \"pa-polysomnography-gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-claim\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://praxis.clinic/fhir/identifier/claim\",\n            \"value\": \"PX-PA-POSTMAN-0001\"\n          }\n        ],\n        \"status\": \"active\",\n        \"type\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/claim-type\",\n              \"code\": \"professional\"\n            }\n          ]\n        },\n        \"use\": \"preauthorization\",\n        \"patient\": {\n          \"reference\": \"Patient/gerald-horton\"\n        },\n        \"created\": \"2026-08-20T10:15:00-05:00\",\n        \"insurer\": {\n          \"reference\": \"Organization/praxis-health-plan\"\n        },\n        \"provider\": {\n          \"reference\": \"Organization/praxis-clinic\"\n        },\n        \"priority\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/processpriority\",\n              \"code\": \"normal\"\n            }\n          ]\n        },\n        \"careTeam\": [\n          {\n            \"extension\": [\n              {\n                \"url\": \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-careTeamClaimScope\",\n                \"valueBoolean\": true\n              }\n            ],\n            \"sequence\": 1,\n            \"provider\": {\n              \"reference\": \"PractitionerRole/aisha-patel-praxis-clinic\"\n            }\n          }\n        ],\n        \"diagnosis\": [\n          {\n            \"sequence\": 1,\n            \"diagnosisCodeableConcept\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://hl7.org/fhir/sid/icd-10-cm\",\n                  \"code\": \"G47.33\"\n                }\n              ]\n            }\n          }\n        ],\n        \"insurance\": [\n          {\n            \"sequence\": 1,\n            \"focal\": true,\n            \"coverage\": {\n              \"reference\": \"Coverage/coverage-gerald-horton\"\n            }\n          }\n        ],\n        \"item\": [\n          {\n            \"extension\": [\n              {\n                \"url\": \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-serviceItemRequestType\",\n                \"valueCodeableConcept\": {\n                  \"coding\": [\n                    {\n                      \"system\": \"https://codesystem.x12.org/005010/1525\",\n                      \"code\": \"HS\",\n                      \"display\": \"Health Services Review\"\n                    }\n                  ]\n                }\n              },\n              {\n                \"url\": \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-certificationType\",\n                \"valueCodeableConcept\": {\n                  \"coding\": [\n                    {\n                      \"system\": \"https://codesystem.x12.org/005010/1322\",\n                      \"code\": \"I\",\n                      \"display\": \"Initial\"\n                    }\n                  ]\n                }\n              },\n              {\n                \"url\": \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-requestedService\",\n                \"valueReference\": {\n                  \"reference\": \"ServiceRequest/polysomnography-gerald-horton\"\n                }\n              }\n            ],\n            \"sequence\": 1,\n            \"careTeamSequence\": [\n              1\n            ],\n            \"diagnosisSequence\": [\n              1\n            ],\n            \"category\": {\n              \"coding\": [\n                {\n                  \"system\": \"https://codesystem.x12.org/005010/1365\",\n                  \"code\": \"1\",\n                  \"display\": \"Medical Care\"\n                }\n              ]\n            },\n            \"productOrService\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://www.ama-assn.org/go/cpt\",\n                  \"code\": \"95810\"\n                }\n              ]\n            },\n            \"locationCodeableConcept\": {\n              \"coding\": [\n                {\n                  \"system\": \"https://www.cms.gov/Medicare/Coding/place-of-service-codes/Place_of_Service_Code_Set\",\n                  \"code\": \"11\"\n                }\n              ]\n            }\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Organization/praxis-clinic\",\n      \"resource\": {\n        \"resourceType\": \"Organization\",\n        \"id\": \"praxis-clinic\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-requestor\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://hl7.org/fhir/sid/us-npi\",\n            \"value\": \"1987654328\"\n          }\n        ],\n        \"active\": true,\n        \"type\": [\n          {\n            \"coding\": [\n              {\n                \"system\": \"https://codesystem.x12.org/005010/98\",\n                \"code\": \"X3\"\n              }\n            ]\n          }\n        ],\n        \"name\": \"Praxis Clinic\",\n        \"address\": [\n          {\n            \"line\": [\n              \"100 Example Way\"\n            ],\n            \"city\": \"Springfield\",\n            \"state\": \"IL\",\n            \"postalCode\": \"62701\",\n            \"country\": \"US\"\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxishealthplan.example/fhir/Organization/praxis-health-plan\",\n      \"resource\": {\n        \"resourceType\": \"Organization\",\n        \"id\": \"praxis-health-plan\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-insurer\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/payer-id\",\n            \"value\": \"PHP01\"\n          }\n        ],\n        \"active\": true,\n        \"type\": [\n          {\n            \"coding\": [\n              {\n                \"system\": \"https://codesystem.x12.org/005010/98\",\n                \"code\": \"PR\"\n              }\n            ]\n          }\n        ],\n        \"name\": \"Praxis Health Plan\"\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Coverage/coverage-gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"Coverage\",\n        \"id\": \"coverage-gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-coverage\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://terminology.hl7.org/CodeSystem/v2-0203\",\n                  \"code\": \"MB\"\n                }\n              ]\n            },\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/member-id\",\n            \"value\": \"PHP-10003\"\n          }\n        ],\n        \"status\": \"active\",\n        \"subscriberId\": \"PHP-10003\",\n        \"beneficiary\": {\n          \"reference\": \"Patient/gerald-horton\"\n        },\n        \"relationship\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/subscriber-relationship\",\n              \"code\": \"self\"\n            },\n            {\n              \"system\": \"https://codesystem.x12.org/005010/1069\",\n              \"code\": \"18\"\n            }\n          ]\n        },\n        \"payor\": [\n          {\n            \"reference\": \"Organization/praxis-health-plan\"\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Patient/gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"Patient\",\n        \"id\": \"gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-subscriber\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://terminology.hl7.org/CodeSystem/v2-0203\",\n                  \"code\": \"MB\"\n                }\n              ]\n            },\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/member-id\",\n            \"value\": \"PHP-10003\"\n          }\n        ],\n        \"name\": [\n          {\n            \"family\": \"Horton\",\n            \"given\": [\n              \"Gerald\"\n            ]\n          }\n        ],\n        \"gender\": \"male\",\n        \"birthDate\": \"1974-11-04\"\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/ServiceRequest/polysomnography-gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"ServiceRequest\",\n        \"id\": \"polysomnography-gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-servicerequest\"\n          ]\n        },\n        \"status\": \"active\",\n        \"intent\": \"order\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"http://www.ama-assn.org/go/cpt\",\n              \"code\": \"95810\"\n            }\n          ],\n          \"text\": \"Polysomnography\"\n        },\n        \"quantityQuantity\": {\n          \"value\": 1,\n          \"unit\": \"study\"\n        },\n        \"subject\": {\n          \"reference\": \"Patient/gerald-horton\"\n        }\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/PractitionerRole/aisha-patel-praxis-clinic\",\n      \"resource\": {\n        \"resourceType\": \"PractitionerRole\",\n        \"id\": \"aisha-patel-praxis-clinic\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-practitionerrole\"\n          ]\n        },\n        \"practitioner\": {\n          \"reference\": \"Practitioner/aisha-patel\"\n        },\n        \"organization\": {\n          \"reference\": \"Organization/praxis-clinic\"\n        },\n        \"telecom\": [\n          {\n            \"system\": \"phone\",\n            \"value\": \"5550100100\"\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Practitioner/aisha-patel\",\n      \"resource\": {\n        \"resourceType\": \"Practitioner\",\n        \"id\": \"aisha-patel\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-practitioner\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://hl7.org/fhir/sid/us-npi\",\n            \"value\": \"1234567893\"\n          }\n        ],\n        \"name\": [\n          {\n            \"family\": \"Patel\",\n            \"given\": [\n              \"Aisha\"\n            ],\n            \"prefix\": [\n              \"Dr.\"\n            ]\n          }\n        ]\n      }\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Replay the same submission",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The replay returns the same authorization number\", () => {",
+              "    pm.expect(body.entry[0].resource.preAuthRef).to.equal(pm.collectionVariables.get(\"authorizationNumber\"));",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/Claim/$submit",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"resourceType\": \"Bundle\",\n  \"id\": \"pas-request-polysomnography-gerald-horton\",\n  \"meta\": {\n    \"profile\": [\n      \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-pas-request-bundle\"\n    ]\n  },\n  \"identifier\": {\n    \"system\": \"http://praxis.clinic/fhir/identifier/pas-submission\",\n    \"value\": \"PX-PA-POSTMAN-0001\"\n  },\n  \"type\": \"collection\",\n  \"timestamp\": \"2026-08-20T10:15:00-05:00\",\n  \"entry\": [\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Claim/pa-polysomnography-gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"Claim\",\n        \"id\": \"pa-polysomnography-gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-claim\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://praxis.clinic/fhir/identifier/claim\",\n            \"value\": \"PX-PA-POSTMAN-0001\"\n          }\n        ],\n        \"status\": \"active\",\n        \"type\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/claim-type\",\n              \"code\": \"professional\"\n            }\n          ]\n        },\n        \"use\": \"preauthorization\",\n        \"patient\": {\n          \"reference\": \"Patient/gerald-horton\"\n        },\n        \"created\": \"2026-08-20T10:15:00-05:00\",\n        \"insurer\": {\n          \"reference\": \"Organization/praxis-health-plan\"\n        },\n        \"provider\": {\n          \"reference\": \"Organization/praxis-clinic\"\n        },\n        \"priority\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/processpriority\",\n              \"code\": \"normal\"\n            }\n          ]\n        },\n        \"careTeam\": [\n          {\n            \"extension\": [\n              {\n                \"url\": \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-careTeamClaimScope\",\n                \"valueBoolean\": true\n              }\n            ],\n            \"sequence\": 1,\n            \"provider\": {\n              \"reference\": \"PractitionerRole/aisha-patel-praxis-clinic\"\n            }\n          }\n        ],\n        \"diagnosis\": [\n          {\n            \"sequence\": 1,\n            \"diagnosisCodeableConcept\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://hl7.org/fhir/sid/icd-10-cm\",\n                  \"code\": \"G47.33\"\n                }\n              ]\n            }\n          }\n        ],\n        \"insurance\": [\n          {\n            \"sequence\": 1,\n            \"focal\": true,\n            \"coverage\": {\n              \"reference\": \"Coverage/coverage-gerald-horton\"\n            }\n          }\n        ],\n        \"item\": [\n          {\n            \"extension\": [\n              {\n                \"url\": \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-serviceItemRequestType\",\n                \"valueCodeableConcept\": {\n                  \"coding\": [\n                    {\n                      \"system\": \"https://codesystem.x12.org/005010/1525\",\n                      \"code\": \"HS\",\n                      \"display\": \"Health Services Review\"\n                    }\n                  ]\n                }\n              },\n              {\n                \"url\": \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-certificationType\",\n                \"valueCodeableConcept\": {\n                  \"coding\": [\n                    {\n                      \"system\": \"https://codesystem.x12.org/005010/1322\",\n                      \"code\": \"I\",\n                      \"display\": \"Initial\"\n                    }\n                  ]\n                }\n              },\n              {\n                \"url\": \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-requestedService\",\n                \"valueReference\": {\n                  \"reference\": \"ServiceRequest/polysomnography-gerald-horton\"\n                }\n              }\n            ],\n            \"sequence\": 1,\n            \"careTeamSequence\": [\n              1\n            ],\n            \"diagnosisSequence\": [\n              1\n            ],\n            \"category\": {\n              \"coding\": [\n                {\n                  \"system\": \"https://codesystem.x12.org/005010/1365\",\n                  \"code\": \"1\",\n                  \"display\": \"Medical Care\"\n                }\n              ]\n            },\n            \"productOrService\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://www.ama-assn.org/go/cpt\",\n                  \"code\": \"95810\"\n                }\n              ]\n            },\n            \"locationCodeableConcept\": {\n              \"coding\": [\n                {\n                  \"system\": \"https://www.cms.gov/Medicare/Coding/place-of-service-codes/Place_of_Service_Code_Set\",\n                  \"code\": \"11\"\n                }\n              ]\n            }\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Organization/praxis-clinic\",\n      \"resource\": {\n        \"resourceType\": \"Organization\",\n        \"id\": \"praxis-clinic\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-requestor\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://hl7.org/fhir/sid/us-npi\",\n            \"value\": \"1987654328\"\n          }\n        ],\n        \"active\": true,\n        \"type\": [\n          {\n            \"coding\": [\n              {\n                \"system\": \"https://codesystem.x12.org/005010/98\",\n                \"code\": \"X3\"\n              }\n            ]\n          }\n        ],\n        \"name\": \"Praxis Clinic\",\n        \"address\": [\n          {\n            \"line\": [\n              \"100 Example Way\"\n            ],\n            \"city\": \"Springfield\",\n            \"state\": \"IL\",\n            \"postalCode\": \"62701\",\n            \"country\": \"US\"\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxishealthplan.example/fhir/Organization/praxis-health-plan\",\n      \"resource\": {\n        \"resourceType\": \"Organization\",\n        \"id\": \"praxis-health-plan\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-insurer\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/payer-id\",\n            \"value\": \"PHP01\"\n          }\n        ],\n        \"active\": true,\n        \"type\": [\n          {\n            \"coding\": [\n              {\n                \"system\": \"https://codesystem.x12.org/005010/98\",\n                \"code\": \"PR\"\n              }\n            ]\n          }\n        ],\n        \"name\": \"Praxis Health Plan\"\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Coverage/coverage-gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"Coverage\",\n        \"id\": \"coverage-gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-coverage\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://terminology.hl7.org/CodeSystem/v2-0203\",\n                  \"code\": \"MB\"\n                }\n              ]\n            },\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/member-id\",\n            \"value\": \"PHP-10003\"\n          }\n        ],\n        \"status\": \"active\",\n        \"subscriberId\": \"PHP-10003\",\n        \"beneficiary\": {\n          \"reference\": \"Patient/gerald-horton\"\n        },\n        \"relationship\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/subscriber-relationship\",\n              \"code\": \"self\"\n            },\n            {\n              \"system\": \"https://codesystem.x12.org/005010/1069\",\n              \"code\": \"18\"\n            }\n          ]\n        },\n        \"payor\": [\n          {\n            \"reference\": \"Organization/praxis-health-plan\"\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Patient/gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"Patient\",\n        \"id\": \"gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-subscriber\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://terminology.hl7.org/CodeSystem/v2-0203\",\n                  \"code\": \"MB\"\n                }\n              ]\n            },\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/member-id\",\n            \"value\": \"PHP-10003\"\n          }\n        ],\n        \"name\": [\n          {\n            \"family\": \"Horton\",\n            \"given\": [\n              \"Gerald\"\n            ]\n          }\n        ],\n        \"gender\": \"male\",\n        \"birthDate\": \"1974-11-04\"\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/ServiceRequest/polysomnography-gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"ServiceRequest\",\n        \"id\": \"polysomnography-gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-servicerequest\"\n          ]\n        },\n        \"status\": \"active\",\n        \"intent\": \"order\",\n        \"code\": {\n          \"coding\": [\n            {\n              \"system\": \"http://www.ama-assn.org/go/cpt\",\n              \"code\": \"95810\"\n            }\n          ],\n          \"text\": \"Polysomnography\"\n        },\n        \"quantityQuantity\": {\n          \"value\": 1,\n          \"unit\": \"study\"\n        },\n        \"subject\": {\n          \"reference\": \"Patient/gerald-horton\"\n        }\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/PractitionerRole/aisha-patel-praxis-clinic\",\n      \"resource\": {\n        \"resourceType\": \"PractitionerRole\",\n        \"id\": \"aisha-patel-praxis-clinic\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-practitionerrole\"\n          ]\n        },\n        \"practitioner\": {\n          \"reference\": \"Practitioner/aisha-patel\"\n        },\n        \"organization\": {\n          \"reference\": \"Organization/praxis-clinic\"\n        },\n        \"telecom\": [\n          {\n            \"system\": \"phone\",\n            \"value\": \"5550100100\"\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Practitioner/aisha-patel\",\n      \"resource\": {\n        \"resourceType\": \"Practitioner\",\n        \"id\": \"aisha-patel\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-practitioner\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://hl7.org/fhir/sid/us-npi\",\n            \"value\": \"1234567893\"\n          }\n        ],\n        \"name\": [\n          {\n            \"family\": \"Patel\",\n            \"given\": [\n              \"Aisha\"\n            ],\n            \"prefix\": [\n              \"Dr.\"\n            ]\n          }\n        ]\n      }\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Inquire by Claim identifier",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"Inquiry returns the same authorization number\", () => {",
+              "    const result = body.parameter.find(parameter => parameter.name === \"return\").resource;",
+              "    pm.expect(result.entry[0].resource.resourceType).to.equal(\"ClaimResponse\");",
+              "    pm.expect(result.entry[0].resource.preAuthRef).to.equal(pm.collectionVariables.get(\"authorizationNumber\"));",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/Claim/$inquire",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"resourceType\": \"Bundle\",\n  \"id\": \"pas-request-polysomnography-gerald-horton\",\n  \"meta\": {\n    \"profile\": [\n      \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-pas-inquiry-request-bundle\"\n    ]\n  },\n  \"identifier\": {\n    \"system\": \"http://praxis.clinic/fhir/identifier/pas-submission\",\n    \"value\": \"PAS-INQ-0001\"\n  },\n  \"type\": \"collection\",\n  \"timestamp\": \"2026-08-20T10:15:00-05:00\",\n  \"entry\": [\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Claim/pa-inquiry-gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"Claim\",\n        \"id\": \"pa-inquiry-gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-claim-inquiry\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://praxis.clinic/fhir/identifier/claim\",\n            \"value\": \"PX-INQ-0001\"\n          }\n        ],\n        \"status\": \"active\",\n        \"type\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/claim-type\",\n              \"code\": \"professional\"\n            }\n          ]\n        },\n        \"use\": \"preauthorization\",\n        \"patient\": {\n          \"reference\": \"Patient/gerald-horton\"\n        },\n        \"created\": \"2026-08-20T10:15:00-05:00\",\n        \"insurer\": {\n          \"reference\": \"http://praxishealthplan.example/fhir/Organization/praxis-health-plan\"\n        },\n        \"provider\": {\n          \"reference\": \"Organization/praxis-clinic\"\n        },\n        \"priority\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/processpriority\",\n              \"code\": \"normal\"\n            }\n          ]\n        },\n        \"insurance\": [\n          {\n            \"sequence\": 1,\n            \"focal\": true,\n            \"coverage\": {\n              \"reference\": \"Coverage/coverage-gerald-horton\"\n            }\n          }\n        ],\n        \"related\": [\n          {\n            \"reference\": {\n              \"system\": \"http://praxis.clinic/fhir/identifier/claim\",\n              \"value\": \"PX-PA-POSTMAN-0001\"\n            }\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Organization/praxis-clinic\",\n      \"resource\": {\n        \"resourceType\": \"Organization\",\n        \"id\": \"praxis-clinic\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-requestor\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://hl7.org/fhir/sid/us-npi\",\n            \"value\": \"1987654328\"\n          }\n        ],\n        \"active\": true,\n        \"type\": [\n          {\n            \"coding\": [\n              {\n                \"system\": \"https://codesystem.x12.org/005010/98\",\n                \"code\": \"X3\"\n              }\n            ]\n          }\n        ],\n        \"name\": \"Praxis Clinic\",\n        \"address\": [\n          {\n            \"line\": [\n              \"100 Example Way\"\n            ],\n            \"city\": \"Springfield\",\n            \"state\": \"IL\",\n            \"postalCode\": \"62701\",\n            \"country\": \"US\"\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxishealthplan.example/fhir/Organization/praxis-health-plan\",\n      \"resource\": {\n        \"resourceType\": \"Organization\",\n        \"id\": \"praxis-health-plan\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-insurer\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/payer-id\",\n            \"value\": \"PHP01\"\n          }\n        ],\n        \"active\": true,\n        \"type\": [\n          {\n            \"coding\": [\n              {\n                \"system\": \"https://codesystem.x12.org/005010/98\",\n                \"code\": \"PR\"\n              }\n            ]\n          }\n        ],\n        \"name\": \"Praxis Health Plan\"\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Coverage/coverage-gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"Coverage\",\n        \"id\": \"coverage-gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-coverage\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://terminology.hl7.org/CodeSystem/v2-0203\",\n                  \"code\": \"MB\"\n                }\n              ]\n            },\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/member-id\",\n            \"value\": \"PHP-10003\"\n          }\n        ],\n        \"status\": \"active\",\n        \"subscriberId\": \"PHP-10003\",\n        \"beneficiary\": {\n          \"reference\": \"Patient/gerald-horton\"\n        },\n        \"relationship\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/subscriber-relationship\",\n              \"code\": \"self\"\n            },\n            {\n              \"system\": \"https://codesystem.x12.org/005010/1069\",\n              \"code\": \"18\"\n            }\n          ]\n        },\n        \"payor\": [\n          {\n            \"reference\": \"http://praxishealthplan.example/fhir/Organization/praxis-health-plan\"\n          }\n        ]\n      }\n    },\n    {\n      \"fullUrl\": \"http://praxis.clinic/fhir/Patient/gerald-horton\",\n      \"resource\": {\n        \"resourceType\": \"Patient\",\n        \"id\": \"gerald-horton\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-subscriber\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://terminology.hl7.org/CodeSystem/v2-0203\",\n                  \"code\": \"MB\"\n                }\n              ]\n            },\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/member-id\",\n            \"value\": \"PHP-10003\"\n          }\n        ],\n        \"name\": [\n          {\n            \"family\": \"Horton\",\n            \"given\": [\n              \"Gerald\"\n            ]\n          }\n        ],\n        \"gender\": \"male\",\n        \"birthDate\": \"1974-11-04\"\n      }\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "info": {
+    "name": "Da Vinci CDex",
+    "description": "Submit a conformant example note using a deliberately unmatched document request. Payer-api must decline the attachment before storing it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get system credential",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"accessToken\");",
+              "pm.collectionVariables.unset(\"payerPatientId\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"A bearer credential was issued\", () => {",
+              "    pm.expect(body.token_type.toLowerCase()).to.equal(\"bearer\");",
+              "    pm.expect(body.access_token).to.be.a(\"string\").and.not.empty;",
+              "  });",
+              "  pm.collectionVariables.set(\"accessToken\", body.access_token);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{payerUrl}}/oauth/token",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "client_id",
+              "value": "{{clientId}}",
+              "type": "text"
+            },
+            {
+              "key": "client_secret",
+              "value": "{{clientSecret}}",
+              "type": "text"
+            },
+            {
+              "key": "grant_type",
+              "value": "client_credentials",
+              "type": "text"
+            },
+            {
+              "key": "scope",
+              "value": "system/Claim.c",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reject a note without a matching request",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "if (pm.response.code === 404) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The payer declines the unmatched CDex attachment\", () => {",
+              "    pm.expect(body.resourceType).to.equal(\"OperationOutcome\");",
+              "    pm.expect(body.issue.some(issue => issue.diagnostics === \"No matching document request\")).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/Claim/$submit-attachment",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"resourceType\": \"Parameters\",\n  \"meta\": {\n    \"profile\": [\n      \"http://hl7.org/fhir/us/davinci-cdex/StructureDefinition/cdex-parameters-submit-attachment\"\n    ]\n  },\n  \"parameter\": [\n    {\n      \"name\": \"TrackingId\",\n      \"valueIdentifier\": {\n        \"system\": \"http://praxishealthplan.example/fhir/identifier/document-request\",\n        \"value\": \"PHP-PA-POSTMAN-documents\"\n      }\n    },\n    {\n      \"name\": \"AttachTo\",\n      \"valueCode\": \"preauthorization\"\n    },\n    {\n      \"name\": \"PayerId\",\n      \"valueIdentifier\": {\n        \"system\": \"http://praxishealthplan.example/fhir/identifier/payer-id\",\n        \"value\": \"PHP01\"\n      }\n    },\n    {\n      \"name\": \"OrganizationId\",\n      \"valueIdentifier\": {\n        \"system\": \"http://hl7.org/fhir/sid/us-npi\",\n        \"value\": \"1987654328\"\n      }\n    },\n    {\n      \"name\": \"MemberId\",\n      \"valueIdentifier\": {\n        \"system\": \"http://praxishealthplan.example/fhir/identifier/member-id\",\n        \"value\": \"PHP-10003\"\n      }\n    },\n    {\n      \"name\": \"Attachment\",\n      \"part\": [\n        {\n          \"name\": \"Code\",\n          \"valueCodeableConcept\": {\n            \"coding\": [\n              {\n                \"system\": \"http://loinc.org\",\n                \"code\": \"11506-3\",\n                \"display\": \"Progress note\"\n              }\n            ]\n          }\n        },\n        {\n          \"name\": \"Content\",\n          \"resource\": {\n            \"resourceType\": \"DocumentReference\",\n            \"meta\": {\n              \"profile\": [\n                \"http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-documentreference\"\n              ]\n            },\n            \"status\": \"current\",\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://loinc.org\",\n                  \"code\": \"11506-3\",\n                  \"display\": \"Progress note\"\n                }\n              ]\n            },\n            \"category\": [\n              {\n                \"coding\": [\n                  {\n                    \"system\": \"http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category\",\n                    \"code\": \"clinical-note\",\n                    \"display\": \"Clinical Note\"\n                  }\n                ]\n              }\n            ],\n            \"subject\": {\n              \"identifier\": {\n                \"system\": \"http://praxishealthplan.example/fhir/identifier/member-id\",\n                \"value\": \"PHP-10003\"\n              }\n            },\n            \"content\": [\n              {\n                \"attachment\": {\n                  \"contentType\": \"text/plain\",\n                  \"data\": \"UHJvZ3Jlc3Mgbm90ZQoKRGlhZ25vc3RpYyByZXBvcnQ6IEZvbGxvdy11cCBleGVyY2lzZSByZXBvcnQKCkNvbmNsdXNpb24gcmVjb3JkZWQgaW4gdGhlIGNoYXJ0OiBFeGVyY2lzZSBzdG9wcGVkIGZvciBmYXRpZ3VlLiBTaW51cyByaHl0aG0gcmVjb3ZlcmVkIHByb21wdGx5Lg==\",\n                  \"title\": \"Follow-up exercise report\"\n                }\n              }\n            ]\n          }\n        }\n      ]\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

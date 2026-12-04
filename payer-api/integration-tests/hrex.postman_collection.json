@@ -1,0 +1,72 @@
+{
+  "info": {
+    "name": "Da Vinci HRex",
+    "description": "Discover HRex on the payer and read its shared Coverage definition from the local payer FHIR store.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Discover shared HRex support",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The capability statement declares HRex\", () => {",
+              "    pm.expect(body.resourceType).to.equal(\"CapabilityStatement\");",
+              "    pm.expect(body.implementationGuide).to.include(\"http://hl7.org/fhir/us/davinci-hrex/ImplementationGuide/hl7.fhir.us.davinci-hrex|1.2.0\");",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/metadata"
+      }
+    },
+    {
+      "name": "Find installed HRex Coverage profile",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The payer FHIR store has the HRex Coverage profile\", () => {",
+              "    pm.expect(body.resourceType).to.equal(\"Bundle\");",
+              "    pm.expect(body.entry).to.have.lengthOf(1);",
+              "    pm.expect(body.entry[0].resource.url).to.equal(\"http://hl7.org/fhir/us/davinci-hrex/StructureDefinition/hrex-coverage\");",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerHapiUrl}}/fhir/StructureDefinition?url=http%3A%2F%2Fhl7.org%2Ffhir%2Fus%2Fdavinci-hrex%2FStructureDefinition%2Fhrex-coverage"
+      }
+    }
+  ]
+}
