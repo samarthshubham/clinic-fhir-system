@@ -1,5 +1,6 @@
 package io.github.samarthshubham.payer.service;
 
+import static io.github.samarthshubham.payer.service.ClaimSubmitService.DECISION_DEADLINE;
 import static io.github.samarthshubham.payer.service.ClaimSubmitService.REVIEW_ACTION;
 import static io.github.samarthshubham.payer.service.ClaimSubmitService.REVIEW_ACTION_CODE;
 import static io.github.samarthshubham.payer.service.ClaimSubmitService.X12_REVIEW_ACTION_SYSTEM;
@@ -27,6 +28,7 @@ import org.hl7.fhir.r4.model.Claim;
 import org.hl7.fhir.r4.model.ClaimResponse;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Reference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +42,7 @@ class PriorAuthMetricsServiceTest {
   private final PriorAuthDecisionMetrics decisions =
       new PriorAuthDecisionMetrics(FhirContext.forR4Cached(), registry);
   private final PriorAuthMetricsService service =
-      new PriorAuthMetricsService(fhir.client(), clock, decisions);
+      new PriorAuthMetricsService(fhir.client(), new SlaClock(clock), decisions);
 
   @BeforeEach
   void bindMetrics() {
@@ -105,11 +107,7 @@ class PriorAuthMetricsServiceTest {
         .isEqualTo(395.0);
     assertThat(fhir.searchCount(Claim.class)).isEqualTo(1);
     assertThat(fhir.lastSearchCriteria(Claim.class))
-        .contains(
-            "use=preauthorization",
-            "status=active",
-            "created=ge2026-08-28T18:24:00Z",
-            "_revinclude=ClaimResponse:request");
+        .contains("use=preauthorization", "status=active", "_revinclude=ClaimResponse:request");
   }
 
   @Test
@@ -167,7 +165,49 @@ class PriorAuthMetricsServiceTest {
   }
 
   @Test
+  void overdueGaugeCountsOpenBreachesBeyondReportPeriods() {
+    Claim old = request("old-pending", NOW.minus(100, ChronoUnit.DAYS));
+    Claim dueNow = request("due-now", NOW.minus(7, ChronoUnit.DAYS));
+    Claim expedited = request("expedited", NOW.minus(4, ChronoUnit.DAYS));
+    expedited.setPriority(
+        new CodeableConcept(
+            new Coding("http://terminology.hl7.org/CodeSystem/processpriority", "stat", null)));
+    Claim stored = request("saved-deadline", NOW.minus(10, ChronoUnit.DAYS));
+    stored.addExtension(DECISION_DEADLINE, new DateTimeType(Date.from(NOW.plusSeconds(60))));
+    ClaimResponse waiting = response(old, "old-waiting", 20, "A4");
+    ClaimResponse expeditedWaiting = response(expedited, "expedited-waiting", 20, "A4");
+    ClaimResponse dueWaiting = response(dueNow, "due-waiting", 20, "A4");
+    ClaimResponse storedWaiting = response(stored, "stored-waiting", 20, "A4");
+    fhir.givenSearchResult(
+        Claim.class,
+        bundleOf(
+            old, dueNow, expedited, stored, waiting, expeditedWaiting, dueWaiting, storedWaiting));
+
+    assertThat(overdue()).isEqualTo(2);
+    assertThat(service.report("90d").pended().count()).isEqualTo(3);
+    assertThat(fhir.searchCount(Claim.class)).isEqualTo(1);
+
+    when(clock.instant()).thenReturn(NOW.plusSeconds(10));
+    fhir.givenSearchResult(
+        Claim.class,
+        bundleOf(
+            old,
+            dueNow,
+            expedited,
+            stored,
+            waiting,
+            dueWaiting,
+            expeditedWaiting,
+            storedWaiting,
+            response(old, "old-approved", 25, "A1"),
+            response(expedited, "expedited-approved", 25, "A1")));
+
+    assertThat(overdue()).isEqualTo(1);
+  }
+
+  @Test
   void noDataHasZeroCountsAndNoMedian() {
+    assertThat(overdue()).isZero();
     assertThat(service.report("30d"))
         .isEqualTo(
             new PriorAuthMetricsResponse(
@@ -182,8 +222,13 @@ class PriorAuthMetricsServiceTest {
     var available = fhir.client().search();
     when(fhir.client().search()).thenThrow(new FhirClientConnectionException("offline"));
     assertThat(count("30d", "denied")).isNaN();
+    assertThat(overdue()).isNaN();
     assertThatThrownBy(() -> service.report("30d"))
         .isInstanceOf(FhirClientConnectionException.class);
+  }
+
+  private double overdue() {
+    return registry.get("payer.prior.auth.overdue").gauge().value();
   }
 
   private double count(String period, String outcome) {

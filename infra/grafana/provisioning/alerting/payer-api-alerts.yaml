@@ -1,0 +1,39 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: payer-api
+    folder: Clinic
+    interval: 1m
+    rules:
+      - uid: payer-api-pa-overdue
+        title: Prior authorization SLA breach
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'payer_prior_auth_overdue{job="payer-api"} >= 0'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: NoData
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: A prior authorization passed its decision deadline and still needs a final decision.
+        labels:
+          severity: critical
