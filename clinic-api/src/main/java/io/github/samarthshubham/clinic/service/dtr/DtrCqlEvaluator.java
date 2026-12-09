@@ -26,6 +26,7 @@ import org.springframework.stereotype.Component;
 @Component
 class DtrCqlEvaluator {
 
+  static final String CQL = "text/cql";
   static final String CQL_IDENTIFIER = "text/cql-identifier";
   static final String CQF_LIBRARY = "http://hl7.org/fhir/StructureDefinition/cqf-library";
   private static final Pattern QUALIFIED_IDENTIFIER =
@@ -35,6 +36,10 @@ class DtrCqlEvaluator {
 
   DtrCqlEvaluator(FhirContext fhirContext) {
     this.fhirContext = fhirContext;
+  }
+
+  static boolean isCql(Expression expression) {
+    return CQL.equals(expression.getLanguage()) || CQL_IDENTIFIER.equals(expression.getLanguage());
   }
 
   List<Base> evaluate(

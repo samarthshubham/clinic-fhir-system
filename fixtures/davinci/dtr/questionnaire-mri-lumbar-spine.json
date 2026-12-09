@@ -144,8 +144,8 @@
             {
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
-                "language": "text/cql-identifier",
-                "expression": "Primary Diagnosis"
+                "language": "text/cql",
+                "expression": "\"MRILumbarSpinePrepopulation\".\"Primary Diagnosis\""
               }
             }
           ],
@@ -160,8 +160,8 @@
             {
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
-                "language": "text/cql-identifier",
-                "expression": "Symptom Onset"
+                "language": "text/cql",
+                "expression": "\"MRILumbarSpinePrepopulation\".\"Symptom Onset\""
               }
             }
           ],

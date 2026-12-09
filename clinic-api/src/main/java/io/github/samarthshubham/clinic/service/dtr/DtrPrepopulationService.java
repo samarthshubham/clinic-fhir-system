@@ -99,7 +99,7 @@ public class DtrPrepopulationService {
     }
 
     private List<Base> evaluate(Expression expression, Map<String, List<Base>> scope) {
-      return DtrCqlEvaluator.CQL_IDENTIFIER.equals(expression.getLanguage())
+      return DtrCqlEvaluator.isCql(expression)
           ? cqlEvaluator.evaluate(questionnairePackage, expression, scope)
           : evaluator.evaluate(expression, scope);
     }

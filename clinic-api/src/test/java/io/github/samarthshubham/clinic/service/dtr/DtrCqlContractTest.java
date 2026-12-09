@@ -78,7 +78,13 @@ class DtrCqlContractTest {
         .singleElement()
         .isInstanceOfSatisfying(
             StringType.class, text -> assertThat(text.getValue()).isEqualTo("Low back pain"));
-    assertThat(evaluate(mri, "Symptom Onset", conditions))
+    assertThat(
+            evaluator.evaluate(
+                mri,
+                new Expression()
+                    .setLanguage(DtrCqlEvaluator.CQL)
+                    .setExpression("\"MRILumbarSpinePrepopulation\".\"Symptom Onset\""),
+                Map.of("patient", List.of(patient()), "conditions", conditions)))
         .singleElement()
         .isInstanceOfSatisfying(
             DateTimeType.class,
@@ -119,12 +125,16 @@ class DtrCqlContractTest {
 
   private List<Base> evaluate(
       DtrPackage questionnairePackage, String identifier, List<Base> conditions) {
-    Patient patient = new Patient();
-    patient.setId(PATIENT_ID);
     return evaluator.evaluate(
         questionnairePackage,
         new Expression().setLanguage(DtrCqlEvaluator.CQL_IDENTIFIER).setExpression(identifier),
-        Map.of("patient", List.of(patient), "conditions", conditions));
+        Map.of("patient", List.of(patient()), "conditions", conditions));
+  }
+
+  private static Patient patient() {
+    Patient patient = new Patient();
+    patient.setId(PATIENT_ID);
+    return patient;
   }
 
   private static List<String> statements(Library library) {
@@ -143,8 +153,9 @@ class DtrCqlContractTest {
       if (item.getExtensionByUrl(DtrPrepopulationService.INITIAL_EXPRESSION) != null
           && item.getExtensionByUrl(DtrPrepopulationService.INITIAL_EXPRESSION).getValue()
               instanceof Expression expression
-          && DtrCqlEvaluator.CQL_IDENTIFIER.equals(expression.getLanguage())) {
-        identifiers.add(expression.getExpression());
+          && DtrCqlEvaluator.isCql(expression)) {
+        identifiers.add(
+            expression.getExpression().replaceFirst("^\"[^\"]+\"\\.", "").replace("\"", ""));
       }
       identifiers.addAll(cqlIdentifiers(item.getItem()));
     }
