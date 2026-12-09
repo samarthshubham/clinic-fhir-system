@@ -6,6 +6,7 @@ import io.github.samarthshubham.clinic.support.GoldenFhir;
 import java.util.List;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Library;
 import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Resource;
@@ -22,7 +23,9 @@ public final class DtrFixtures {
     return FhirContext.forR4Cached().newJsonParser().parseResource(type, GoldenFhir.read(fixture));
   }
 
-  /** The MRI package as payer-api sends it: the form, an empty response and its ValueSet. */
+  /**
+   * The MRI package as payer-api sends it: the form, an empty response, its ValueSet and Library.
+   */
   public static DtrPackage mriPackage() {
     QuestionnaireResponse empty = new QuestionnaireResponse();
     empty.setQuestionnaire(MRI_CANONICAL);
@@ -37,7 +40,8 @@ public final class DtrFixtures {
     return new DtrPackage(
         parse(Questionnaire.class, "dtr/questionnaire-mri-lumbar-spine.json"),
         empty,
-        List.of(parse(ValueSet.class, "dtr/valueset-lumbar-spine-indications.json")));
+        List.of(parse(ValueSet.class, "dtr/valueset-lumbar-spine-indications.json")),
+        List.of(parse(Library.class, "dtr/library-mri-lumbar-spine.json")));
   }
 
   public static QuestionnaireResponse mriPrefilled() {

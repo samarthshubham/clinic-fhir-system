@@ -19,6 +19,7 @@
 	<properties>
 		<java.version>25</java.version>
 		<hapi.fhir.version>7.4.0</hapi.fhir.version>
+		<cqf.fhir.version>3.11.0</cqf.fhir.version>
 		<argLine></argLine>
 	</properties>
 
@@ -61,6 +62,19 @@
 			<groupId>ca.uhn.hapi.fhir</groupId>
 			<artifactId>hapi-fhir-structures-r4</artifactId>
 			<version>${hapi.fhir.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.opencds.cqf.fhir</groupId>
+			<artifactId>cqf-fhir-cr</artifactId>
+			<version>${cqf.fhir.version}</version>
+		</dependency>
+		<!-- CQL model and ELM readers the cqf-fhir-cr engine loads at runtime -->
+		<dependency>
+			<groupId>org.opencds.cqf.fhir</groupId>
+			<artifactId>cqf-fhir-jackson</artifactId>
+			<version>${cqf.fhir.version}</version>
+			<type>pom</type>
+			<scope>runtime</scope>
 		</dependency>
 		<!-- Runtime needs of the FHIRPath engine in hapi-fhir-structures-r4 (DTR prepopulation) -->
 		<dependency>

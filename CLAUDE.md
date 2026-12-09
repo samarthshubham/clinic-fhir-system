@@ -59,6 +59,7 @@ clinic-api/         Spring Boot backend (Maven)
     service/dtr/    DtrPrepopulationService (prefills a DTR Questionnaire from the provider chart into a
                     QuestionnaireResponse, `information-origin` = auto-client), DtrExpressionEvaluator
                     (FHIRPath `initialExpression` / `variable` and `x-fhir-query` via the HL7 FHIRPathEngine),
+                    DtrCqlEvaluator (`text/cql` / `text/cql-identifier` statements from the package CQL Libraries via `cqf-fhir-cr`),
                     DtrService (order documentation: QuestionnaireResponse in the provider HAPI, linked to the
                     order with `qr-context`; enableWhen, required items, information-origin per answer)
     mapper/         PatientMapper, EncounterMapper, ObservationMapper,
