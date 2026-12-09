@@ -151,6 +151,7 @@ export interface CreateCoverageBody {
 export interface PayerOrganizationFields {
   organizationId: string;
   name: string;
+  identifierSystem?: string;
 }
 
 export interface InsurancePlanFields {
@@ -570,7 +571,7 @@ class ApiClient {
     fields: PayerOrganizationFields,
   ): Promise<CreatedResource> {
     const identifier = {
-      system: PAYER_ORGANIZATION_SYSTEM,
+      system: fields.identifierSystem ?? PAYER_ORGANIZATION_SYSTEM,
       value: fields.organizationId,
     };
     return this.ensurePayerResource(

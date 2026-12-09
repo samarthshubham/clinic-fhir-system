@@ -5,6 +5,7 @@
     "paths": [
       "src/features/*.feature",
       "src/features/payer/payer-plans.feature",
+      "src/features/payer/payer-partners.feature",
       "src/features/payer/payer-members.feature",
       "src/features/payer/payer-terminology.feature",
       "src/features/payer/payer-questionnaires.feature",

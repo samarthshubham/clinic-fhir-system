@@ -7,6 +7,11 @@ payer:
       clinic-api:
         organization-id: praxis-clinic
         group-id: praxis-clinic-attribution
+  payer-to-payer:
+    clients:
+      northwind-mutual:
+        payer-identifier-system: http://northwind-mutual.example/fhir/identifier/payer-id
+        payer-identifier: NWM01
   pas:
     decision-webhook-url: ${PAS_DECISION_WEBHOOK_URL:http://host.docker.internal:9090/api/alerts/prior-auth-subscription}
     decision-webhook-secret: ${PAS_DECISION_WEBHOOK_SECRET:dev-only-pas-decision-webhook-secret}
@@ -41,6 +46,16 @@ payer:
           - system/Questionnaire.r
           - system/Group.rs
           - system/Patient.r
+          - system/Condition.r
+          - system/Encounter.r
+          - system/Observation.r
+          - system/MedicationDispense.r
+          - system/ExplanationOfBenefit.r
+      - client-id: northwind-mutual
+        client-secret-hash: ${PAYER_NORTHWIND_MUTUAL_CLIENT_SECRET_HASH:$2a$10$QSgvxvg3hlzabONyf.A/Y.h5W57V2lapwvDWTWbXU5uykYBZJUPjG}
+        scopes:
+          - system/Patient.r
+          - system/Coverage.r
           - system/Condition.r
           - system/Encounter.r
           - system/Observation.r

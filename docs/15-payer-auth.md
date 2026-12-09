@@ -95,6 +95,24 @@ deployment supplies its own client registration and keeps the backing HAPI
 store internal. The bearer at each polling and file URL must identify the same
 provider client and still authorize the exported resource types.
 
+### Payer-to-Payer
+
+A partner payer is an OAuth client plus a registration under
+`payer.payer-to-payer.clients` that maps the client ID to the payer
+identifier (`payer-identifier-system`, `payer-identifier`) its member consents
+name as recipient. `Patient/$member-match` and the `Patient/$export`,
+`$export-status` and `$export-file` operations need `system/Patient.r`, and
+the payer-api rejects every client without a registration with 403, including
+clinic-api. The export also needs read scope for each exported type.
+Patient-access reads and searches still require a member token, so these
+system scopes give the partner no REST access to member records.
+
+The dev registration binds `northwind-mutual` / `dev-only-northwind-mutual-client-secret`
+(hash replaceable with `PAYER_NORTHWIND_MUTUAL_CLIENT_SECRET_HASH`) to
+Northwind Mutual (`http://northwind-mutual.example/fhir/identifier/payer-id|NWM01`).
+The export contains only members whose stored consent names that payer, and
+the payer rechecks the consent at every poll and download.
+
 ### CDS Hooks
 
 `/cds-services/**` has its own filter chain, with the same `OperationOutcome` errors as `/fhir/**` (`FhirSecurityErrorHandler`):
@@ -109,7 +127,8 @@ provider client and still authorize the exported resource types.
 |---|---|---|
 | `payer.auth.jwt-secret` | `${PAYER_JWT_SECRET:}`, so startup fails without it | dev default |
 | `payer.auth.users` | none | `reviewer` / `Reviewer#2026` (`UM_REVIEWER`), `payeradmin` / `PayerAdmin#2026` (`PAYER_ADMIN`) |
-| `payer.auth.clients` | none | `clinic-api` / `dev-only-clinic-api-client-secret` with `system/Claim.c`, `system/Claim.r`, `system/Coverage.r` (CRD hooks), `system/Questionnaire.r`; member grant enabled; the hash can be replaced with `PAYER_CLINIC_API_CLIENT_SECRET_HASH` |
+| `payer.auth.clients` | none | `clinic-api` / `dev-only-clinic-api-client-secret` with `system/Claim.c`, `system/Claim.r`, `system/Coverage.r` (CRD hooks), `system/Questionnaire.r`; member grant enabled; the hash can be replaced with `PAYER_CLINIC_API_CLIENT_SECRET_HASH`. `northwind-mutual` / `dev-only-northwind-mutual-client-secret` with `system/Patient.r` and the PDex read scopes |
+| `payer.payer-to-payer.clients` | none | `northwind-mutual` → Northwind Mutual's payer identifier `NWM01` |
 
 `/actuator/health`, `/actuator/info` and `/actuator/prometheus` are public, like clinic-api. Nothing logs tokens, secrets or member data (NFR-SEC-6).
 
@@ -124,6 +143,7 @@ provider client and still authorize the exported resource types.
 | `CdsHooksInteropTest` | public discovery; hook calls without a token (401), without `system/Coverage.r` or with a member token (403), as `OperationOutcome`s |
 | `AuthorizationMatrixTest` | every JSON endpoint and interop operation × anonymous, both staff roles, clinic-api, a system reader and two members |
 | `QuestionnairePackageInteropTest` | `$questionnaire-package` over real HTTP: the golden package for clinic-api, 400s for bad input, 403 for a member token |
+| `PayerToPayerInteropTest`, `MemberMatchServiceTest` | `Patient/$member-match` over real HTTP: the golden match for the registered partner, 422 without consent or with a consent that cannot be complied with, 403 for clinic-api and member tokens; the export holds only consented members and drops restricted resources under a `#regular` consent |
 | `ClaimSubmitInteropTest` | `Claim/$submit` over real HTTP: the golden PAS responses for clinic-api, idempotent resubmits, 422 `OperationOutcome` for an invalid bundle, 403 for a member token |
 
 The interop rows use test-only providers (`support/TestInteropProviders`) until real ones exist. Each story that adds an endpoint or operation adds its row.

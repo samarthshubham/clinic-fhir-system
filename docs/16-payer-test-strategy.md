@@ -39,6 +39,7 @@ The existing gates still apply, extended to payer-api and payer-app:
    | Feature | Seeds |
    |---|---|
    | `payer-plans.feature` | Praxis Health Plan, two `InsurancePlan`s |
+   | `payer-partners.feature` | Northwind Mutual, the new payer in the Payer-to-Payer demo |
    | `payer-members.feature` | member `Patient` + `Coverage` in the payer HAPI, matching `Coverage` in the provider HAPI |
    | `payer-questionnaires.feature` | DTR Questionnaires, Libraries and ValueSets from `fixtures/davinci/dtr/` |
    | `payer-claims-history.feature` | EOBs, remapped from the Synthea bundles in `clinic-api/seed-data` |
@@ -69,7 +70,7 @@ The [Inferno runbook](../infra/inferno/README.md) identifies which official suit
 | DTR | Context-only retrieval, unresolved source data, referenced ValueSets, current expansions, Questionnaire must-support examples and `$log-questionnaire-errors` need conformance updates. | [#182](https://github.com/samarthshubham/clinic-fhir-system/issues/182) |
 | DTR | CQL evaluation is scheduled for E3-S5. See [ADR 0005](adr/0005-prepopulation-fhirpath-first.md). | [#80](https://github.com/samarthshubham/clinic-fhir-system/issues/80) |
 | PAS | The kit found unresolved Bundle references and invalid fixture fullUrls. The client-managed subscription scenario needs coverage beyond the internal clinic notification path. | [#187](https://github.com/samarthshubham/clinic-fhir-system/issues/187) |
-| PDex | The official payer suite exercises Payer-to-Payer, including the HRex member match operation scheduled for E6-S6. | [#100](https://github.com/samarthshubham/clinic-fhir-system/issues/100) |
+| PDex | The official payer suite runs the HRex member match as the `northwind-mutual` partner. Its consent fixture covers October 2026 to March 2027. Bulk `Group/$multi-member-match` is not on the roadmap. | [#100](https://github.com/samarthshubham/clinic-fhir-system/issues/100) |
 | PDex | Member-scoped Patient search and read pass. Provenance reverse inclusion and synthetic must-support coverage need work. | [#183](https://github.com/samarthshubham/clinic-fhir-system/issues/183) |
 | Plan-Net | Several chained directory searches and seeded must-support examples need verification against Plan-Net 1.2.0. The 1.1.0 suite also reports profile validation failures. | [#186](https://github.com/samarthshubham/clinic-fhir-system/issues/186) |
 | Formulary | Payer metadata needs the server canonical in `CapabilityStatement.instantiates`. The 2.0.1 kit found older-profile validation and example coverage gaps. | [#185](https://github.com/samarthshubham/clinic-fhir-system/issues/185) |

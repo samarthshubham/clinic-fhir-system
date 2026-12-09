@@ -43,6 +43,22 @@ class ProviderExportRequestTest {
         .isInstanceOf(ForbiddenOperationException.class);
   }
 
+  @Test
+  void payerToPayerExportsAcceptOnlyThePayerToPayerType() {
+    var types = ProviderExportRequest.PAYER_TO_PAYER_EXPORTS;
+    assertThat(new ProviderExportRequest(Map.of(), types).exportTypes()).isEqualTo(types);
+    assertThat(
+            new ProviderExportRequest(
+                Map.of("exportType", List.of("hl7.fhir.us.davinci-pdex#payertopayer")), types))
+        .isNotNull();
+    assertThatThrownBy(
+            () ->
+                new ProviderExportRequest(
+                    Map.of("exportType", List.of("hl7.fhir.us.davinci-pdex#provider-download")),
+                    types))
+        .isInstanceOf(InvalidRequestException.class);
+  }
+
   @ParameterizedTest
   @CsvSource({
     "_type, Binary",

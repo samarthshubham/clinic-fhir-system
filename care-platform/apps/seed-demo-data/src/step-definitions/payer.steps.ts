@@ -36,6 +36,24 @@ Given(
 );
 
 Given(
+  'partner payer {string} named {string} with identifier system {string} is in the payer HAPI',
+  PAYER_HAPI_WRITE,
+  async function (
+    this: SeedWorld,
+    organizationId: string,
+    name: string,
+    identifierSystem: string,
+  ) {
+    const result = await apiClient.ensurePayerOrganization({
+      organizationId,
+      name,
+      identifierSystem,
+    });
+    this.log(`Partner payer organization ${result.id} (${name})`);
+  },
+);
+
+Given(
   'the payer offers these insurance plans:',
   PAYER_HAPI_WRITE,
   async function (this: SeedWorld, dataTable: DataTable) {

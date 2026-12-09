@@ -54,9 +54,49 @@ lists job URLs, content types and scopes.
 
 ## Payer-to-Payer
 
-Consent-aware HRex `Patient/$member-match` and subsequent member-scoped
-payer export are the scope of E6-S6. The current HRex collection retrieves
-the shared Coverage profile from the payer HAPI. The
-[conformance gap table](16-payer-test-strategy.md#4-known-conformance-gaps)
-also covers Patient Access findings from the released Inferno suite.
-[Payer-to-Payer story](https://github.com/samarthshubham/clinic-fhir-system/issues/100)
+A member who moves to a new health plan can ask it to pull their history from
+Praxis Health Plan. In the demo, **Northwind Mutual** (payer id `NWM01`) is the
+new payer. It is seeded as an Organization in the payer HAPI
+(`payer-partners.feature`) and registered as the `northwind-mutual` OAuth client.
+[PDex Payer-to-Payer](https://hl7.org/fhir/us/davinci-pdex/STU2.2/payertopayerexchange.html) ·
+[HRex member match](https://hl7.org/fhir/us/davinci-hrex/OperationDefinition-member-match.html)
+
+| Step           | Payer endpoint and result                                                                                                                                                                                                                                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Credential     | `POST /oauth/token` with `client_credentials`. The partner needs `system/Patient.r` for the match, plus read scopes for each exported type.                                                                                                                                                                                                  |
+| Match          | `POST /fhir/Patient/$member-match` with the HRex `MemberPatient`, `CoverageToMatch`, `CoverageToLink` and `Consent` parameters. A unique match on the Praxis member id (or subscriber id), birth date, name and gender returns `hrex-parameters-member-match-out`: the `MemberIdentifier` (type `UMB`) and the `MemberId` Patient reference. |
+| Refusal        | No consent, or a consent that cannot be complied with, returns `422` with an `OperationOutcome` and no member data (NFR-SEC-4). No match or several matches also return `422`.                                                                                                                                                               |
+| Consent record | A complied-with consent is stored in the payer HAPI for the matched Patient, with the partner's Organization as recipient. A new match from the same partner replaces it.                                                                                                                                               |
+| Export         | `GET /fhir/Patient/$export` (or `POST` with FHIR Parameters) with `Prefer: respond-async` and optional `exportType=hl7.fhir.us.davinci-pdex#payertopayer`, `_type`, `_since`, `_until` and `patient`. Poll `Patient/$export-status` and download from `Patient/$export-file`, as for Provider Access.                                        |
+
+The consent decides what the partner receives:
+
+- Only members whose stored consent is `active`, names the partner as
+  recipient and covers today's date are exported. The payer rechecks this at
+  every poll and download, so an expired or replaced consent stops the job.
+- The source actor must be Praxis Health Plan (`PHP01`), the recipient the
+  calling partner, the action `disclose` and the policy one of the HRex
+  `#regular` or `#sensitive` URIs.
+- With the `#regular` policy, resources labelled `R` or `V` in the HL7
+  Confidentiality code system are left out of the files.
+- Claims follow the Provider Access projection: provider remittance and
+  member cost-sharing amounts are removed.
+
+Decision: the match token uses `system/Patient.r` and a payer registration
+(`payer.payer-to-payer.clients`) instead of the deprecated mTLS and dynamic
+client registration flow, because PDex 2.2.0 marks mTLS as deprecated and the
+project's auth model is SMART Backend Services ([ADR 0006](adr/0006-payer-auth.md)).
+
+Decision: the stored copy of the consent carries no `hrex-consent`
+`meta.profile`, because the payer HAPI's validator cannot match the
+`policy:hrex` slice on HRex 1.2.0's anchor-URI policy codes. The request's
+Consent is still checked against the profile rules listed above, and the
+golden request passes `ig-validate`.
+
+Decision: the member-scoped export is `Patient/$export` restricted to consented
+members, because PDex 2.2.0 lists bulk `Patient/$export` as a retrieval method
+after a single member match and [ADR 0003](adr/0003-reuse-hapi-features.md)
+reuses the HAPI bulk export.
+
+The [HRex collection](../payer-api/integration-tests/README.md) runs the match
+with and without consent and starts the export.

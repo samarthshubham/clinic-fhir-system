@@ -673,6 +673,176 @@ paths:
         "401": { $ref: "#/components/responses/FhirUnauthorized" }
         "403": { $ref: "#/components/responses/FhirForbidden" }
         "404": { $ref: "#/components/responses/FhirNotFound" }
+  /fhir/Patient/$member-match:
+    post:
+      tags: [Payer-to-Payer]
+      summary: Match a member for a new payer
+      description:
+        Requires system/Patient.r and a Payer-to-Payer registration. Send HRex member-match-in Parameters with
+        MemberPatient, CoverageToMatch, CoverageToLink and the member's Consent. A unique match returns the
+        MemberIdentifier and MemberId and records the consent. A missing consent, a consent that cannot be
+        complied with, or no unique match returns 422 without member data.
+      security: [{ SystemBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema: { $ref: "#/components/schemas/Parameters" }
+      responses:
+        "200":
+          description: HRex member-match-out Parameters
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/Parameters" }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "422":
+          description: No consent, a consent that cannot be complied with, or no unique member match
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/OperationOutcome" }
+      externalDocs:
+        description: HRex member match
+        url: https://hl7.org/fhir/us/davinci-hrex/OperationDefinition-member-match.html
+  /fhir/Patient/$export:
+    get:
+      tags: [Payer-to-Payer]
+      summary: Start a member-scoped export for a partner payer
+      description:
+        The system token needs read scope for each output resource type and a Payer-to-Payer registration. The
+        export holds only members whose recorded consent names the partner and is current. Restricted resources
+        are left out under a non-sensitive consent.
+      security: [{ SystemBearer: [] }]
+      parameters:
+        - name: Prefer
+          in: header
+          required: true
+          schema: { type: string, enum: [respond-async] }
+        - name: _type
+          in: query
+          description: Comma-separated resource types. Defaults to the caller’s supported read scopes.
+          schema: { type: string }
+        - name: _since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: _until
+          in: query
+          schema: { type: string, format: date-time }
+        - name: _typeFilter
+          in: query
+          schema: { type: array, items: { type: string } }
+        - name: _outputFormat
+          in: query
+          schema: { type: string, default: application/fhir+ndjson }
+        - name: exportType
+          in: query
+          schema: { type: string, enum: ["hl7.fhir.us.davinci-pdex#payertopayer"] }
+        - name: patient
+          in: query
+          description: Patient references to intersect with the consented members.
+          schema: { type: array, items: { type: string } }
+      responses:
+        "202":
+          description: Export accepted
+          headers:
+            Content-Location:
+              description: Payer polling URL
+              schema: { type: string, format: uri }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+    post:
+      tags: [Payer-to-Payer]
+      summary: Start a member-scoped export with FHIR Parameters
+      description: Same rules as the GET form. Send the parameters in a FHIR Parameters body.
+      security: [{ SystemBearer: [] }]
+      parameters:
+        - name: Prefer
+          in: header
+          required: true
+          schema: { type: string, enum: [respond-async] }
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema: { $ref: "#/components/schemas/Parameters" }
+      responses:
+        "202":
+          description: Export accepted
+          headers:
+            Content-Location:
+              description: Payer polling URL
+              schema: { type: string, format: uri }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+      externalDocs:
+        description: PDex Payer-to-Payer
+        url: https://hl7.org/fhir/us/davinci-pdex/STU2.2/payertopayerexchange.html
+  /fhir/Patient/$export-status:
+    parameters:
+      - name: job
+        in: query
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Payer-to-Payer]
+      summary: Poll a Payer-to-Payer export
+      description: Only the partner that started the job can poll it, while the members' consents stay current.
+      security: [{ SystemBearer: [] }]
+      responses:
+        "200":
+          description: Completed export manifest
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportManifest" }
+        "202":
+          description: Export in progress
+          headers:
+            Retry-After:
+              description: Seconds before the next poll
+              schema: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+    delete:
+      tags: [Payer-to-Payer]
+      summary: Cancel a Payer-to-Payer export
+      security: [{ SystemBearer: [] }]
+      responses:
+        "202":
+          description: Cancellation accepted
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+  /fhir/Patient/$export-file:
+    parameters:
+      - name: job
+        in: query
+        required: true
+        schema: { type: string, format: uuid }
+      - name: file
+        in: query
+        required: true
+        schema: { type: string, pattern: "^(?:[0-9]{1,9}|errors)$" }
+    get:
+      tags: [Payer-to-Payer]
+      summary: Download a Payer-to-Payer output file
+      description: Rechecks the partner's scopes and the members' consents before streaming the file.
+      security: [{ SystemBearer: [] }]
+      responses:
+        "200":
+          description: FHIR resources or OperationOutcome entries, one JSON object per line
+          content:
+            application/fhir+ndjson:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
   /fhir/{resourceType}:
     parameters:
       - name: resourceType

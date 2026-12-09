@@ -42,7 +42,9 @@ Each file starts from an example in the published IG package (all CC0-1.0) and i
 | `pdex/provider-attribution-group.json` | `Group/Example-PDex-Provider-Group`, with the Plan-Net clinic and a demo member | hl7.fhir.us.davinci-pdex#2.2.0, hl7.fhir.us.davinci-atr#2.1.0 |
 | `pdex/export-*.ndjson` | Bulk Data output with a Patient, Coverage and the `prior-authorization-eob.json` fixture | Clinic import contract, using local Patient and Coverage as the match anchors |
 | `pdex/provider-opt-out-group.json` | R4 Group used internally for provider sharing opt-outs | hl7.fhir.r4.core#4.0.1 |
-| `pdex/member-match-in.json` | `Parameters/payer-multi-member-match-in` (one member) | hl7.fhir.us.davinci-pdex#2.2.0 |
+| `pdex/member-match-in.json` | `Parameters/payer-multi-member-match-in` (one member), Northwind Mutual's HRex member match request for Ramon Castillo | hl7.fhir.us.davinci-pdex#2.2.0, hl7.fhir.us.davinci-hrex#1.2.0 |
+| `pdex/member-match-in-no-consent.json` | The same request without its Consent. payer-api answers 422 | hl7.fhir.us.davinci-hrex#1.2.0 |
+| `pdex/member-match-out.json` | `Parameters/member-match-out`; payer-api's answer to `member-match-in.json` | hl7.fhir.us.davinci-hrex#1.2.0 |
 | `plan-net/organization-payer.json` | `Organization/Acme` | hl7.fhir.us.davinci-pdex-plan-net#1.2.0 |
 | `plan-net/insurance-plan.json` | `InsurancePlan/AcmeQHPGold` extended to the PayerInsurancePlan profile with a drug benefit and formulary reference | hl7.fhir.us.davinci-pdex-plan-net#1.2.0, hl7.fhir.us.davinci-drug-formulary#2.1.0 |
 | `plan-net/practitioner.json` | `Practitioner/JoeSmith` | hl7.fhir.us.davinci-pdex-plan-net#1.2.0 |

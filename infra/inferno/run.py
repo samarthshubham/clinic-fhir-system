@@ -43,20 +43,23 @@ def fixture(path):
     return json.loads((ROOT / "fixtures/davinci" / path).read_text())
 
 
-def payer_token(**grant):
+CLIENTS = {
+    "clinic-api": ("CLINIC_PAYER_CLIENT_SECRET", "dev-only-clinic-api-client-secret"),
+    "northwind-mutual": ("PAYER_PARTNER_CLIENT_SECRET", "dev-only-northwind-mutual-client-secret"),
+}
+
+
+def payer_token(client="clinic-api", **grant):
+    variable, default = CLIENTS[client]
     return request(
         f"{LOCAL_PAYER}/oauth/token",
-        {
-            "client_id": "clinic-api",
-            "client_secret": os.getenv("CLINIC_PAYER_CLIENT_SECRET", "dev-only-clinic-api-client-secret"),
-            **grant,
-        },
+        {"client_id": client, "client_secret": os.getenv(variable, default), **grant},
         form=True,
     )
 
 
-def credentials(scope):
-    token = payer_token(grant_type="client_credentials", scope=scope)
+def credentials(scope, client="clinic-api"):
+    token = payer_token(client, grant_type="client_credentials", scope=scope)
     return json.dumps({"access_token": token["access_token"]})
 
 
@@ -148,7 +151,7 @@ def runs(kit):
             yield "pdex_workflow_member_match", {
                 "url": FHIR,
                 "member_match_request": json.dumps(member_match),
-                "smart_auth_info": credentials("system/Patient.r"),
+                "smart_auth_info": credentials("system/Patient.r", "northwind-mutual"),
             }
             parameters = {item["name"]: item["resource"] for item in member_match["parameter"]}
             token = payer_token(

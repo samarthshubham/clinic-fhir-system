@@ -30,7 +30,7 @@ curl --fail --retry 60 --retry-all-errors --retry-delay 3 http://127.0.0.1:4567/
 python3 infra/inferno/run.py
 ```
 
-The local report directory is `infra/inferno/reports/`. To test a kit individually, run `python3 infra/inferno/run.py dtr`. To change the per-group timeout, pass `--timeout` in seconds. Payer traffic stays on the Docker host gateway, and the Inferno UI is bound to loopback at [port 4567](http://127.0.0.1:4567/). The runner exchanges the development clinic client's credentials through the local payer token endpoint. Set `CLINIC_PAYER_CLIENT_SECRET` if the dev stack uses a different secret.
+The local report directory is `infra/inferno/reports/`. To test a kit individually, run `python3 infra/inferno/run.py dtr`. To change the per-group timeout, pass `--timeout` in seconds. Payer traffic stays on the Docker host gateway, and the Inferno UI is bound to loopback at [port 4567](http://127.0.0.1:4567/). The runner exchanges the development clinic client's credentials through the local payer token endpoint, and the PDex member match uses the `northwind-mutual` partner payer client. Set `CLINIC_PAYER_CLIENT_SECRET` or `PAYER_PARTNER_CLIENT_SECRET` if the dev stack uses different secrets.
 Validators initialize on demand and use the named FHIR package cache volume. The Java validator uses IPv4 on the Compose bridge, including for public package registries on Docker Desktop. Increase `INFERNO_VALIDATOR_HEAP` only if the validator exits from heap exhaustion. A cold first validation can need extra time to load published guide packages.
 
 The nightly selection exercises these official groups with the repository's synthetic data.

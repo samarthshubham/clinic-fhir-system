@@ -19,12 +19,16 @@ import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.StringType;
 
-public record ProviderExportRequest(Map<String, List<String>> values) {
+public record ProviderExportRequest(Map<String, List<String>> values, List<String> exportTypes) {
   private static final Set<String> PARAMS =
       Set.of("_type", "_since", "_until", "_typeFilter", "_outputFormat", "exportType", "patient");
   private static final Set<String> FORMATS =
       Set.of("application/fhir+ndjson", "application/ndjson", "ndjson");
   private static final String EXPORT_PREFIX = "hl7.fhir.us.davinci-pdex#provider-";
+  public static final List<String> PROVIDER_EXPORTS =
+      List.of(EXPORT_PREFIX + "download", EXPORT_PREFIX + "delta", EXPORT_PREFIX + "snapshot");
+  public static final List<String> PAYER_TO_PAYER_EXPORTS =
+      List.of("hl7.fhir.us.davinci-pdex#payertopayer");
   private static final List<String> AVAILABLE_TYPES =
       List.of(
           "Condition",
@@ -35,8 +39,13 @@ public record ProviderExportRequest(Map<String, List<String>> values) {
           "Observation",
           "Patient");
 
+  public ProviderExportRequest(Map<String, List<String>> values) {
+    this(values, PROVIDER_EXPORTS);
+  }
+
   public ProviderExportRequest {
     values = Map.copyOf(values);
+    exportTypes = List.copyOf(exportTypes);
     values.forEach(
         (key, entries) -> {
           if (!PARAMS.contains(key)
@@ -45,9 +54,8 @@ public record ProviderExportRequest(Map<String, List<String>> values) {
             throw new InvalidRequestException("Unsupported or repeated export parameter");
           }
         });
-    String exportType = one("exportType", EXPORT_PREFIX + "download", values);
-    if (!Set.of(EXPORT_PREFIX + "delta", EXPORT_PREFIX + "download", EXPORT_PREFIX + "snapshot")
-        .contains(exportType)) {
+    String exportType = one("exportType", exportTypes.getFirst(), values);
+    if (!exportTypes.contains(exportType)) {
       throw new InvalidRequestException("Unsupported PDex exportType");
     }
     String since = one("_since", null, values);

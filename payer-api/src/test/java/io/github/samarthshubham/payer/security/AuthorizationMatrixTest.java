@@ -163,6 +163,22 @@ class AuthorizationMatrixTest {
           fhir("DELETE", GROUP + "/$export-status?job=" + EXPORT_ID, null, EnumSet.of(CLINIC_API)),
           fhir(
               "GET", GROUP + "/$export-file?file=0&job=" + EXPORT_ID, null, EnumSet.of(CLINIC_API)),
+          fhir(
+              "POST",
+              "/fhir/Patient/$member-match",
+              EMPTY_PARAMETERS,
+              EnumSet.noneOf(Caller.class)),
+          fhir("GET", "/fhir/Patient/$export", null, EnumSet.noneOf(Caller.class)),
+          fhir(
+              "GET",
+              "/fhir/Patient/$export-status?job=" + EXPORT_ID,
+              null,
+              EnumSet.noneOf(Caller.class)),
+          fhir(
+              "GET",
+              "/fhir/Patient/$export-file?file=0&job=" + EXPORT_ID,
+              null,
+              EnumSet.noneOf(Caller.class)),
           json("GET", "/cds-services", null, null, EVERYONE),
           cdsHook("/cds-services/order-sign-crd", EnumSet.of(CLINIC_API, SYSTEM_READER)),
           cdsHook("/cds-services/order-select-crd", EnumSet.of(CLINIC_API, SYSTEM_READER)));

@@ -110,19 +110,14 @@ public class ProviderAccessProvider implements IResourceProvider {
   }
 
   private void launch(IdType id, RequestDetails request, HttpServletResponse response) {
-    String prefer = Objects.toString(request.getHeader("Prefer"), "");
-    if (Arrays.stream(prefer.split(","))
-        .map(String::strip)
-        .noneMatch("respond-async"::equalsIgnoreCase)) {
-      throw new InvalidRequestException("Provider export requires Prefer: respond-async");
-    }
+    requireAsync(request);
     String groupUrl = groupUrl(id, request);
     String job =
         exports.launch(
             clientId(),
             id.getIdPart(),
             scopes(),
-            new ProviderExportRequest(localPatientReferences(request)),
+            new ProviderExportRequest(localPatientReferences(fhir, request)),
             request.getCompleteUrl());
     response.setHeader("Content-Location", groupUrl + "/" + STATUS + "?job=" + job);
     response.setStatus(202);
@@ -179,8 +174,18 @@ public class ProviderAccessProvider implements IResourceProvider {
     }
   }
 
-  private Map<String, List<String>> localPatientReferences(RequestDetails request) {
-    var values = parameters(request);
+  static void requireAsync(RequestDetails request) {
+    String prefer = Objects.toString(request.getHeader("Prefer"), "");
+    if (Arrays.stream(prefer.split(","))
+        .map(String::strip)
+        .noneMatch("respond-async"::equalsIgnoreCase)) {
+      throw new InvalidRequestException("Bulk export requires Prefer: respond-async");
+    }
+  }
+
+  static Map<String, List<String>> localPatientReferences(
+      FhirContext fhir, RequestDetails request) {
+    var values = parameters(fhir, request);
     String base = request.getFhirServerBase() + "/";
     values.computeIfPresent(
         "patient",
@@ -193,7 +198,7 @@ public class ProviderAccessProvider implements IResourceProvider {
     return values;
   }
 
-  private Map<String, List<String>> parameters(RequestDetails request) {
+  private static Map<String, List<String>> parameters(FhirContext fhir, RequestDetails request) {
     Map<String, List<String>> values = new HashMap<>();
     if (request.getRequestType() == RequestTypeEnum.GET) {
       request.getParameters().forEach((key, entries) -> values.put(key, List.of(entries)));
@@ -230,7 +235,7 @@ public class ProviderAccessProvider implements IResourceProvider {
     }
   }
 
-  private static String query(RequestDetails request, String key, String pattern) {
+  static String query(RequestDetails request, String key, String pattern) {
     String[] values = request.getParameters().get(key);
     if (values == null || values.length != 1 || !values[0].matches(pattern)) {
       throw new InvalidRequestException("Invalid export job or file reference");
@@ -256,7 +261,7 @@ public class ProviderAccessProvider implements IResourceProvider {
     return id;
   }
 
-  private static List<SmartScope> scopes() {
+  static List<SmartScope> scopes() {
     return SmartScope.parseAll(
         ScopeInterceptor.currentToken().getClaimAsString(JwtConfig.SCOPE_CLAIM));
   }
