@@ -463,7 +463,7 @@ class DtrServiceTest {
   }
 
   private static DtrPackage packageOf(Questionnaire questionnaire) {
-    return new DtrPackage(questionnaire, null, List.of());
+    return new DtrPackage(questionnaire, null, List.of(), List.of());
   }
 
   private QuestionnaireResponse savedResponse(String id, String orderId) {

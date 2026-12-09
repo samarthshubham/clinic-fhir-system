@@ -7,6 +7,7 @@ import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.Library;
 import org.hl7.fhir.r4.model.Meta;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Questionnaire;
@@ -127,7 +128,8 @@ public class DtrClient {
     return new DtrPackage(
         questionnaire,
         first(resources, QuestionnaireResponse.class).orElse(null),
-        resources.stream().filter(ValueSet.class::isInstance).map(ValueSet.class::cast).toList());
+        resources.stream().filter(ValueSet.class::isInstance).map(ValueSet.class::cast).toList(),
+        resources.stream().filter(Library.class::isInstance).map(Library.class::cast).toList());
   }
 
   private static <T extends Resource> Optional<T> first(List<Resource> resources, Class<T> type) {
