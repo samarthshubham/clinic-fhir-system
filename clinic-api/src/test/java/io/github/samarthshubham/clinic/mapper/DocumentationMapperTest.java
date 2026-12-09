@@ -104,7 +104,7 @@ class DocumentationMapperTest {
 
   @Test
   void anUnknownValueSetGivesNoOptions() {
-    DtrPackage withoutValueSets = new DtrPackage(mri.questionnaire(), null, List.of());
+    DtrPackage withoutValueSets = new DtrPackage(mri.questionnaire(), null, List.of(), List.of());
 
     DocumentationResponse form =
         mapper.toResponse("sr1", withoutValueSets, DtrFixtures.mriPrefilled());
@@ -120,7 +120,7 @@ class DocumentationMapperTest {
             "p1",
             "cov1",
             "pr1",
-            new DtrPackage(mri.questionnaire().setVersion("1.0.0"), null, List.of()),
+            new DtrPackage(mri.questionnaire().setVersion("1.0.0"), null, List.of(), List.of()),
             QuestionnaireResponseStatus.INPROGRESS,
             Date.from(Instant.parse("2026-11-19T10:00:00Z")));
 

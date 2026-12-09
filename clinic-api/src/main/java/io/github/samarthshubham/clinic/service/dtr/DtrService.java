@@ -226,8 +226,7 @@ public class DtrService {
   private QuestionnaireResponse current(Form form) {
     return form.saved() != null
         ? form.saved()
-        : prepopulationService.prepopulate(
-            form.questionnairePackage().questionnaire(), form.patientId());
+        : prepopulationService.prepopulate(form.questionnairePackage(), form.patientId());
   }
 
   public QuestionnaireResponse findSavedResponse(String serviceRequestId, String patientId) {

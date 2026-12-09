@@ -9,11 +9,10 @@ import static org.mockito.Mockito.when;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.server.exceptions.InternalErrorException;
+import io.github.samarthshubham.clinic.client.DtrPackage;
 import io.github.samarthshubham.clinic.exception.ResourceNotFoundException;
 import io.github.samarthshubham.clinic.service.PatientService;
 import io.github.samarthshubham.clinic.support.FhirClientStub;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import org.hl7.fhir.r4.model.CodeType;
@@ -63,13 +62,15 @@ class DtrPrepopulationServiceTest {
   private final PatientService patientService = mock(PatientService.class);
   private final DtrPrepopulationService service =
       new DtrPrepopulationService(
-          patientService, new DtrExpressionEvaluator(FhirContext.forR4Cached(), fhir.client()));
+          patientService,
+          new DtrExpressionEvaluator(FhirContext.forR4Cached(), fhir.client()),
+          new DtrCqlEvaluator(FhirContext.forR4Cached()));
 
   @Test
   void mriLumbarSpineIsPrefilledFromTheChartAndMatchesTheGoldenResponse() {
     givenSandrasChart();
 
-    QuestionnaireResponse response = service.prepopulate(mriQuestionnaire(), PATIENT_ID);
+    QuestionnaireResponse response = service.prepopulate(DtrFixtures.mriPackage(), PATIENT_ID);
 
     assertMatchesGolden(response, "dtr/qr-mri-prefilled.json");
     List<QuestionnaireResponseItemComponent> questions = questions(response.getItem());
@@ -90,11 +91,52 @@ class DtrPrepopulationServiceTest {
   }
 
   @Test
+  void mriCqlAnswersMatchTheFhirPathAnswers() {
+    givenSandrasChart();
+    DtrPackage cql = DtrFixtures.mriPackage();
+    DtrPackage fhirPath = DtrFixtures.mriPackage();
+    Questionnaire questionnaire = fhirPath.questionnaire();
+    questionnaire.addExtension(
+        DtrPrepopulationService.VARIABLE,
+        new Expression()
+            .setName("lumbarCondition")
+            .setLanguage(DtrExpressionEvaluator.FHIRPATH)
+            .setExpression(
+                "%conditions.entry.resource.where(code.coding.where(code in "
+                    + "('279039007' | '128196005' | '23056005' | '18347007' | '202708005' | '192970008'))"
+                    + ".exists()).first()"));
+    questionnaire
+        .getItem()
+        .get(1)
+        .getItem()
+        .forEach(
+            question -> {
+              if (question.getLinkId().equals("primary-diagnosis")) {
+                setInitialExpression(question, "%lumbarCondition.code.text");
+              } else if (question.getLinkId().equals("symptom-onset-date")) {
+                setInitialExpression(question, "%lumbarCondition.onset");
+              }
+            });
+
+    QuestionnaireResponse cqlResponse = service.prepopulate(cql, PATIENT_ID);
+    QuestionnaireResponse fhirPathResponse = service.prepopulate(fhirPath, PATIENT_ID);
+
+    assertThat(cqlResponse.equalsDeep(fhirPathResponse)).isTrue();
+  }
+
+  private static void setInitialExpression(QuestionnaireItemComponent question, String fhirPath) {
+    question
+        .getExtensionByUrl(DtrPrepopulationService.INITIAL_EXPRESSION)
+        .setValue(
+            new Expression().setLanguage(DtrExpressionEvaluator.FHIRPATH).setExpression(fhirPath));
+  }
+
+  @Test
   void aFailedQueryLeavesTheItemsThatNeedItEmptyAndLogsNoPhi(CapturedOutput output) {
     givenSandrasChart();
     fhir.givenSearchByUrlFails(REPORTS, new InternalErrorException("Sandra Okafor 1980-02-19"));
 
-    QuestionnaireResponse response = service.prepopulate(mriQuestionnaire(), PATIENT_ID);
+    QuestionnaireResponse response = service.prepopulate(DtrFixtures.mriPackage(), PATIENT_ID);
 
     assertThat(answered(response))
         .contains("primary-diagnosis", "conservative-therapy-weeks")
@@ -114,7 +156,8 @@ class DtrPrepopulationServiceTest {
             question("broken", QuestionnaireItemType.STRING, "%patient.name.given.foo("),
             question("family", QuestionnaireItemType.STRING, "%patient.name.family"));
 
-    QuestionnaireResponse response = service.prepopulate(questionnaire, PATIENT_ID);
+    QuestionnaireResponse response =
+        service.prepopulate(new DtrPackage(questionnaire, null, List.of(), List.of()), PATIENT_ID);
 
     assertThat(answered(response)).containsExactly("family");
     assertThat(output)
@@ -128,7 +171,8 @@ class DtrPrepopulationServiceTest {
     Questionnaire questionnaire =
         questionnaire(question("age", QuestionnaireItemType.INTEGER, "%patient.name.family"));
 
-    QuestionnaireResponse response = service.prepopulate(questionnaire, PATIENT_ID);
+    QuestionnaireResponse response =
+        service.prepopulate(new DtrPackage(questionnaire, null, List.of(), List.of()), PATIENT_ID);
 
     assertThat(answered(response)).isEmpty();
     assertThat(output).contains("linkId age").contains("IllegalArgumentException");
@@ -145,7 +189,8 @@ class DtrPrepopulationServiceTest {
     Questionnaire questionnaire =
         questionnaire(group, question("outside", QuestionnaireItemType.STRING, "%family"));
 
-    QuestionnaireResponse response = service.prepopulate(questionnaire, PATIENT_ID);
+    QuestionnaireResponse response =
+        service.prepopulate(new DtrPackage(questionnaire, null, List.of(), List.of()), PATIENT_ID);
 
     assertThat(answered(response)).containsExactly("inside");
   }
@@ -166,7 +211,8 @@ class DtrPrepopulationServiceTest {
             family, linkId, question("form", QuestionnaireItemType.STRING, "%questionnaire.id"));
     questionnaire.addExtension(DtrPrepopulationService.VARIABLE, fhirPath(name, expression));
 
-    QuestionnaireResponse response = service.prepopulate(questionnaire, PATIENT_ID);
+    QuestionnaireResponse response =
+        service.prepopulate(new DtrPackage(questionnaire, null, List.of(), List.of()), PATIENT_ID);
 
     assertThat(questions(response.getItem()))
         .map(item -> item.getAnswerFirstRep().getValue().primitiveValue())
@@ -181,7 +227,8 @@ class DtrPrepopulationServiceTest {
         questionnaire(question("family", QuestionnaireItemType.STRING, "%patient.name.family"));
     questionnaire.getExtension().clear();
 
-    QuestionnaireResponse response = service.prepopulate(questionnaire, PATIENT_ID);
+    QuestionnaireResponse response =
+        service.prepopulate(new DtrPackage(questionnaire, null, List.of(), List.of()), PATIENT_ID);
 
     assertThat(answered(response)).isEmpty();
     assertThat(response.getSubject().getReference()).isEqualTo("Patient/" + PATIENT_ID);
@@ -192,7 +239,7 @@ class DtrPrepopulationServiceTest {
     when(patientService.findPatient("nobody"))
         .thenThrow(new ResourceNotFoundException("Patient", "nobody"));
 
-    assertThatThrownBy(() -> service.prepopulate(mriQuestionnaire(), "nobody"))
+    assertThatThrownBy(() -> service.prepopulate(DtrFixtures.mriPackage(), "nobody"))
         .isInstanceOf(ResourceNotFoundException.class);
   }
 
@@ -275,6 +322,7 @@ class DtrPrepopulationServiceTest {
 
   private static Condition condition(String code, String display, String onset) {
     Condition condition = new Condition();
+    condition.setId("condition-" + code);
     condition.setSubject(new Reference("Patient/" + PATIENT_ID));
     condition.setCode(new CodeableConcept().addCoding(new Coding().setCode(code)).setText(display));
     condition.setOnset(new DateTimeType(onset));
@@ -303,16 +351,6 @@ class DtrPrepopulationServiceTest {
     report.setCode(new CodeableConcept().setText(title));
     report.setIssuedElement(new InstantType(issued));
     return report;
-  }
-
-  private static Questionnaire mriQuestionnaire() {
-    try (InputStream in =
-        DtrPrepopulationServiceTest.class.getResourceAsStream(
-            "/fixtures/davinci/dtr/questionnaire-mri-lumbar-spine.json")) {
-      return FhirContext.forR4Cached().newJsonParser().parseResource(Questionnaire.class, in);
-    } catch (IOException e) {
-      throw new IllegalStateException(e);
-    }
   }
 
   private static Questionnaire questionnaire(QuestionnaireItemComponent... items) {

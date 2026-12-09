@@ -1,5 +1,6 @@
 package io.github.samarthshubham.clinic.service.dtr;
 
+import io.github.samarthshubham.clinic.client.DtrPackage;
 import io.github.samarthshubham.clinic.mapper.DocumentationMapper;
 import io.github.samarthshubham.clinic.service.PatientService;
 import java.util.ArrayList;
@@ -47,13 +48,19 @@ public class DtrPrepopulationService {
 
   private final PatientService patientService;
   private final DtrExpressionEvaluator evaluator;
+  private final DtrCqlEvaluator cqlEvaluator;
 
-  public DtrPrepopulationService(PatientService patientService, DtrExpressionEvaluator evaluator) {
+  public DtrPrepopulationService(
+      PatientService patientService,
+      DtrExpressionEvaluator evaluator,
+      DtrCqlEvaluator cqlEvaluator) {
     this.patientService = patientService;
     this.evaluator = evaluator;
+    this.cqlEvaluator = cqlEvaluator;
   }
 
-  public QuestionnaireResponse prepopulate(Questionnaire questionnaire, String patientId) {
+  public QuestionnaireResponse prepopulate(DtrPackage questionnairePackage, String patientId) {
+    Questionnaire questionnaire = questionnairePackage.questionnaire();
     Patient patient = patientService.findPatient(patientId).copy();
     patient.setId(patient.getIdElement().getIdPart());
 
@@ -62,7 +69,7 @@ public class DtrPrepopulationService {
     if (hasPatientLaunchContext(questionnaire)) {
       scope.put("patient", List.of(patient));
     }
-    Evaluation evaluation = new Evaluation(questionnaire.getIdElement().getIdPart());
+    Evaluation evaluation = new Evaluation(questionnairePackage);
     evaluation.addVariables(questionnaire, scope, null);
 
     QuestionnaireResponse response = new QuestionnaireResponse();
@@ -85,10 +92,16 @@ public class DtrPrepopulationService {
 
   private final class Evaluation {
 
-    private final String questionnaireId;
+    private final DtrPackage questionnairePackage;
 
-    Evaluation(String questionnaireId) {
-      this.questionnaireId = questionnaireId;
+    Evaluation(DtrPackage questionnairePackage) {
+      this.questionnairePackage = questionnairePackage;
+    }
+
+    private List<Base> evaluate(Expression expression, Map<String, List<Base>> scope) {
+      return DtrCqlEvaluator.CQL_IDENTIFIER.equals(expression.getLanguage())
+          ? cqlEvaluator.evaluate(questionnairePackage, expression, scope)
+          : evaluator.evaluate(expression, scope);
     }
 
     void addVariables(DomainResource owner, Map<String, List<Base>> scope, String linkId) {
@@ -109,7 +122,7 @@ public class DtrPrepopulationService {
           continue;
         }
         try {
-          scope.put(expression.getName(), evaluator.evaluate(expression, scope));
+          scope.put(expression.getName(), evaluate(expression, scope));
         } catch (RuntimeException e) {
           scope.put(expression.getName(), List.of());
           logFailure("variable " + expression.getName(), linkId, e);
@@ -149,7 +162,7 @@ public class DtrPrepopulationService {
         return List.of();
       }
       try {
-        List<Base> results = evaluator.evaluate(expression, scope);
+        List<Base> results = evaluate(expression, scope);
         List<Base> used = question.getRepeats() ? results : results.stream().limit(1).toList();
         List<QuestionnaireResponseItemAnswerComponent> answers = new ArrayList<>();
         for (Base result : used) {
@@ -166,7 +179,7 @@ public class DtrPrepopulationService {
       log.warn(
           "DTR prepopulation: {} failed (questionnaire {}, linkId {}): {}",
           what,
-          questionnaireId,
+          questionnairePackage.questionnaire().getIdElement().getIdPart(),
           linkId,
           e.getClass().getSimpleName());
     }

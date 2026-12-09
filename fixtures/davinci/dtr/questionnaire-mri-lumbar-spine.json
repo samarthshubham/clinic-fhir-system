@@ -75,14 +75,6 @@
     {
       "url": "http://hl7.org/fhir/StructureDefinition/variable",
       "valueExpression": {
-        "name": "lumbarCondition",
-        "language": "text/fhirpath",
-        "expression": "%conditions.entry.resource.where(code.coding.where(code in ('279039007' | '128196005' | '23056005' | '18347007' | '202708005' | '192970008')).exists()).first()"
-      }
-    },
-    {
-      "url": "http://hl7.org/fhir/StructureDefinition/variable",
-      "valueExpression": {
         "name": "nsaids",
         "language": "text/fhirpath",
         "expression": "%medications.entry.resource.where(medication.text.lower().matches('naproxen|ibuprofen|diclofenac|meloxicam|celecoxib'))"
@@ -152,8 +144,8 @@
             {
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
-                "language": "text/fhirpath",
-                "expression": "%lumbarCondition.code.text"
+                "language": "text/cql-identifier",
+                "expression": "Primary Diagnosis"
               }
             }
           ],
@@ -168,8 +160,8 @@
             {
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
-                "language": "text/fhirpath",
-                "expression": "%lumbarCondition.onset"
+                "language": "text/cql-identifier",
+                "expression": "Symptom Onset"
               }
             }
           ],

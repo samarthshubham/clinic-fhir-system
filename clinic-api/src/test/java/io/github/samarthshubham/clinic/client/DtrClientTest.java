@@ -65,7 +65,7 @@ class DtrClientTest {
   }
 
   @Test
-  void returnsTheQuestionnaireResponseAndValueSetsOfTheFirstPackage() {
+  void returnsTheQuestionnaireResponseLibrariesAndValueSetsOfTheFirstPackage() {
     expectToken();
     server
         .expect(once(), requestTo(PACKAGE_URL))
@@ -87,6 +87,10 @@ class DtrClientTest {
                       "http://praxishealthplan.example/fhir/Questionnaire/continuous-glucose-monitor");
               assertThat(questionnairePackage.response().getStatus().toCode())
                   .isEqualTo("in-progress");
+              assertThat(questionnairePackage.libraries())
+                  .singleElement()
+                  .satisfies(
+                      library -> assertThat(library.getContentFirstRep().getData()).isNotEmpty());
               assertThat(questionnairePackage.valueSets())
                   .singleElement()
                   .satisfies(
