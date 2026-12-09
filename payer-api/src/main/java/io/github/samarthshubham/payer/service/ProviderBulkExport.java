@@ -27,6 +27,9 @@ import org.springframework.stereotype.Service;
 public class ProviderBulkExport {
   private static final int MAX_JOBS = 256;
   private static final Duration RETENTION = Duration.ofHours(24);
+  private static final String CONFIDENTIALITY =
+      "http://terminology.hl7.org/CodeSystem/v3-Confidentiality";
+  private static final Set<String> RESTRICTED = Set.of("R", "V");
   private final ProviderAttribution attribution;
   private final HapiBulkExportClient hapi;
   private final AuditEventService audits;
@@ -61,14 +64,23 @@ public class ProviderBulkExport {
       List<SmartScope> scopes,
       ProviderExportRequest request,
       String publicRequest) {
-    var cohort = request.cohort(ProviderAttribution.members(group(clientId, groupId)));
+    return launch(clientId, groupCohort(clientId, groupId), scopes, request, publicRequest);
+  }
+
+  public String launch(
+      String clientId,
+      ExportCohort authorized,
+      List<SmartScope> scopes,
+      ProviderExportRequest request,
+      String publicRequest) {
+    var cohort = request.cohort(authorized.members());
     List<String> types = request.types(scopes);
     var parameters = request.upstream(cohort, types);
     String id = UUID.randomUUID().toString();
     Job job =
         new Job(
             clientId,
-            groupId,
+            authorized.key(),
             publicRequest,
             Set.copyOf(cohort),
             types,
@@ -85,7 +97,8 @@ public class ProviderBulkExport {
       // Freeze the authorized patients in the job input. The HAPI Group job would
       // resolve its mutable membership asynchronously after this check.
       job.upstreamId = cohort.isEmpty() ? null : hapi.launch(parameters);
-      audits.record(new InteropAudit("Group/$export", id, clientId, 202, List.copyOf(cohort)));
+      audits.record(
+          new InteropAudit(authorized.interaction(), id, clientId, 202, List.copyOf(cohort)));
       return id;
     } catch (RuntimeException e) {
       jobs.remove(id, job);
@@ -95,7 +108,16 @@ public class ProviderBulkExport {
 
   public Status status(
       String clientId, String groupId, List<SmartScope> scopes, String id, String fileUrl) {
-    Job job = authorizedJob(clientId, groupId, scopes, id);
+    return status(clientId, groupCohort(clientId, groupId), scopes, id, fileUrl);
+  }
+
+  public Status status(
+      String clientId,
+      ExportCohort authorized,
+      List<SmartScope> scopes,
+      String id,
+      String fileUrl) {
+    Job job = authorizedJob(clientId, authorized, scopes, id);
     var progress =
         job.upstreamId == null
             ? new HapiBulkExportClient.Progress(job.started, List.of(), null)
@@ -126,7 +148,11 @@ public class ProviderBulkExport {
   }
 
   public void cancel(String clientId, String groupId, List<SmartScope> scopes, String id) {
-    Job job = authorizedJob(clientId, groupId, scopes, id);
+    cancel(clientId, groupCohort(clientId, groupId), scopes, id);
+  }
+
+  public void cancel(String clientId, ExportCohort authorized, List<SmartScope> scopes, String id) {
+    Job job = authorizedJob(clientId, authorized, scopes, id);
     if (job.upstreamId != null) {
       hapi.cancel(job.upstreamId);
     }
@@ -136,7 +162,17 @@ public class ProviderBulkExport {
   public void downloadErrors(
       String clientId, String groupId, List<SmartScope> scopes, String id, OutputStream output)
       throws IOException {
-    Job job = authorizedJob(clientId, groupId, scopes, id);
+    downloadErrors(clientId, groupCohort(clientId, groupId), scopes, id, output);
+  }
+
+  public void downloadErrors(
+      String clientId,
+      ExportCohort authorized,
+      List<SmartScope> scopes,
+      String id,
+      OutputStream output)
+      throws IOException {
+    Job job = authorizedJob(clientId, authorized, scopes, id);
     if (job.rejectedPatients == 0) {
       throw missing();
     }
@@ -162,7 +198,18 @@ public class ProviderBulkExport {
       int index,
       OutputStream output)
       throws IOException {
-    Job job = authorizedJob(clientId, groupId, scopes, id);
+    download(clientId, groupCohort(clientId, groupId), scopes, id, index, output);
+  }
+
+  public void download(
+      String clientId,
+      ExportCohort authorized,
+      List<SmartScope> scopes,
+      String id,
+      int index,
+      OutputStream output)
+      throws IOException {
+    Job job = authorizedJob(clientId, authorized, scopes, id);
     var files = job.files;
     if (index < 0 || index >= files.size()) {
       throw missing();
@@ -180,7 +227,8 @@ public class ProviderBulkExport {
         if (subject == null || subject.isBlank()) {
           throw HapiBulkExportClient.unavailable();
         }
-        if (!job.members.contains(subject)) {
+        if (!job.members.contains(subject)
+            || (authorized.nonSensitiveOnly().contains(subject) && sensitive(resource))) {
           continue;
         }
         if ("ExplanationOfBenefit".equals(file.type()) && !ProviderClaimExport.project(resource)) {
@@ -192,16 +240,25 @@ public class ProviderBulkExport {
     }
   }
 
-  private Job authorizedJob(String clientId, String groupId, List<SmartScope> scopes, String id) {
+  private ExportCohort groupCohort(String clientId, String groupId) {
+    return new ExportCohort(
+        "Group/" + groupId,
+        "Group/$export",
+        ProviderAttribution.members(group(clientId, groupId)),
+        Set.of());
+  }
+
+  private Job authorizedJob(
+      String clientId, ExportCohort authorized, List<SmartScope> scopes, String id) {
     Job job = jobs.get(id);
     if (job == null
         || expired(job)
         || !job.clientId.equals(clientId)
-        || !job.groupId.equals(groupId)) {
+        || !job.cohortKey.equals(authorized.key())) {
       throw missing();
     }
     if (job.types.stream().anyMatch(type -> !ProviderExportRequest.canRead(scopes, type))
-        || !ProviderAttribution.members(group(clientId, groupId)).containsAll(job.members)) {
+        || !authorized.members().containsAll(job.members)) {
       throw new ForbiddenOperationException("Export authorization has changed");
     }
     return job;
@@ -213,6 +270,16 @@ public class ProviderBulkExport {
 
   private static ResourceNotFoundException missing() {
     return new ResourceNotFoundException("Export job or file is unavailable");
+  }
+
+  private static boolean sensitive(ObjectNode resource) {
+    for (var label : resource.path("meta").path("security")) {
+      if (CONFIDENTIALITY.equals(label.path("system").asText())
+          && RESTRICTED.contains(label.path("code").asText())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static String subject(ObjectNode resource, String type) {
@@ -233,7 +300,7 @@ public class ProviderBulkExport {
 
   private static final class Job {
     private final String clientId;
-    private final String groupId;
+    private final String cohortKey;
     private final String request;
     private final Set<String> members;
     private final List<String> types;
@@ -244,14 +311,14 @@ public class ProviderBulkExport {
 
     private Job(
         String clientId,
-        String groupId,
+        String cohortKey,
         String request,
         Set<String> members,
         List<String> types,
         Instant started,
         long rejectedPatients) {
       this.clientId = clientId;
-      this.groupId = groupId;
+      this.cohortKey = cohortKey;
       this.request = request;
       this.members = members;
       this.types = types;

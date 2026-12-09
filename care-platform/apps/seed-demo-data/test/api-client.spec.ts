@@ -469,6 +469,34 @@ describe('payer HAPI conditional creates', () => {
     });
   });
 
+  it('creates a partner payer under its own identifier system', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'org2' }));
+
+    await apiClient.ensurePayerOrganization({
+      organizationId: 'NWM01',
+      name: 'Northwind Mutual',
+      identifierSystem:
+        'http://northwind-mutual.example/fhir/identifier/payer-id',
+    });
+
+    const { headers, body } = sent();
+    expect(headers['If-None-Exist']).toBe(
+      ifNoneExist(
+        'http://northwind-mutual.example/fhir/identifier/payer-id',
+        'NWM01',
+      ),
+    );
+    expect(body).toMatchObject({
+      identifier: [
+        {
+          system: 'http://northwind-mutual.example/fhir/identifier/payer-id',
+          value: 'NWM01',
+        },
+      ],
+      name: 'Northwind Mutual',
+    });
+  });
+
   it('creates an insurance plan owned and administered by the payer', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'ip1' }));
 

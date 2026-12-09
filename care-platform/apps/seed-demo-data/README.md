@@ -91,11 +91,12 @@ The clinic organization (`seed-default-org`) has a fictional work phone number f
 
 ### Payer data (`src/features/payer/`)
 
-`cucumber.json` runs the payer features after the patient profiles: plans, members, terminology, questionnaires, formulary, directory, claims history, then prior authorizations:
+`cucumber.json` runs the payer features after the patient profiles: plans, partner payers, members, terminology, questionnaires, formulary, directory, claims history, then prior authorizations:
 
 | Feature                        | Seeds                                                                                                                                                                                                                                                                               |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `payer-plans.feature`          | Praxis Health Plan (`Organization`) and two `InsurancePlan`s, Praxis Gold PPO and Praxis Silver HMO, in the payer HAPI                                                                                                                                                              |
+| `payer-partners.feature` | Northwind Mutual (`Organization`, payer id `NWM01`), the new payer in the Payer-to-Payer member match demo |
 | `payer-members.feature`        | for each of the 8 profiles: the provider `Coverage` (through clinic-api), and a member `Patient` + `Coverage` in the payer HAPI. Aisha Chen's payer `Coverage` is `cancelled` while her provider `Coverage` stays `active`, so CRD answers "Coverage could not be verified" for her |
 | `payer-terminology.feature`    | CPT, HCPCS, ICD-10-CM, X12, NUCC provider taxonomy, RxNorm and LOINC demo fragments, plus complete THO and DTR CodeSystems from `terminology/codesystems/`                                                                                                                          |
 | `payer-questionnaires.feature` | the DTR `Questionnaire`s, CQL `Library`s and `ValueSet`s from `fixtures/davinci/dtr/` (MRI lumbar spine, polysomnography, CGM, echocardiogram), PUT under their fixed ids; then checks that payer-api's `$questionnaire-package` returns the right form for each order code         |

@@ -1,0 +1,34 @@
+{
+  "resourceType": "Parameters",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/us/davinci-hrex/StructureDefinition/hrex-parameters-member-match-out"
+    ]
+  },
+  "parameter": [
+    {
+      "name": "MemberIdentifier",
+      "valueIdentifier": {
+        "type": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/us/davinci-hrex/CodeSystem/hrex-temp",
+              "code": "UMB"
+            }
+          ]
+        },
+        "system": "http://praxishealthplan.example/fhir/identifier/member-id",
+        "value": "PHP-10002",
+        "assigner": {
+          "display": "Praxis Health Plan"
+        }
+      }
+    },
+    {
+      "name": "MemberId",
+      "valueReference": {
+        "reference": "Patient/pm-ramon-10002"
+      }
+    }
+  ]
+}

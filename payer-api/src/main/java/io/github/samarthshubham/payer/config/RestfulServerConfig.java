@@ -6,6 +6,7 @@ import io.github.samarthshubham.payer.interop.ClaimSubmitProvider;
 import io.github.samarthshubham.payer.interop.OperationScope;
 import io.github.samarthshubham.payer.interop.PatientAccessCatalog;
 import io.github.samarthshubham.payer.interop.PayerFhirServer;
+import io.github.samarthshubham.payer.interop.PayerToPayerProvider;
 import io.github.samarthshubham.payer.interop.ProviderAccessProvider;
 import io.github.samarthshubham.payer.interop.PublicPayerCatalog;
 import io.github.samarthshubham.payer.interop.QuestionnairePackageProvider;
@@ -88,6 +89,30 @@ public class RestfulServerConfig {
 
   private static OperationScope providerOperation(String name) {
     return new OperationScope(name, "Group", SmartPermission.READ, true);
+  }
+
+  @Bean
+  OperationScope memberMatchScope() {
+    return payerToPayerOperation(PayerToPayerProvider.MEMBER_MATCH);
+  }
+
+  @Bean
+  OperationScope patientExportScope() {
+    return payerToPayerOperation(ProviderAccessProvider.EXPORT);
+  }
+
+  @Bean
+  OperationScope patientExportStatusScope() {
+    return payerToPayerOperation(ProviderAccessProvider.STATUS);
+  }
+
+  @Bean
+  OperationScope patientExportFileScope() {
+    return payerToPayerOperation(ProviderAccessProvider.FILE);
+  }
+
+  private static OperationScope payerToPayerOperation(String name) {
+    return new OperationScope(name, "Patient", SmartPermission.READ, true);
   }
 
   @Bean

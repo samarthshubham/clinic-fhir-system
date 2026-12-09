@@ -96,6 +96,7 @@ payer-api/          Payer Spring Boot service (Maven, port 9095), client of the 
                     QuestionnairePackageProvider (DTR Questionnaire/$questionnaire-package, system tokens only),
                     ClaimSubmitProvider (PAS Claim/$submit, system/Claim.c, system tokens only; docs/11 §3 "PAS"),
                     ProviderAccessProvider (PDex/ATR Group and asynchronous HAPI bulk export, registered provider clients),
+                    PayerToPayerProvider (HRex Patient/$member-match with consent, consented Patient/$export; registered partner payers),
                     ScopeInterceptor (SMART scopes + member compartment); auth per docs/15-payer-auth.md
     cdshooks/       CRD over CDS Hooks: GET /cds-services (public), POST /cds-services/{order-sign,order-select,appointment-book,encounter-start,order-dispatch}-crd
                     (system/Coverage.r); CrdHookService, CoverageDecisions, PrefetchResolver (docs/11-payer-architecture.md §3)
@@ -118,7 +119,7 @@ care-platform/      Angular 21 Nx monorepo
     src/features/       patients.feature, marcus-webb.feature, priya-nair.feature, gerald-horton.feature,
                         sandra-okafor.feature, ramon-castillo.feature, aisha-chen.feature,
                         robert-osei.feature, tony-stark.feature, staff-practitioners.feature (user-admin, user-clinician, user-frontdesk),
-                        payer/payer-plans.feature, payer/payer-members.feature,
+                        payer/payer-plans.feature, payer/payer-partners.feature, payer/payer-members.feature,
                         payer/payer-terminology.feature, payer/payer-questionnaires.feature (payer HAPI :8081)
     src/step-definitions/  background.steps.ts, patient.steps.ts, encounter.steps.ts,
                            vitals.steps.ts, clinical.steps.ts, coverage.steps.ts, payer.steps.ts
@@ -706,7 +707,7 @@ color: #334155;
 
 **Seed data:** `apps/seed-demo-data` — 8 idempotent patient profiles, each in its own `.feature` file.
 
-**Payer:** CRD, DTR, PAS and CDex support the prior authorization flow. PDex covers Patient Access, Provider Access and clinic import. Plan-Net and Drug Formulary publish the provider and medication catalogs. See the [test strategy](docs/16-payer-test-strategy.md#4-known-conformance-gaps) for Inferno findings and the [roadmap](docs/roadmap/payer-davinci.md) for follow-ups.
+**Payer:** CRD, DTR, PAS and CDex support the prior authorization flow. PDex covers Patient Access, Provider Access, clinic import and Payer-to-Payer (HRex member match with consent, then a consented export). Plan-Net and Drug Formulary publish the provider and medication catalogs. See the [test strategy](docs/16-payer-test-strategy.md#4-known-conformance-gaps) for Inferno findings and the [roadmap](docs/roadmap/payer-davinci.md) for follow-ups.
 
 **Open items:** CORS config (the apps use the dev-server proxy); `libs/design-system`, `libs/ui`, `libs/shared`.
 

@@ -7,7 +7,7 @@ payer HAPI on port 8081.
 
 | Collection | Example |
 |---|---|
-| HRex | Discover the IG and retrieve its shared Coverage StructureDefinition. The Payer-to-Payer story covers `Patient/$member-match`. |
+| HRex | Discover the IG, retrieve its shared Coverage StructureDefinition, and run `Patient/$member-match` as Northwind Mutual with and without consent before starting the member-scoped export. |
 | CRD | Discover the CDS Hooks services and check an MRI order for prior authorization. |
 | DTR | Retrieve the seeded glucose monitor questionnaire by canonical URL. |
 | PAS | Submit a sleep study authorization, replay the submission, and inquire using the original Claim identifier. |
@@ -21,17 +21,20 @@ payer HAPI on port 8081.
 
 Import `payer-local.postman_environment.json` and the collections. Select the
 environment and set its local `clientSecret` value to the clinic API
+development client secret, and `partnerClientSecret` to the Northwind Mutual
 development client secret. Use the Collection Runner to send requests in
 order. Each authenticated collection requests its own short-lived credential.
 Keep issued credentials out of environment and collection exports.
 
-With Newman, supply the configured development client secret in
-`POSTMAN_DEV_CLIENT_SECRET` and run from this directory.
+With Newman, supply the configured development client secrets in
+`POSTMAN_DEV_CLIENT_SECRET` and `POSTMAN_PARTNER_CLIENT_SECRET` and run from
+this directory.
 
 ```bash
 for collection in *.postman_collection.json; do
   npx --yes newman@6.2.3 run "$collection" -e payer-local.postman_environment.json \
     --env-var "clientSecret=${POSTMAN_DEV_CLIENT_SECRET:?Set the development client secret}" \
+    --env-var "partnerClientSecret=${POSTMAN_PARTNER_CLIENT_SECRET:?Set the partner client secret}" \
     --timeout-request 120000 --reporter-cli-no-console || exit 1
 done
 ```
