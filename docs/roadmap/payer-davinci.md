@@ -125,6 +125,7 @@ Data rules:
 | M6 | E6 PDex | Patient Access, Provider Access, Payer-to-Payer |
 | M7 | E7 Plan-Net + Formulary | public directory and drug lists |
 | M8 | E8 Conformance + docs | Inferno, the journey e2e, Postman, docs, dashboards |
+| M9 | E9 Conformance follow-ups | fixes for the conformance findings and cleanups after the roadmap stories |
 
 The critical path is M0 → M4. M5–M7 can then ship in any order. E8 stories run alongside the other epics, with S1 and S2 closing last.
 
@@ -811,9 +812,196 @@ Labels: `payer` `davinci` `observability` · Size: S
   - [ ] Panels
   - [ ] Alert rule
 
+### E9 · Conformance follow-ups
+
+#### E9-S1 · Fix Angular @for track expressions that rebuild or duplicate DOM
+Labels: `frontend` `enhancement` · Size: S
+- **AC**
+  - [ ] No `NG0955` or `NG0956` in the browser console when you open a patient dashboard, save and complete DTR documentation, or open patient-app home
+  - [ ] A: questionnaire controls track by `$index`; the timeline skeleton tracks by a unique key or `$index`
+  - [ ] B: the patient-app home lists track by the DTO id
+  - [ ] C: timeline observation rows use a unique key or `$index`
+- **Tests:** existing unit specs for the touched components pass; new spec: `cp-questionnaire-items` re-rendered with a new form for the same items keeps the answer's DOM node
+- **Data:** n/a
+- **Refs:** n/a
+- **Tasks**
+  - [ ] Questionnaire controls and timeline skeleton keys
+  - [ ] patient-app home list keys
+  - [ ] Timeline observation row keys
+  - [ ] `cp-questionnaire-items` spec
+
+#### E9-S2 · Move payer conformance resources into one terminology folder
+Labels: `payer` `enhancement` · Size: M
+- **AC**
+  - [ ] The payer's ValueSets, Questionnaires and Libraries live under `terminology/valuesets/`, `terminology/questionnaires/` and `terminology/libraries/` next to `terminology/codesystems/`, and the golden tests compare against one copy
+  - [ ] One generic seed scenario loads every file under `terminology/` by id, and a rerun changes nothing
+  - [ ] Both `./mvnw verify` runs, ig-validate and the seed run twice with the same counts pass; behaviour and validation are unchanged
+- **Tests:** the golden fixture tests in clinic-api and payer-api, ig-validate, and the seed run twice
+- **Data:** the resources move from `fixtures/davinci/dtr/` into `terminology/`; no content changes
+- **Refs:** n/a
+- **Tasks**
+  - [ ] Move the ValueSets, Questionnaires and Libraries, or point the golden fixtures at the terminology files
+  - [ ] Update the test resources in clinic-api and payer-api, `GoldenFixturesTest`, `.github/scripts/ig-validate.sh` and the seed (`payer.steps.ts`, `payer-questionnaires.feature`)
+  - [ ] One generic seed scenario loads every file under `terminology/` by id
+  - [ ] Update the `CLAUDE.md` repository layout, the fixtures README and the seed README
+  - [ ] Gates pass: both `./mvnw verify` runs, ig-validate, seed twice
+
+#### E9-S3 · CRD hook calls rejected with 401 or 403 write no AuditEvent
+Labels: `bug` `security` `payer` `davinci` `backend` · Size: S
+- **AC**
+  - [ ] A POST to `/cds-services/{id}` rejected with 401 or 403 by the security filter chain writes an `AuditEvent` with outcome failure
+  - [ ] The `AuditEvent` carries the client id when known and no PHI
+- **Tests:** payer-api test for a 401 and a 403 hook call that asserts the `AuditEvent`, its outcome, client id and absence of PHI
+- **Data:** n/a
+- **Refs:** NFR-AUD-1, NFR-SEC-6
+- **Tasks**
+  - [ ] Audit rejected hook calls
+  - [ ] Tests for 401 and 403
+
+#### E9-S4 · Complete DTR questionnaire package conformance
+Labels: `payer` `davinci` `backend` · Size: M
+- **AC**
+  - [ ] The CGM Questionnaire's diabetes types ValueSet resolves in the package and its expansion timestamp is current
+  - [ ] A package request with an unknown member identifier returns 4xx with an OperationOutcome
+  - [ ] The standard Questionnaire examples include the must-support elements the kit checks, including entry mode and conditional item expression examples
+  - [ ] The package endpoint accepts a context-only request without an order or Questionnaire canonical
+  - [ ] `Questionnaire/$log-questionnaire-errors` and its response match the DTR 2.2.0 definition and the advertised operation
+  - [ ] The Questionnaire Operations group of the Inferno DTR Payer Server suite shows no failure for these items
+- **Tests:** payer-api tests for each AC; ig-validate on the changed fixtures; the Inferno DTR Payer Server suite rerun
+- **Data:** updated Questionnaire and ValueSet fixtures and examples
+- **Refs:** NFR-CONF-2; CQL and prepopulation findings stay in #80
+- **Tasks**
+  - [ ] ValueSet reference and expansion
+  - [ ] Unknown member identifier response
+  - [ ] Must-support examples
+  - [ ] Context-only package retrieval
+  - [ ] `$log-questionnaire-errors` check
+
+#### E9-S5 · Complete CRD primary hook discovery configuration
+Labels: `payer` `davinci` `backend` · Size: S
+- **AC**
+  - [ ] `GET /cds-services` publishes the configuration declaration the CRD test kit requires for each primary hook
+  - [ ] The contract fixtures cover the discovery document
+  - [ ] `crd_v221_discovery_configuration` passes in `python3 infra/inferno/run.py crd` on the synthetic development stack
+- **Tests:** payer-api contract test for the discovery document; the Inferno CRD discovery group
+- **Data:** updated discovery contract fixture
+- **Refs:** NFR-CONF-2
+- **Tasks**
+  - [ ] Configuration options per primary hook
+  - [ ] Contract fixtures
+  - [ ] Inferno discovery rerun
+
+#### E9-S6 · Conform payer SMART discovery and capability metadata
+Labels: `payer` `davinci` `backend` · Size: M
+- **AC**
+  - [ ] The payer CapabilityStatement and `/.well-known/smart-configuration` describe only the implemented authorization endpoints and methods, including the required `authorize` slice of the SMART `oauth-uris` extension
+  - [ ] The DTR discovery group and base CapabilityStatement validation pass together
+  - [ ] Registered asymmetric clients authenticate with a signed assertion at the token endpoint alongside the existing client-secret flow
+  - [ ] The advertised token endpoint authentication methods match the implemented token endpoint
+- **Tests:** payer-api tests for discovery and the asymmetric client flow; ig-validate on the CapabilityStatement; the Inferno DTR discovery and SMART Backend Services groups
+- **Data:** a registered asymmetric client in the dev seed
+- **Refs:** NFR-CONF-2; [SMART App Launch STU2 conformance](https://hl7.org/fhir/smart-app-launch/STU2/conformance.html)
+- **Tasks**
+  - [ ] Align CapabilityStatement and smart-configuration
+  - [ ] Asymmetric client registration and assertion check
+  - [ ] Tests
+
+#### E9-S7 · Support trusted CDS Hooks client JWTs in CRD
+Labels: `payer` `davinci` `backend` · Size: M
+- **AC**
+  - [ ] Trusted CDS Hooks clients can be registered with their issuer and JWKS endpoint
+  - [ ] A hook call's JWT is accepted only with a valid asymmetric signature, the exact service audience, an unexpired `exp` and an unused replay identifier
+  - [ ] Signing keys are fetched only from the configured JWKS endpoint
+  - [ ] The existing SMART bearer-token route still works, and both routes are verified against the CRD hook
+- **Tests:** payer-api tests for each rejection reason and both routes; the Inferno CRD hook groups
+- **Data:** a registered trusted client in the dev seed
+- **Refs:** NFR-SEC-1; [CRD server kit setup](https://github.com/inferno-framework/davinci-crd-test-kit/wiki/Server-Instructions-v2.2.1#pre-execution-setup-and-required-information); [CDS Hooks authorization](https://cds-hooks.hl7.org/2.0/#trusting-cds-clients)
+- **Tasks**
+  - [ ] Trusted client registration
+  - [ ] JWT verification
+  - [ ] JWKS fetch restrictions
+  - [ ] Tests for both routes
+
+#### E9-S8 · Complete PAS Bundle references and client subscription conformance
+Labels: `payer` `davinci` `backend` · Size: M
+- **AC**
+  - [ ] Absolute insurer references in request and response Bundles resolve to a Bundle entry whose `fullUrl` matches
+  - [ ] Request fixture `fullUrl` values that use the `urn:uuid:` prefix carry valid UUIDs
+  - [ ] A client can register its own subscription, and the Inferno PAS pended scenario completes with a final reviewer decision
+  - [ ] The existing clinic notification subscription coverage still passes
+- **Tests:** payer-api tests and ig-validate for the Bundle references; the Inferno PAS server suite with a client-managed subscription
+- **Data:** corrected request and response Bundle fixtures
+- **Refs:** NFR-CONF-2
+- **Tasks**
+  - [ ] Bundle reference packaging
+  - [ ] Valid `urn:uuid:` fixtures
+  - [ ] Client subscription registration
+  - [ ] Inferno PAS rerun
+
+#### E9-S9 · Declare and verify the US Drug Formulary server capability
+Labels: `payer` `davinci` · Size: S
+- **AC**
+  - [ ] `CapabilityStatement.instantiates` declares the US Drug Formulary server canonical, and a test checks it
+  - [ ] The Formulary 2.0.1 kit results for PayerInsurancePlan, FormularyItem and the missing PayerInsurancePlan examples are compared with the 2.1.0 profiles and the differences are listed in the conformance report
+  - [ ] The current guide pins stay unchanged
+- **Tests:** payer-api test for the declaration; the Inferno Formulary capability group
+- **Data:** PayerInsurancePlan examples if the comparison shows they are missing
+- **Refs:** NFR-CONF-2; [US Drug Formulary 2.1.0 conformance expectations](https://hl7.org/fhir/us/davinci-drug-formulary/STU2.1/confexpectations.html)
+- **Tasks**
+  - [ ] Declare the server canonical
+  - [ ] Compare 2.0.1 kit results with 2.1.0
+  - [ ] Report
+
+#### E9-S10 · Complete Plan-Net chained search and example coverage
+Labels: `payer` `davinci` · Size: M
+- **AC**
+  - [ ] The InsurancePlan owned-by and administered-by name chains and the OrganizationAffiliation organization and network chains return results from the seeded directory
+  - [ ] The Location reverse-chain search through InsurancePlan coverage-area either returns results or is not advertised in the Plan-Net 1.2.0 CapabilityStatement
+  - [ ] The seed provides the synthetic relationships and Must Support examples the suite reports missing, and Organization profile validation passes
+  - [ ] Version-specific differences stay visible in the conformance reports
+- **Tests:** payer-api tests for the supported query combinations; ig-validate on the examples; the Inferno Plan-Net Server suite
+- **Data:** synthetic relationships and Must Support examples in the Plan-Net seed
+- **Refs:** NFR-CONF-2; [Plan-Net 1.2.0 server CapabilityStatement](https://hl7.org/fhir/us/davinci-pdex-plan-net/STU1.2/CapabilityStatement-plan-net.html)
+- **Tasks**
+  - [ ] Chained searches
+  - [ ] Location reverse chain
+  - [ ] Seed relationships and examples
+  - [ ] Conformance report notes
+
+#### E9-S11 · Support member-scoped Patient Provenance reverse inclusion
+Labels: `payer` `davinci` · Size: M
+- **AC**
+  - [ ] A Patient search with `_revinclude=Provenance:target` returns 200 with a member token and includes only Provenance for resources that token may read
+  - [ ] The seed provides synthetic Provenance examples
+  - [ ] The Inferno PDex Payer Server Patient group is rerun against the current US Core profiles, with enough synthetic Patient data to verify each US Core 3.1.1 must-support element
+- **Tests:** payer-api tests for the reverse inclusion, including a member who must not see another member's Provenance; the Inferno PDex Patient group
+- **Data:** synthetic Provenance and Patient must-support data
+- **Refs:** NFR-SEC-6; [PDex 2.2.0 overview](https://hl7.org/fhir/us/davinci-pdex/STU2.2/overview.html)
+- **Tasks**
+  - [ ] Reverse inclusion with member scope
+  - [ ] Provenance seed examples
+  - [ ] Patient must-support data
+  - [ ] Inferno Patient group rerun
+
+#### E9-S12 · Verify Inferno TLS on the synthetic payer endpoint
+Labels: `payer` `davinci` · Size: S
+- **AC**
+  - [ ] The conformance run creates a throwaway local CA and puts an HTTPS proxy that allows TLS 1.2 and later in front of payer-api
+  - [ ] The Inferno container trusts that CA and certificate validation stays on
+  - [ ] The Inferno CRD and PDex TLS version tests run against the HTTPS endpoint
+  - [ ] No domain, account or secret is needed, the endpoints stay scoped to the conformance environment, and certificates are never committed
+- **Tests:** the Inferno CRD and PDex TLS version tests against the HTTPS endpoint
+- **Data:** n/a
+- **Refs:** NFR-SEC-1; decision: local CA and proxy only, no domain, account or secret, certificate validation never disabled
+- **Tasks**
+  - [ ] Throwaway CA and HTTPS proxy
+  - [ ] Inferno trust setup
+  - [ ] Runbook update
+
+
 ## 8. GitHub tracking
 
-Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-issues. Milestones M0–M8 match the epics. Issues copy the story text at creation time; if they drift, this file wins.
+Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-issues. Milestones M0–M9 match the epics. Issues copy the story text at creation time; if they drift, this file wins.
 
 | Epic | Issue | Stories (sub-issues) |
 |---|---|---|
@@ -826,3 +1014,4 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184 |
