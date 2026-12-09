@@ -48,6 +48,10 @@ public class HighBpAlertService {
       @Value("${clinic.alerts.webhook-url}") String webhookUrl,
       @Value("${clinic.alerts.webhook-secret}") String webhookSecret,
       @Value("${clinic.alerts.first-lookback}") Duration firstLookback) {
+    if (webhookSecret == null || webhookSecret.isBlank()) {
+      throw new IllegalStateException(
+          "clinic.alerts.webhook-secret (env CLINIC_ALERTS_WEBHOOK_SECRET) must be set");
+    }
     this.fhirClient = fhirClient;
     this.thresholds = thresholds;
     this.notifiers = List.copyOf(notifiers);

@@ -470,7 +470,7 @@ LOINC system URI: `http://loinc.org`. Units system: `http://unitsofmeasure.org`.
 | `clinical.thresholds.spo2-critical` | `90.0` | SpO2 critical level (below) |
 | `clinic.default-org-id` | `seed-default-org` | HAPI FHIR Organization ID for care team |
 | `clinic.alerts.webhook-url` | `http://host.docker.internal:9090/api/alerts/bp-subscription` | Rest-hook endpoint HAPI calls for critical systolic BP |
-| `clinic.alerts.webhook-secret` | `${CLINIC_ALERTS_WEBHOOK_SECRET:dev-only-alert-secret}` | Shared secret HAPI sends as `X-Alert-Secret`; webhook returns 401 otherwise |
+| `clinic.alerts.webhook-secret` | `${CLINIC_ALERTS_WEBHOOK_SECRET:}`; dev profile default `dev-only-alert-secret` | Shared secret HAPI sends as `X-Alert-Secret`; webhook returns 401 otherwise; startup fails when empty |
 | `clinic.alerts.first-lookback` | `24h` | How far back the first notification after a restart searches (may re-alert) |
 | `clinic.payer.base-url` | `${CLINIC_PAYER_API_URL:http://localhost:9095}` | payer-api base URL for CRD hooks and `/oauth/token` |
 | `clinic.payer.client-id` / `scope` | `clinic-api` / `system/Claim.c system/Claim.r system/Coverage.r system/Questionnaire.r` | clinic-api's `client_credentials` client at payer-api (PAS submission and inquiry, CRD hooks, DTR `$questionnaire-package`) |

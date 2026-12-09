@@ -26,8 +26,8 @@ POST /api/vitals (systolic 185)
 - clinic-api creates or updates the Subscription at startup (PUT with a fixed id, so it is
   idempotent). The webhook URL is `clinic.alerts.webhook-url` in `application.yaml`.
 - The Subscription sends `X-Alert-Secret: <clinic.alerts.webhook-secret>` as a channel header.
-  The dev default lives in `application.yaml`; override it with the
-  `CLINIC_ALERTS_WEBHOOK_SECRET` environment variable. Calls without the right secret get `401`.
+  The dev default lives in `application-dev.yaml` only; any other profile must set the
+  `CLINIC_ALERTS_WEBHOOK_SECRET` environment variable, or startup fails. Calls without the right secret get `401`.
 - The Subscription has no payload, so the notification body is empty. The alert only carries
   `Patient/{id}` and `Observation/{id}` references, never names or values.
 - `spring-boot:run` starts the JVM with `-Djava.net.preferIPv4Stack=true` so Docker Desktop on
