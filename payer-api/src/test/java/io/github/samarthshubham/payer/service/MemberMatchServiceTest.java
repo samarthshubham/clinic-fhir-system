@@ -56,7 +56,7 @@ class MemberMatchServiceTest {
           + URLEncoder.encode(NORTHWIND + "|NWM01", StandardCharsets.UTF_8)
           + "&_count=2";
   private static final String CONSENT_SEARCH =
-      "Consent?status=active&actor=Organization/northwind-mutual&_count=1000";
+      "Consent?status=active&actor=Organization/northwind-mutual&_count=200";
 
   private final IGenericClient store = mock(IGenericClient.class, Answers.RETURNS_DEEP_STUBS);
   private final AuditEventService audits = mock(AuditEventService.class);
@@ -176,6 +176,16 @@ class MemberMatchServiceTest {
                     .getIdentifier()
                     .setValue("X")),
         consentChange(
+            "an extra recipient",
+            consent ->
+                consent
+                    .getProvision()
+                    .addActor(consent.getProvision().getActor().get(1).copy())
+                    .getActor()
+                    .get(2)
+                    .setReference(new Reference("Organization/other-partner"))),
+        consentChange("no recipient", consent -> consent.getProvision().getActor().remove(1)),
+        consentChange(
             "other patient", consent -> consent.setPatient(new Reference("Patient/someone-else"))),
         consentChange("no patient", consent -> consent.setPatient(new Reference())));
   }
@@ -285,14 +295,42 @@ class MemberMatchServiceTest {
   }
 
   @Test
-  void cohortRefusesAnUnboundedConsentList() {
-    var page = new Bundle();
-    page.addLink().setRelation(Bundle.LINK_NEXT).setUrl("next");
+  void cohortReadsEveryPageOfConsents() {
+    var first = new Bundle().setType(Bundle.BundleType.SEARCHSET);
+    first.addEntry().setResource(storedConsent("Patient/a"));
+    first.addLink().setRelation(Bundle.LINK_NEXT).setUrl("next");
+    var second = new Bundle().setType(Bundle.BundleType.SEARCHSET);
+    second.addEntry().setResource(storedConsent("Patient/b"));
     when(store.search().byUrl(CONSENT_SEARCH).returnBundle(Bundle.class).execute())
-        .thenReturn(page);
+        .thenReturn(first);
+    when(store.loadPage().next(first).execute()).thenReturn(second);
 
-    assertThatThrownBy(() -> service.consentedCohort("northwind-mutual"))
-        .isInstanceOf(UnclassifiedServerFailureException.class);
+    assertThat(service.consentedCohort("northwind-mutual").members())
+        .containsExactlyInAnyOrder("Patient/a", "Patient/b");
+  }
+
+  @Test
+  void recordsTheConsentWithOnlyThePartnerAsLiteralRecipient() {
+    consent()
+        .getProvision()
+        .getActor()
+        .get(0)
+        .setReference(
+            new Reference("Organization/other-partner")
+                .setIdentifier(
+                    new Identifier()
+                        .setSystem("http://praxishealthplan.example/fhir/identifier/payer-id")
+                        .setValue("PHP01")));
+
+    match("northwind-mutual");
+
+    var stored =
+        org.mockito.ArgumentCaptor.forClass(org.hl7.fhir.instance.model.api.IBaseResource.class);
+    verify(store.update()).resource(stored.capture());
+    var actors = ((Consent) stored.getValue()).getProvision().getActor();
+    assertThat(actors.get(0).getReference().hasReference()).isFalse();
+    assertThat(actors.get(1).getReference().getReference())
+        .isEqualTo("Organization/northwind-mutual");
   }
 
   @Test

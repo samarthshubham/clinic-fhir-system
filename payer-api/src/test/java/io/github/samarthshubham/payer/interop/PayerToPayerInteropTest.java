@@ -229,7 +229,7 @@ class PayerToPayerInteropTest {
     assertThat(file.statusCode()).isEqualTo(200);
     assertThat(file.body()).isEqualTo(visible);
 
-    stubSearch("Consent?status=active&actor=Organization/" + NORTHWIND + "&_count=1000");
+    stubSearch("Consent?status=active&actor=Organization/" + NORTHWIND + "&_count=200");
     assertThat(call("GET", status, auth, null).statusCode()).isEqualTo(403);
     assertThat(call("GET", download, auth, null).statusCode()).isEqualTo(403);
   }
@@ -270,7 +270,7 @@ class PayerToPayerInteropTest {
     var otherPayer = consent.copy().setPatient(new Reference("Patient/member-other"));
     otherPayer.getProvision().getActor().get(1).getReference().setReference("Organization/acme");
     stubSearch(
-        "Consent?status=active&actor=Organization/" + NORTHWIND + "&_count=1000",
+        "Consent?status=active&actor=Organization/" + NORTHWIND + "&_count=200",
         consent,
         expired,
         otherPayer);

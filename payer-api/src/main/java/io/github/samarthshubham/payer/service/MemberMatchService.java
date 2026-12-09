@@ -50,7 +50,7 @@ public class MemberMatchService {
       "http://terminology.hl7.org/CodeSystem/provenance-participant-type";
   private static final String PARTICIPATION_TYPE =
       "http://terminology.hl7.org/CodeSystem/v3-ParticipationType";
-  private static final int MAX_CONSENTS = 1000;
+  private static final int CONSENT_PAGE = 200;
 
   private final IGenericClient store;
   private final PayerToPayerProperties registrations;
@@ -114,20 +114,24 @@ public class MemberMatchService {
   public ExportCohort consentedCohort(String clientId) {
     var recipient = partnerOrganization(partner(clientId));
     Bundle consents =
-        search("Consent?status=active&actor=" + reference(recipient) + "&_count=" + MAX_CONSENTS);
-    if (consents.getLink(Bundle.LINK_NEXT) != null) {
-      throw new UnclassifiedServerFailureException(503, "Too many Payer-to-Payer consents");
-    }
+        search("Consent?status=active&actor=" + reference(recipient) + "&_count=" + CONSENT_PAGE);
     Set<String> members = new HashSet<>();
     Set<String> nonSensitiveOnly = new HashSet<>();
-    for (Consent consent : PageMapper.resources(consents, Consent.class)) {
-      if (current(consent) && recipients(consent).anyMatch(recipient(recipient))) {
-        String member = consent.getPatient().getReference();
-        members.add(member);
-        if (!SENSITIVE.equals(policy(consent))) {
-          nonSensitiveOnly.add(member);
+    while (true) {
+      for (Consent consent : PageMapper.resources(consents, Consent.class)) {
+        if (current(consent) && recipients(consent).allMatch(recipient(recipient))) {
+          String member = consent.getPatient().getReference();
+          members.add(member);
+          if (!SENSITIVE.equals(policy(consent))) {
+            nonSensitiveOnly.add(member);
+          }
         }
       }
+      if (consents.getLink(Bundle.LINK_NEXT) == null) {
+        break;
+      }
+      Bundle page = consents;
+      consents = fromStore(() -> store.loadPage().next(page).execute());
     }
     return new ExportCohort("Patient", "Patient/$export", members, nonSensitiveOnly);
   }
@@ -167,7 +171,8 @@ public class MemberMatchService {
                             && payer.isOurPayer(
                                 source.getIdentifier().getSystem(),
                                 source.getIdentifier().getValue()))
-            && recipients(consent).anyMatch(identifies(partner))
+            && recipients(consent).findAny().isPresent()
+            && recipients(consent).allMatch(identifies(partner))
             && consentFor(consent, memberPatient);
     if (!compliable) {
       throw unprocessable("The Consent request cannot be complied with");
@@ -231,9 +236,10 @@ public class MemberMatchService {
     Reference member = new Reference("Patient/" + patientId);
     stored.setPatient(member);
     stored.setPerformer(List.of(member.copy()));
-    recipients(stored)
-        .filter(identifies(recipient))
-        .forEach(reference -> reference.setReference(reference(recipient)));
+    for (var actor : stored.getProvision().getActor()) {
+      boolean isRecipient = coded(actor.getRole(), PARTICIPATION_TYPE, "IRCP");
+      actor.getReference().setReference(isRecipient ? reference(recipient) : null);
+    }
     fromStore(
         () ->
             store
@@ -283,18 +289,6 @@ public class MemberMatchService {
         reference.hasIdentifier()
             && partner.is(
                 reference.getIdentifier().getSystem(), reference.getIdentifier().getValue());
-  }
-
-  private static Predicate<Reference> identifies(Organization organization) {
-    return reference ->
-        reference.hasIdentifier()
-            && organization.getIdentifier().stream()
-                .anyMatch(
-                    identifier ->
-                        Objects.equals(
-                                identifier.getSystem(), reference.getIdentifier().getSystem())
-                            && Objects.equals(
-                                identifier.getValue(), reference.getIdentifier().getValue()));
   }
 
   private static Predicate<Reference> recipient(Organization organization) {
