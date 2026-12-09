@@ -19,3 +19,9 @@ The first version prefills with FHIRPath and `x-fhir-query`, evaluated in clinic
 
 - Not full DTR conformance until E3-S5. The Inferno DTR results will show the CQL gap, and we list it.
 - The Questionnaires carry both FHIRPath and CQL expressions until then.
+
+## Update: CQL evaluation (E3-S5)
+
+Clinic-api evaluates `text/cql-identifier` expressions with `cqf-fhir-cr` 3.11.0, which is built on HAPI FHIR 7.4.0 like clinic-api. The identifier names a statement in a Library the Questionnaire references with `cqf-library`; the Library comes from the `$questionnaire-package` Bundle. The CQL engine reads the patient and the Conditions that the form's `x-fhir-query` variables already fetched, so CQL sees the same minimum-necessary data as FHIRPath. Libraries declare their `dataRequirement`, and a Library that needs another resource type is not evaluated.
+
+The MRI form prefills the primary diagnosis and symptom onset from its CQL Library. A parity test compares those answers with the FHIRPath expressions they replaced. The other forms keep FHIRPath.

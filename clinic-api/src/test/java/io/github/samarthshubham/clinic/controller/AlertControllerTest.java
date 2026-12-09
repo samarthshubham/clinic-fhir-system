@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -39,6 +40,7 @@ class AlertControllerTest {
     mockMvc =
         MockMvcBuilders.standaloneSetup(new AlertController(highBpAlertService, alertService))
             .setControllerAdvice(new GlobalExceptionHandler())
+            .defaultRequest(get(WEBHOOK).accept(MediaType.APPLICATION_JSON))
             .build();
   }
 

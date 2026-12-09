@@ -41,7 +41,7 @@ text.
 | ------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /cds-services`                               | Public                                               | CRD discovery and prefetch templates for `order-sign`, `order-select`, `appointment-book`, `encounter-start` and `order-dispatch`.                                                                                          |
 | `POST /cds-services/{id}`                         | System with `system/Coverage.r`                      | CDS Hooks cards and system actions. Clinic-api calls order-sign and appointment-book for active coverage with the configured payer. On timeout it preserves the order with coverage unknown.                                |
-| `POST /fhir/Questionnaire/$questionnaire-package` | System with `system/Questionnaire.r`                 | FHIR Parameters containing package Bundles with the form, initial QuestionnaireResponse and dependent Libraries or ValueSets. Clinic-api evaluates FHIRPath and `x-fhir-query` against the chart and records answer origin. |
+| `POST /fhir/Questionnaire/$questionnaire-package` | System with `system/Questionnaire.r`                 | FHIR Parameters containing package Bundles with the form, initial QuestionnaireResponse and dependent Libraries or ValueSets. Clinic-api evaluates FHIRPath, `x-fhir-query` and `text/cql-identifier` expressions (package CQL Libraries, `cqf-fhir-cr`) against the chart and records answer origin. |
 | `POST /fhir/Claim/$submit`                        | System with `system/Claim.c`                         | Validated PAS response Bundle with item review actions. Reusing the original Claim identifier returns the first response without inserting another authorization.                                                           |
 | `POST /fhir/Claim/$inquire`                       | System with `system/Claim.r`                         | FHIR Parameters containing matching response Bundles. Use the original Claim identifier or payer authorization number with matching member and provider information.                                                        |
 | `POST /fhir/Task` on clinic-api                   | Payer with the dedicated `system/Task.c` credential  | CDex document request correlated to the clinic authorization.                                                                                                                                                               |
@@ -70,5 +70,6 @@ the cross-app journey for successful attachment delivery.
 
 The [test strategy](16-payer-test-strategy.md#4-known-conformance-gaps)
 lists the open discovery, SMART, questionnaire, PAS bundle and subscription
-gaps found by Inferno. CQL evaluation is a separate story.
+gaps found by Inferno. The MRI form prefills its clinical indication from its
+CQL Library; the other forms still use FHIRPath.
 [ADR 0005](adr/0005-prepopulation-fhirpath-first.md)
