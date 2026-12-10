@@ -82,3 +82,117 @@ Then(
     if (!pended) throw new Error('Expected a pended PAS ClaimResponse');
   },
 );
+
+const CPT = 'http://www.ama-assn.org/go/cpt';
+const DECISION_DEADLINE =
+  'http://praxishealthplan.example/fhir/StructureDefinition/decision-deadline';
+const EXPEDITED_DECISION_MS = 72 * 3_600_000;
+const STANDARD_DECISION_MS = 7 * 86_400_000;
+const EXPEDITED_PRIORITIES = ['stat', 'asap', 'urgent'];
+
+interface ClinicRecord extends FhirResource {
+  id: string;
+  timestamp?: string;
+  entry: {
+    resource: {
+      entry?: {
+        resource: {
+          patient?: { reference?: string };
+          related?: { reference: { value: string } }[];
+        };
+      }[];
+    };
+  }[];
+}
+
+interface PayerClaim extends FhirResource {
+  id: string;
+  created?: string;
+  extension?: { url: string; valueDateTime?: string }[];
+}
+
+function claimOf(record: ClinicRecord) {
+  return record.entry[0]?.resource.entry?.[0]?.resource;
+}
+
+When(
+  "the clinic submits the patient's order with CPT code {string} for prior authorization {int} days ago",
+  { timeout: 120_000 },
+  async function (this: SeedWorld, code: string, age: number) {
+    const patientId = this.currentPatientId;
+    if (!patientId) throw new Error('No currentPatientId');
+    const order = (await apiClient.activeServiceRequests(patientId)).find(
+      (request) => request.code === code,
+    );
+    if (!order) throw new Error(`No active order with CPT code ${code}`);
+    const claimId = `PX-PA-${order.id}`;
+
+    const records =
+      (await apiClient.clinicPriorAuthRecords()) as ClinicRecord[];
+    for (const stale of records.filter((record) => {
+      const claim = claimOf(record);
+      return (
+        claim?.patient?.reference?.endsWith(`Patient/${patientId}`) &&
+        claim.related?.[0]?.reference.value !== claimId
+      );
+    })) {
+      const staleClaimId = claimOf(stale)?.related?.[0]?.reference.value;
+      if (staleClaimId) {
+        for (const claim of await apiClient.payerClaims(staleClaimId)) {
+          await apiClient.deleteWithReferences(
+            'payer',
+            `Claim/${(claim as PayerClaim).id}`,
+          );
+        }
+      }
+      await apiClient.deleteWithReferences('provider', `Bundle/${stale.id}`);
+    }
+
+    const result = await apiClient.submitClinicPriorAuth({
+      orderId: order.id,
+      service: { system: CPT, code },
+      placeOfService: '11',
+      serviceCategory: '1',
+    });
+    if (result.status !== 'PENDED')
+      throw new Error(`Expected a pended request, got ${result.status}`);
+
+    const submitted = new Date(Date.now() - age * 86_400_000);
+    const record = (
+      (await apiClient.clinicPriorAuthRecords()) as ClinicRecord[]
+    ).find(
+      (candidate) =>
+        claimOf(candidate)?.related?.[0]?.reference.value === claimId,
+    );
+    if (!record) throw new Error('The clinic did not record the submission');
+    await apiClient.replaceProviderResource({
+      ...record,
+      timestamp: submitted.toISOString(),
+    });
+    for (const claim of (await apiClient.payerClaims(
+      claimId,
+    )) as PayerClaim[]) {
+      await apiClient.replacePayerResource({
+        ...claim,
+        created: submitted.toISOString(),
+        extension: [
+          ...(claim.extension ?? []).filter(
+            ({ url }) => url !== DECISION_DEADLINE,
+          ),
+          {
+            url: DECISION_DEADLINE,
+            valueDateTime: new Date(
+              submitted.getTime() +
+                (EXPEDITED_PRIORITIES.includes(order.priority)
+                  ? EXPEDITED_DECISION_MS
+                  : STANDARD_DECISION_MS),
+            ).toISOString(),
+          },
+        ],
+      });
+    }
+    this.log(
+      `Prior authorization for order ${order.id} submitted ${age} days ago`,
+    );
+  },
+);

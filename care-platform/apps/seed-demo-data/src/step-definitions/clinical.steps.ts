@@ -136,6 +136,35 @@ When(
   },
 );
 
+When(
+  'a service request is placed with CPT code {string} display {string} category {string} priority {string} by {string} authored {int} days ago',
+  async function (
+    this: SeedWorld,
+    code: string,
+    display: string,
+    category: string,
+    priority: string,
+    practitionerId: string,
+    days: number,
+  ) {
+    if (!this.currentPatientId) throw new Error('No currentPatientId');
+    const result = await apiClient.createServiceRequest({
+      patientId: this.currentPatientId,
+      encounterId: this.currentEncounterId ?? undefined,
+      practitionerId,
+      display,
+      codeSystem: 'http://www.ama-assn.org/go/cpt',
+      code,
+      category,
+      status: 'active',
+      priority,
+      authoredOn: daysAgo(days),
+    });
+    this.currentServiceRequestId = result.id;
+    this.log(`Created service request: ${result.id} (${display}, CPT ${code})`);
+  },
+);
+
 // ── DiagnosticReport — two-phase creation (draft → conclusion → send) ────────
 
 When(

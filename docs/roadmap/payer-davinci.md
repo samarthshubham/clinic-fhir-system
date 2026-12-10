@@ -1007,7 +1007,7 @@ Labels: `payer` `davinci` `backend` `frontend` · Size: M
   - [ ] The overdue alert is not raised twice and is not raised once a decision has arrived
   - [ ] The care panel marks the order overdue after the due time
 - **Tests:** clinic-api tests for the due time calculation (expedited, standard, records without a stored submission time), the overdue alert (raised once, not after a decision, raised while the payer is unreachable) and the response field; clinician-app specs for the care panel due and overdue markers and the Inbox badge; the clinician prior authorization Cypress feature with a backdated pended request
-- **Data:** n/a; the Cypress scenario backdates its own clinic tracking record
+- **Data:** the seed submits Priya Nair's cardiac stress test through the clinic and backdates it 8 days at both ends, so its 7-day due time has passed; a rerun replaces it. The Cypress scenario backdates its own clinic tracking record
 - **Refs:** NFR-REG-1, NFR-SEC-6; [CMS-0057-F decision timeframes](https://www.federalregister.gov/documents/2024/02/08/2024-00895/medicare-and-medicaid-programs-patient-protection-and-affordable-care-act-advancing-interoperability-and-improving-prior-authorization-processes); [PAS 2.1.0 ClaimResponse profile](https://hl7.org/fhir/us/davinci-pas/STU2.1/StructureDefinition-profile-claimresponse.html); decision: the PAS ClaimResponse has no element for a decision due time, so the clinic computes it and nothing is added on the wire
 - **Tasks**
   - [ ] Due time in `PriorAuthResponse`
