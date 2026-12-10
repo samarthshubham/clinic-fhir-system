@@ -50,19 +50,25 @@ class QuestionnairePackageServiceTest {
 
   @BeforeEach
   void storeThePolysomnographyAndMriPackages() {
-    polysomnography = fixture(Questionnaire.class, "dtr/questionnaire-polysomnography.json");
-    mri = fixture(Questionnaire.class, "dtr/questionnaire-mri-lumbar-spine.json");
+    polysomnography =
+        fixture(
+            Questionnaire.class, "terminology/questionnaires/questionnaire-polysomnography.json");
+    mri =
+        fixture(
+            Questionnaire.class, "terminology/questionnaires/questionnaire-mri-lumbar-spine.json");
     payerHapi.givenSearchResult(Questionnaire.class, FhirClientStub.bundleOf(polysomnography, mri));
     payerHapi.givenSearchResult(
         Library.class,
         FhirClientStub.bundleOf(
-            fixture(Library.class, "dtr/library-polysomnography.json"),
-            fixture(Library.class, "dtr/library-mri-lumbar-spine.json")));
+            fixture(Library.class, "terminology/libraries/library-polysomnography.json"),
+            fixture(Library.class, "terminology/libraries/library-mri-lumbar-spine.json")));
     payerHapi.givenSearchResult(
         ValueSet.class,
         FhirClientStub.bundleOf(
-            fixture(ValueSet.class, "dtr/valueset-sleep-study-comorbidities.json"),
-            fixture(ValueSet.class, "dtr/valueset-lumbar-spine-indications.json")));
+            fixture(
+                ValueSet.class, "terminology/valuesets/valueset-sleep-study-comorbidities.json"),
+            fixture(
+                ValueSet.class, "terminology/valuesets/valueset-lumbar-spine-indications.json")));
   }
 
   @Test
@@ -207,7 +213,7 @@ class QuestionnairePackageServiceTest {
 
   @Test
   void versionedLibraryCanonicalIsSearchedWithoutItsVersion() {
-    Library library = fixture(Library.class, "dtr/library-polysomnography.json");
+    Library library = fixture(Library.class, "terminology/libraries/library-polysomnography.json");
     library.setVersion("2.0.0");
     payerHapi.givenSearchResult(Library.class, FhirClientStub.bundleOf(library));
     Extension cqfLibrary =
@@ -276,9 +282,10 @@ class QuestionnairePackageServiceTest {
 
   private void stampLastUpdated(Date date) {
     polysomnography.getMeta().setLastUpdated(date);
-    Library library = fixture(Library.class, "dtr/library-polysomnography.json");
+    Library library = fixture(Library.class, "terminology/libraries/library-polysomnography.json");
     library.getMeta().setLastUpdated(date);
-    ValueSet valueSet = fixture(ValueSet.class, "dtr/valueset-sleep-study-comorbidities.json");
+    ValueSet valueSet =
+        fixture(ValueSet.class, "terminology/valuesets/valueset-sleep-study-comorbidities.json");
     valueSet.getMeta().setLastUpdated(date);
     payerHapi.givenSearchResult(Library.class, FhirClientStub.bundleOf(library));
     payerHapi.givenSearchResult(ValueSet.class, FhirClientStub.bundleOf(valueSet));

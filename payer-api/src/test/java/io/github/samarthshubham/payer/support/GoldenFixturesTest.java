@@ -29,6 +29,13 @@ class GoldenFixturesTest {
     assertThat(FOLDERS).allSatisfy(folder -> assertThat(root.resolve(folder)).isDirectory());
   }
 
+  @Test
+  void conformanceResourcesAreOnTheTestClasspath() throws URISyntaxException {
+    Path root = terminologyRoot();
+    assertThat(List.of("valuesets", "questionnaires", "libraries"))
+        .allSatisfy(folder -> assertThat(root.resolve(folder)).isDirectory());
+  }
+
   @ParameterizedTest
   @MethodSource("goldenFiles")
   void goldenFileIsStrictlyParseableR4(Path file) throws IOException {
@@ -70,14 +77,21 @@ class GoldenFixturesTest {
   }
 
   static Stream<Path> goldenFiles() throws IOException, URISyntaxException {
-    try (Stream<Path> files = Files.walk(fixturesRoot())) {
-      List<Path> json = files.filter(f -> f.toString().endsWith(".json")).sorted().toList();
-      assertThat(json).isNotEmpty();
-      return json.stream();
+    List<Path> json = new ArrayList<>();
+    for (Path root : List.of(fixturesRoot(), terminologyRoot())) {
+      try (Stream<Path> files = Files.walk(root)) {
+        files.filter(f -> f.toString().endsWith(".json")).forEach(json::add);
+      }
     }
+    assertThat(json).isNotEmpty();
+    return json.stream().sorted();
   }
 
   private static Path fixturesRoot() throws URISyntaxException {
     return Path.of(GoldenFixturesTest.class.getResource("/fixtures/davinci").toURI());
+  }
+
+  private static Path terminologyRoot() throws URISyntaxException {
+    return Path.of(GoldenFixturesTest.class.getResource("/terminology").toURI());
   }
 }

@@ -132,6 +132,15 @@
 				<directory>${project.basedir}/../fixtures</directory>
 				<targetPath>fixtures</targetPath>
 			</testResource>
+			<testResource>
+				<directory>${project.basedir}/../terminology</directory>
+				<targetPath>terminology</targetPath>
+				<includes>
+					<include>valuesets/*.json</include>
+					<include>questionnaires/*.json</include>
+					<include>libraries/*.json</include>
+				</includes>
+			</testResource>
 		</testResources>
 		<plugins>
 			<plugin>

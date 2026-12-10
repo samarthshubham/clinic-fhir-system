@@ -14,6 +14,7 @@ import { SeedWorld } from '../support/world';
 // The payer HAPI loads its validation terminology on the first write after a start, which takes about 30s.
 const PAYER_HAPI_WRITE = { timeout: 60_000 };
 const CODE_SYSTEMS = repoPath('terminology/codesystems');
+const CONFORMANCE_FOLDERS = ['valuesets', 'libraries', 'questionnaires'];
 
 Given(
   'the seed has a payer-api system token',
@@ -111,20 +112,6 @@ Then(
 );
 
 Given(
-  'the payer HAPI has these DTR fixtures:',
-  PAYER_HAPI_WRITE,
-  async function (this: SeedWorld, dataTable: DataTable) {
-    for (const { file } of dataTable.hashes()) {
-      const resource = JSON.parse(
-        readFileSync(repoPath('fixtures/davinci/dtr', file), 'utf8'),
-      ) as FhirResource;
-      await apiClient.putPayerResource(resource);
-      this.log(`${resource.resourceType}/${String(resource['id'])} (${file})`);
-    }
-  },
-);
-
-Given(
   'the payer HAPI has the terminology fixtures',
   { timeout: 40 * 60_000 },
   async function (this: SeedWorld) {
@@ -153,6 +140,20 @@ Given(
     }
     await waitForFragmentLookups(base, systems);
     await seedPasDemoValueSets(base);
+    for (const folder of CONFORMANCE_FOLDERS) {
+      const files = readdirSync(repoPath('terminology', folder))
+        .filter((file) => file.endsWith('.json'))
+        .sort();
+      for (const file of files) {
+        const resource = JSON.parse(
+          readFileSync(repoPath('terminology', folder, file), 'utf8'),
+        ) as FhirResource;
+        await apiClient.putPayerResource(resource);
+        this.log(
+          `${resource.resourceType}/${String(resource['id'])} (${folder}/${file})`,
+        );
+      }
+    }
   },
 );
 

@@ -132,9 +132,11 @@ fixtures/davinci/       Golden Da Vinci fixtures per IG (provider, crd, dtr, pas
                         provider/ = clinic-api US Core mapper output
 
 terminology/            Terminology for payer HAPI validation
-  valuesets/            Limited demo expansions for PAS X12 bindings, sourced from published PAS examples
+  valuesets/            DTR ValueSets (valueset-*.json); pas/ holds limited demo expansions for PAS X12 bindings, sourced from published PAS examples
+  questionnaires/       DTR Questionnaires for the four documentation orders
+  libraries/            CQL Libraries for those Questionnaires
   codesystems/          CPT, HCPCS, ICD-10-CM and X12 demo fragments, plus complete THO and DTR snapshots;
-                        payer-terminology.feature populates the native index and ig-validate checks the source files. The Formulary seed expands the IG’s RxNorm term-type ValueSets against the payer HAPI’s persistent Lucene index
+                        payer-terminology.feature populates the native index and PUTs every ValueSet, Library and Questionnaire by id; ig-validate checks the source files, and both Maven modules copy valuesets, questionnaires and libraries to the test classpath for the golden tests. The Formulary seed expands the IG’s RxNorm term-type ValueSets against the payer HAPI’s persistent Lucene index
 
 infra/
   docker-compose.yml    HAPI FHIR 7.4.0 (rest-hook subscriptions on) + payer HAPI 8.12.0 :8081 (Da Vinci IGs) + PostgreSQL 15 + Prometheus + Grafana

@@ -327,13 +327,13 @@ export const e2eTasks = {
         async (name) => seedTerminology(PAYER_HAPI, await readCodeSystem(name)),
       ),
     );
-    for (const name of [
-      'valueset-lumbar-spine-indications',
-      'library-mri-lumbar-spine',
-      'questionnaire-mri-lumbar-spine',
+    for (const [folder, name] of [
+      ['valuesets', 'valueset-lumbar-spine-indications'],
+      ['libraries', 'library-mri-lumbar-spine'],
+      ['questionnaires', 'questionnaire-mri-lumbar-spine'],
     ]) {
       const fixture = await readFile(
-        repoPath('fixtures/davinci/dtr', name + '.json'),
+        repoPath('terminology', folder, name + '.json'),
         'utf8',
       );
       await apiClient.putPayerResource(JSON.parse(fixture) as FhirResource);

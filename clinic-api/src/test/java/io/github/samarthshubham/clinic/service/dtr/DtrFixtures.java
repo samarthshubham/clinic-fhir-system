@@ -38,10 +38,12 @@ public final class DtrFixtures {
                 "withpa",
                 "Include in prior authorization")));
     return new DtrPackage(
-        parse(Questionnaire.class, "dtr/questionnaire-mri-lumbar-spine.json"),
+        parse(
+            Questionnaire.class, "terminology/questionnaires/questionnaire-mri-lumbar-spine.json"),
         empty,
-        List.of(parse(ValueSet.class, "dtr/valueset-lumbar-spine-indications.json")),
-        List.of(parse(Library.class, "dtr/library-mri-lumbar-spine.json")));
+        List.of(
+            parse(ValueSet.class, "terminology/valuesets/valueset-lumbar-spine-indications.json")),
+        List.of(parse(Library.class, "terminology/libraries/library-mri-lumbar-spine.json")));
   }
 
   public static QuestionnaireResponse mriPrefilled() {

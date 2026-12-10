@@ -62,14 +62,18 @@ class QuestionnairePackageInteropTest {
     PAYER_HAPI.givenSearchResult(
         Questionnaire.class,
         FhirClientStub.bundleOf(
-            fixture(Questionnaire.class, "dtr/questionnaire-continuous-glucose-monitor.json")));
+            fixture(
+                Questionnaire.class,
+                "terminology/questionnaires/questionnaire-continuous-glucose-monitor.json")));
     PAYER_HAPI.givenSearchResult(
         Library.class,
         FhirClientStub.bundleOf(
-            fixture(Library.class, "dtr/library-continuous-glucose-monitor.json")));
+            fixture(
+                Library.class, "terminology/libraries/library-continuous-glucose-monitor.json")));
     PAYER_HAPI.givenSearchResult(
         ValueSet.class,
-        FhirClientStub.bundleOf(fixture(ValueSet.class, "dtr/valueset-diabetes-types.json")));
+        FhirClientStub.bundleOf(
+            fixture(ValueSet.class, "terminology/valuesets/valueset-diabetes-types.json")));
 
     clinicApi =
         withToken(
