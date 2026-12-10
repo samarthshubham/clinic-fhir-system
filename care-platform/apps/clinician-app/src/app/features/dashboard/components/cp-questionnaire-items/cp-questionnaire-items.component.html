@@ -28,7 +28,7 @@
               class="app-questionnaire__question"
               [attr.data-link-id]="item.linkId"
             >
-              @for (control of controls; track control; let index = $index) {
+              @for (control of controls; track $index; let index = $index) {
                 @if (model().completed || item.readOnly) {
                   <dl class="app-questionnaire__read-only">
                     <dt>{{ label }}</dt>

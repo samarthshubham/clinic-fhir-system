@@ -14,7 +14,7 @@
     </div>
   </div>
   <div class="tl-sk-body">
-    @for (h of cardHeights; track h; let i = $index) {
+    @for (h of cardHeights; track $index; let i = $index) {
       <div class="tl-sk-event">
         <div class="px-shimmer tl-sk-node"></div>
         <div class="px-shimmer tl-sk-card" [style.height.px]="h"></div>
