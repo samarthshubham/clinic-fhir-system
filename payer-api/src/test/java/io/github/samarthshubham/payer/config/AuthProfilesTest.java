@@ -3,7 +3,10 @@ package io.github.samarthshubham.payer.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.nimbusds.jose.jwk.JWKSet;
 import io.github.samarthshubham.payer.security.Role;
+import io.github.samarthshubham.payer.support.ClientAssertions;
+import java.net.URI;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -63,6 +66,55 @@ class AuthProfilesTest {
                       new ProviderAccessProperties.Registration(
                           "praxis-clinic", "praxis-clinic-attribution"));
             });
+  }
+
+  @Test
+  void devProfileRegistersAnAsymmetricDtrClientWithPublicKeysOnly() {
+    runner
+        .withPropertyValues("spring.profiles.active=dev")
+        .run(
+            context -> {
+              AuthProperties.Client client =
+                  context
+                      .getBean(AuthProperties.class)
+                      .findClient("kestrel-dtr-client")
+                      .orElseThrow();
+              assertThat(client.asymmetric()).isTrue();
+              assertThat(client.scopes()).containsExactly("system/Questionnaire.r");
+              assertThat(client.publicKeys().getKeys())
+                  .extracting(key -> key.getAlgorithm().getName())
+                  .containsExactlyInAnyOrder("ES384", "RS384");
+            });
+  }
+
+  @Test
+  void clientNeedsExactlyOneAuthenticationMethod() {
+    String jwks = ClientAssertions.publicJwks(ClientAssertions.EC_KEY);
+    assertThatThrownBy(() -> client("hash", jwks, null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("exactly one of client-secret-hash, jwks or jwks-uri");
+    assertThatThrownBy(() -> client(null, jwks, URI.create("https://client.example/jwks.json")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> client(null, null, null)).isInstanceOf(IllegalArgumentException.class);
+    assertThat(client(null, null, URI.create("https://client.example/jwks.json")).publicKeys())
+        .isNull();
+  }
+
+  @Test
+  void registeredJwksMustBeReadableAndHoldOnlyPublicKeys() {
+    assertThatThrownBy(() -> client(null, "{", null))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("unreadable jwks");
+    assertThatThrownBy(() -> client(null, "{\"keys\":[]}", null))
+        .hasMessageContaining("only public keys");
+    assertThatThrownBy(
+            () -> client(null, new JWKSet(ClientAssertions.EC_KEY).toString(false), null))
+        .hasMessageContaining("only public keys");
+  }
+
+  private static AuthProperties.Client client(String secretHash, String jwks, URI jwksUri) {
+    return new AuthProperties.Client(
+        "kestrel-dtr-client", secretHash, List.of("system/Questionnaire.r"), false, jwks, jwksUri);
   }
 
   @Test

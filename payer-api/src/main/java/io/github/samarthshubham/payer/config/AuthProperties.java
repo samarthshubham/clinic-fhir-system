@@ -1,11 +1,18 @@
 package io.github.samarthshubham.payer.config;
 
+import com.nimbusds.jose.jwk.JWK;
+import com.nimbusds.jose.jwk.JWKSet;
 import io.github.samarthshubham.payer.security.Role;
 import io.github.samarthshubham.payer.security.SmartScope;
+import java.net.URI;
+import java.text.ParseException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 @ConfigurationProperties(prefix = "payer.auth")
 public record AuthProperties(
@@ -55,10 +62,54 @@ public record AuthProperties(
       String title) {}
 
   public record Client(
-      String clientId, String clientSecretHash, List<String> scopes, boolean memberAccess) {
+      String clientId,
+      String clientSecretHash,
+      List<String> scopes,
+      boolean memberAccess,
+      String jwks,
+      URI jwksUri) {
 
+    @ConstructorBinding
     public Client {
       scopes = scopes == null ? List.of() : List.copyOf(scopes);
+      long methods = Stream.of(clientSecretHash, jwks, jwksUri).filter(Objects::nonNull).count();
+      if (methods != 1) {
+        throw new IllegalArgumentException(
+            "payer.auth.clients: client '"
+                + clientId
+                + "' needs exactly one of client-secret-hash, jwks or jwks-uri");
+      }
+      if (jwks != null) {
+        parsePublicKeys(clientId, jwks);
+      }
+    }
+
+    public Client(
+        String clientId, String clientSecretHash, List<String> scopes, boolean memberAccess) {
+      this(clientId, clientSecretHash, scopes, memberAccess, null, null);
+    }
+
+    public boolean asymmetric() {
+      return clientSecretHash == null;
+    }
+
+    public JWKSet publicKeys() {
+      return jwks == null ? null : parsePublicKeys(clientId, jwks);
+    }
+
+    private static JWKSet parsePublicKeys(String clientId, String jwks) {
+      JWKSet keys;
+      try {
+        keys = JWKSet.parse(jwks);
+      } catch (ParseException e) {
+        throw new IllegalArgumentException(
+            "payer.auth.clients: client '" + clientId + "' has an unreadable jwks", e);
+      }
+      if (keys.getKeys().isEmpty() || keys.getKeys().stream().anyMatch(JWK::isPrivate)) {
+        throw new IllegalArgumentException(
+            "payer.auth.clients: client '" + clientId + "' jwks must hold only public keys");
+      }
+      return keys;
     }
   }
 }

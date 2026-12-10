@@ -26,7 +26,7 @@ Only reviewers decide prior auths (roadmap E4). Login returns `{accessToken, ref
 
 ## 3. Systems: `POST /oauth/token`
 
-SMART Backend Services with a client secret instead of a signed JWT assertion (a UDAP-style assertion is a stretch goal in ADR 0006).
+SMART Backend Services. A client authenticates with a client secret or, when it is registered with public keys, with a signed JWT assertion (`private_key_jwt`, [SMART asymmetric client authentication](https://hl7.org/fhir/smart-app-launch/STU2/client-confidential-asymmetric.html)).
 
 ```bash
 curl -s -u 'clinic-api:dev-only-clinic-api-client-secret' \
@@ -38,13 +38,14 @@ curl -s -u 'clinic-api:dev-only-clinic-api-client-secret' \
 {"access_token":"eyJ…","token_type":"bearer","expires_in":300,"scope":"system/Claim.c system/Questionnaire.r"}
 ```
 
-- The client authenticates with HTTP Basic (`client_secret_basic`) or with `client_id` and `client_secret` form fields (`client_secret_post`), not both.
+- A secret client authenticates with HTTP Basic (`client_secret_basic`) or with `client_id` and `client_secret` form fields (`client_secret_post`), not both.
+- An asymmetric client sends `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer` and `client_assertion`, and no secret. The JWT is signed with ES384 or RS384 and has `typ` `JWT` and a `kid` that matches exactly one registered key. `iss` and `sub` are the client ID, `aud` is this token URL exactly, and `exp` is in the future but no more than 5 minutes ahead. Each `jti` is accepted once per client until its `exp`. A `jku` header must equal the registered JWKS URL. Any failure is `invalid_client`.
 - `scope` is optional. Without it the client gets every scope it is registered for; asking for an unregistered scope fails with `invalid_scope`.
 - Tokens live 5 minutes (`payer.auth.client-token-ttl`), as SMART Backend Services recommends. There is no refresh token; the client asks again.
 - Responses carry `Cache-Control: no-store` and `Pragma: no-cache`.
 - Errors use the OAuth2 shape, not `{status, message}`: `{"error":"invalid_client","error_description":"…"}` with 401 and `WWW-Authenticate: Basic`, or 400 with `invalid_request`, `unsupported_grant_type` or `invalid_scope`.
 
-Clients are registered in `payer.auth.clients` with a BCrypt hash of their secret and their allowed scopes. Startup fails if a registered scope is not a SMART v2 system scope.
+Clients are registered in `payer.auth.clients` with their allowed scopes and exactly one of `client-secret-hash` (BCrypt), `jwks` (the client's public JWK Set as JSON) or `jwks-uri` (the client's JWK Set URL). Keys are fetched only from the registered `jwks-uri`, on each assertion and without caching, so a key rotation applies at once. Startup fails if a registered scope is not a SMART v2 system scope, or if a `jwks` is unreadable or holds a private key.
 
 ## 4. Members: `patient/*.rs` and the `patient` claim
 
@@ -76,7 +77,7 @@ clinic-api derives the member ID from the signed-in patient's chart coverage for
 - `patient/` scopes count only with a `patient` claim, and `system/` scopes only without one.
 - Batch and transaction Bundles get no rules and are denied, because the per-request `r`/`s`/`u` gating can't see the entries inside a Bundle.
 - SMART scopes say nothing about operations, so an operation needs an `OperationScope` naming the resource type and permission it requires. Operations without one are denied, so a new operation is closed until its story opens it.
-- `GET /fhir/metadata` stays public. Its `rest.security` lists the `SMART-on-FHIR` service and the token URL in the `oauth-uris` extension. Discovery is available at `/fhir/.well-known/smart-configuration`.
+- `GET /fhir/metadata` stays public. Its `rest.security` lists the `SMART-on-FHIR` service. It has no `oauth-uris` extension: SMART 2 deprecates that extension and requires an `authorize` URL in it, and payer-api has no authorization endpoint. Discovery is at `/fhir/.well-known/smart-configuration`: the token endpoint, the `client_credentials` grant, `client_secret_basic`, `client_secret_post` and `private_key_jwt` with ES384 and RS384, and the symmetric and asymmetric client capabilities. It has no `authorization_endpoint`, which [SMART 2.2](https://hl7.org/fhir/smart-app-launch/STU2.2/conformance.html) requires only with `launch-ehr` or `launch-standalone`.
 
 Later stories register their providers as Spring beans (`IResourceProvider`) and declare an `OperationScope` per operation; `RestfulServerConfig` picks both up.
 
@@ -127,7 +128,7 @@ the payer rechecks the consent at every poll and download.
 |---|---|---|
 | `payer.auth.jwt-secret` | `${PAYER_JWT_SECRET:}`, so startup fails without it | dev default |
 | `payer.auth.users` | none | `reviewer` / `Reviewer#2026` (`UM_REVIEWER`), `payeradmin` / `PayerAdmin#2026` (`PAYER_ADMIN`) |
-| `payer.auth.clients` | none | `clinic-api` / `dev-only-clinic-api-client-secret` with `system/Claim.c`, `system/Claim.r`, `system/Coverage.r` (CRD hooks), `system/Questionnaire.r`; member grant enabled; the hash can be replaced with `PAYER_CLINIC_API_CLIENT_SECRET_HASH`. `northwind-mutual` / `dev-only-northwind-mutual-client-secret` with `system/Patient.r` and the PDex read scopes |
+| `payer.auth.clients` | none | `clinic-api` / `dev-only-clinic-api-client-secret` with `system/Claim.c`, `system/Claim.r`, `system/Coverage.r` (CRD hooks), `system/Questionnaire.r`; member grant enabled; the hash can be replaced with `PAYER_CLINIC_API_CLIENT_SECRET_HASH`. `northwind-mutual` / `dev-only-northwind-mutual-client-secret` with `system/Patient.r` and the PDex read scopes. `kestrel-dtr-client` with `system/Questionnaire.r` and the public ES384 and RS384 keys of the Inferno SMART test kit, so the DTR kit's Backend Services group can sign in |
 | `payer.payer-to-payer.clients` | none | `northwind-mutual` → Northwind Mutual's payer identifier `NWM01` |
 
 `/actuator/health`, `/actuator/info` and `/actuator/prometheus` are public, like clinic-api. Nothing logs tokens, secrets or member data (NFR-SEC-6).
@@ -138,7 +139,8 @@ the payer rechecks the consent at every poll and download.
 |---|---|
 | `SmartScopeTest`, `RolePermissionsTest`, `JwtConfigTest`, `AuthProfilesTest` | scope parsing, the permission map, roles → authorities, no demo accounts outside dev |
 | `TokenServiceTest`, `AuthServiceTest`, `ClientCredentialsServiceTest` | staff, system and member token claims; login and refresh; client and scope checks |
-| `AuthControllerTest`, `OAuthTokenControllerTest`, `SecurityConfigTest` | the JSON and OAuth2 error shapes, Basic and form client auth, 401s |
+| `AuthControllerTest`, `OAuthTokenControllerTest`, `SecurityConfigTest` | the JSON and OAuth2 error shapes, Basic, form and assertion client auth, 401s |
+| `SignedJwtVerifierTest`, `SmartBackendServicesInteropTest` | assertion checks (key, `kid`, `jku`, `typ`, `alg`, `iss`/`sub`, exact `aud`, `exp`, `jti` replay); over real HTTP: discovery lists only implemented methods, ES384 and RS384 assertions get tokens, replays get 401 |
 | `ScopeInterceptorInteropTest` | over real HTTP: a wrong scope gets 403, member A reading member B gets 403, 401s are `OperationOutcome`s, metadata advertises SMART |
 | `CdsHooksInteropTest` | public discovery; hook calls without a token (401), without `system/Coverage.r` or with a member token (403), as `OperationOutcome`s |
 | `AuthorizationMatrixTest` | every JSON endpoint and interop operation × anonymous, both staff roles, clinic-api, a system reader and two members |

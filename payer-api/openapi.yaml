@@ -51,7 +51,8 @@ paths:
       tags: [Authentication]
       summary: Obtain a SMART system or member access token
       description:
-        Use HTTP Basic or provide client_id and client_secret in the form. With client_credentials, scope
+        Use HTTP Basic, provide client_id and client_secret in the form, or, for a client registered with public
+        keys, send a signed client_assertion (private_key_jwt, ES384 or RS384). With client_credentials, scope
         is optional and restricted to registered SMART system scopes. The Praxis member grant requires a trusted client
         registration, member_id and birth_date. It returns patient/*.rs and the matched payer Patient ID.
       security: [{ ClientBasic: [] }, {}]
@@ -1080,6 +1081,12 @@ components:
         scope: { type: string }
         client_id: { type: string }
         client_secret: { type: string, format: password }
+        client_assertion_type:
+          {
+            type: string,
+            enum: ["urn:ietf:params:oauth:client-assertion-type:jwt-bearer"],
+          }
+        client_assertion: { type: string }
         member_id: { type: string }
         birth_date: { type: string, format: date }
     OAuthToken:
@@ -1452,6 +1459,7 @@ components:
           grant_types_supported,
           scopes_supported,
           token_endpoint_auth_methods_supported,
+          token_endpoint_auth_signing_alg_values_supported,
           code_challenge_methods_supported,
         ]
       properties:
@@ -1460,6 +1468,8 @@ components:
         grant_types_supported: { type: array, items: { type: string } }
         scopes_supported: { type: array, items: { type: string } }
         token_endpoint_auth_methods_supported:
+          { type: array, items: { type: string } }
+        token_endpoint_auth_signing_alg_values_supported:
           { type: array, items: { type: string } }
         code_challenge_methods_supported:
           { type: array, items: { type: string } }

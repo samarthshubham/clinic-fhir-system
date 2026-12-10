@@ -8,8 +8,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.samarthshubham.payer.config.AuthProperties;
 import io.github.samarthshubham.payer.exception.OAuthException;
 import io.github.samarthshubham.payer.mapper.MemberMapper;
+import io.github.samarthshubham.payer.security.SignedJwtVerifier;
 import io.github.samarthshubham.payer.support.FhirClientStub;
 import io.github.samarthshubham.payer.support.TestAuth;
+import java.time.Clock;
 import java.util.List;
 import org.hl7.fhir.r4.model.DateType;
 import org.hl7.fhir.r4.model.Patient;
@@ -29,7 +31,9 @@ class MemberTokenServiceTest {
   void authenticatesTheClinicAndIssuesPatientScopeForTheMatchedPayerPatient() {
     hapi.givenSearchResult(Patient.class, FhirClientStub.bundleOf(member(PAYER_PATIENT)));
 
-    var result = service.exchange(CLIENT_ID, CLIENT_SECRET, null, MEMBER_ID, BIRTH_DATE);
+    var result =
+        service.exchange(
+            new ClientAuthentication.Secret(CLIENT_ID, CLIENT_SECRET), null, MEMBER_ID, BIRTH_DATE);
 
     assertThat(hapi.lastSearchCriteria(Patient.class))
         .contains("identifier=" + MemberMapper.MEMBER_ID_SYSTEM + "|" + MEMBER_ID);
@@ -57,9 +61,16 @@ class MemberTokenServiceTest {
         "unauthorized_client",
         () ->
             service(withoutMemberGrant)
-                .exchange(CLIENT_ID, CLIENT_SECRET, null, MEMBER_ID, BIRTH_DATE));
+                .exchange(
+                    new ClientAuthentication.Secret(CLIENT_ID, CLIENT_SECRET),
+                    null,
+                    MEMBER_ID,
+                    BIRTH_DATE));
     assertError(
-        "invalid_client", () -> service.exchange(CLIENT_ID, "wrong", null, MEMBER_ID, BIRTH_DATE));
+        "invalid_client",
+        () ->
+            service.exchange(
+                new ClientAuthentication.Secret(CLIENT_ID, "wrong"), null, MEMBER_ID, BIRTH_DATE));
     assertThat(hapi.searchCount(Patient.class)).isZero();
   }
 
@@ -68,13 +79,24 @@ class MemberTokenServiceTest {
     assertError(
         "invalid_scope",
         () ->
-            service.exchange(CLIENT_ID, CLIENT_SECRET, "system/Patient.r", MEMBER_ID, BIRTH_DATE));
+            service.exchange(
+                new ClientAuthentication.Secret(CLIENT_ID, CLIENT_SECRET),
+                "system/Patient.r",
+                MEMBER_ID,
+                BIRTH_DATE));
     assertError(
         "invalid_request",
-        () -> service.exchange(CLIENT_ID, CLIENT_SECRET, null, null, BIRTH_DATE));
+        () ->
+            service.exchange(
+                new ClientAuthentication.Secret(CLIENT_ID, CLIENT_SECRET), null, null, BIRTH_DATE));
     assertError(
         "invalid_request",
-        () -> service.exchange(CLIENT_ID, CLIENT_SECRET, null, MEMBER_ID, "1980"));
+        () ->
+            service.exchange(
+                new ClientAuthentication.Secret(CLIENT_ID, CLIENT_SECRET),
+                null,
+                MEMBER_ID,
+                "1980"));
     assertThat(hapi.searchCount(Patient.class)).isZero();
   }
 
@@ -83,24 +105,40 @@ class MemberTokenServiceTest {
     hapi.givenSearchResult(Patient.class, FhirClientStub.bundleOf());
     assertError(
         "invalid_grant",
-        () -> service.exchange(CLIENT_ID, CLIENT_SECRET, null, MEMBER_ID, BIRTH_DATE));
+        () ->
+            service.exchange(
+                new ClientAuthentication.Secret(CLIENT_ID, CLIENT_SECRET),
+                null,
+                MEMBER_ID,
+                BIRTH_DATE));
 
     hapi.givenSearchResult(
         Patient.class, FhirClientStub.bundleOf(member(PAYER_PATIENT), member("duplicate")));
     assertError(
         "invalid_grant",
-        () -> service.exchange(CLIENT_ID, CLIENT_SECRET, null, MEMBER_ID, BIRTH_DATE));
+        () ->
+            service.exchange(
+                new ClientAuthentication.Secret(CLIENT_ID, CLIENT_SECRET),
+                null,
+                MEMBER_ID,
+                BIRTH_DATE));
 
     hapi.givenSearchResult(Patient.class, FhirClientStub.bundleOf(member(PAYER_PATIENT)));
     assertError(
         "invalid_grant",
-        () -> service.exchange(CLIENT_ID, CLIENT_SECRET, null, MEMBER_ID, "1980-05-16"));
+        () ->
+            service.exchange(
+                new ClientAuthentication.Secret(CLIENT_ID, CLIENT_SECRET),
+                null,
+                MEMBER_ID,
+                "1980-05-16"));
   }
 
   private MemberTokenService service(AuthProperties config) {
     var tokens = TestAuth.tokenService(config);
     return new MemberTokenService(
-        new ClientCredentialsService(config, new BCryptPasswordEncoder(), tokens),
+        new ClientCredentialsService(
+            config, new BCryptPasswordEncoder(), tokens, new SignedJwtVerifier(Clock.systemUTC())),
         tokens,
         hapi.client());
   }
