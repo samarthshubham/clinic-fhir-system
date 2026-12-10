@@ -4,8 +4,11 @@ import ca.uhn.fhir.rest.client.exceptions.FhirClientConnectionException;
 import ca.uhn.fhir.rest.server.exceptions.BaseServerResponseException;
 import io.github.samarthshubham.clinic.client.PayerApiException;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -91,14 +95,56 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(FhirClientConnectionException.class)
   public ResponseEntity<ErrorResponse> handleFhirConnectionError(FhirClientConnectionException ex) {
+    log.error("FHIR server unreachable", ex);
     return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-        .body(new ErrorResponse(503, "FHIR server unavailable: " + ex.getMessage()));
+        .body(new ErrorResponse(503, "The FHIR server is unavailable. Try again later."));
   }
 
   @ExceptionHandler(BaseServerResponseException.class)
   public ResponseEntity<ErrorResponse> handleFhirError(BaseServerResponseException ex) {
-    int status = ex.getStatusCode();
-    return ResponseEntity.status(status).body(new ErrorResponse(status, ex.getMessage()));
+    log.error("FHIR server returned HTTP {}", ex.getStatusCode(), ex);
+    return switch (ex.getStatusCode()) {
+      case 400, 404, 409, 410, 412, 422 -> {
+        int status = ex.getStatusCode();
+        yield ResponseEntity.status(status)
+            .body(new ErrorResponse(status, clientMessageFor(status)));
+      }
+      default ->
+          ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+              .body(new ErrorResponse(502, "The FHIR server could not complete the request."));
+    };
+  }
+
+  private static String clientMessageFor(int status) {
+    return switch (status) {
+      case 404, 410 -> "The requested resource was not found.";
+      case 409, 412 -> "The request conflicts with the current state of the resource.";
+      default -> "The request was rejected by the FHIR server.";
+    };
+  }
+
+  @ExceptionHandler(AccessDeniedException.class)
+  public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+        .body(new ErrorResponse(403, "Access denied"));
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
+    return ResponseEntity.badRequest().body(new ErrorResponse(400, "Malformed request body"));
+  }
+
+  @ExceptionHandler(Exception.class)
+  public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
+    if (ex instanceof org.springframework.web.ErrorResponse frameworkError) {
+      HttpStatus status = HttpStatus.valueOf(frameworkError.getStatusCode().value());
+      return ResponseEntity.status(status)
+          .headers(frameworkError.getHeaders())
+          .body(new ErrorResponse(status.value(), status.getReasonPhrase()));
+    }
+    log.error("Unhandled exception", ex);
+    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+        .body(new ErrorResponse(500, "Something went wrong. Try again later."));
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)

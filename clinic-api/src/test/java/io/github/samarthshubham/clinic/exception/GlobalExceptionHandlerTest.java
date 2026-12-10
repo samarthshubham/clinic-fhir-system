@@ -27,6 +27,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -88,39 +89,100 @@ class GlobalExceptionHandlerTest {
   }
 
   @Test
-  void unreachableFhirServerBecomesServiceUnavailable() {
-    FhirClientConnectionException failure = new FhirClientConnectionException("Connection refused");
-    when(patientService.getPatient("p1")).thenThrow(failure);
+  void unreachableFhirServerBecomesServiceUnavailableWithoutInternalDetail() {
+    when(patientService.getPatient("p1"))
+        .thenThrow(
+            new FhirClientConnectionException(
+                "Failed to connect to http://hapi-internal:8080/fhir/Patient/p1"));
 
     assertThat(getPatient("p1"))
         .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
         .bodyJson()
         .isStrictlyEqualTo(
-            "{\"status\":503,\"message\":\"FHIR server unavailable: "
-                + failure.getMessage()
-                + "\"}");
+            """
+            {"status":503,"message":"The FHIR server is unavailable. Try again later."}
+            """);
   }
 
   static Stream<Arguments> fhirServerErrors() {
     return Stream.of(
-        Arguments.of(new InternalErrorException("FHIR server error"), 500),
-        Arguments.of(new ForbiddenOperationException("Not allowed"), 403),
-        Arguments.of(new InvalidRequestException("Bad search parameter"), 400),
+        Arguments.of(new InternalErrorException("HAPI-0001: stack at ca.uhn.Foo"), 502),
+        Arguments.of(new ForbiddenOperationException("Not allowed for Patient/p1"), 502),
+        Arguments.of(new InvalidRequestException("Bad search parameter name=Jane Doe"), 400),
         Arguments.of(
             new ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException("Patient/x"), 404));
   }
 
   @ParameterizedTest
   @MethodSource("fhirServerErrors")
-  void fhirServerErrorsAreForwardedWithTheirStatus(
+  void fhirServerErrorsAreSanitizedBeforeReachingTheClient(
       BaseServerResponseException failure, int expectedStatus) {
     when(patientService.getPatient("p1")).thenThrow(failure);
 
+    MvcTestResult result = getPatient("p1");
+
+    assertThat(result).hasStatus(expectedStatus);
+    assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(expectedStatus);
+    assertThat(result)
+        .bodyJson()
+        .extractingPath("$.message")
+        .asString()
+        .doesNotContain(failure.getMessage())
+        .doesNotContain("HAPI")
+        .doesNotContain("Jane Doe");
+  }
+
+  @Test
+  void unexpectedExceptionBecomesInternalServerErrorWithGenericMessage() {
+    when(patientService.getPatient("p1"))
+        .thenThrow(new IllegalStateException("NPE in PatientMapper for Jane Doe"));
+
     assertThat(getPatient("p1"))
-        .hasStatus(expectedStatus)
+        .hasStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+        .hasContentType(MediaType.APPLICATION_JSON)
         .bodyJson()
         .isStrictlyEqualTo(
-            "{\"status\":" + expectedStatus + ",\"message\":\"" + failure.getMessage() + "\"}");
+            """
+            {"status":500,"message":"Something went wrong. Try again later."}
+            """);
+  }
+
+  @Test
+  void accessDeniedStaysForbidden() {
+    when(patientService.getPatient("p1")).thenThrow(new AccessDeniedException("no"));
+
+    assertThat(getPatient("p1"))
+        .hasStatus(HttpStatus.FORBIDDEN)
+        .bodyJson()
+        .isStrictlyEqualTo(
+            """
+            {"status":403,"message":"Access denied"}
+            """);
+  }
+
+  @Test
+  void malformedJsonBodyIsBadRequest() {
+    MvcTestResult result =
+        mvc.post()
+            .uri("/api/patients")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{not json")
+            .exchange();
+
+    assertThat(result)
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .extractingPath("$.status")
+        .isEqualTo(400);
+  }
+
+  @Test
+  void unsupportedMethodKeepsItsStatus() {
+    assertThat(mvc.delete().uri("/api/patients/{id}", "p1").exchange())
+        .hasStatus(HttpStatus.METHOD_NOT_ALLOWED)
+        .bodyJson()
+        .extractingPath("$.status")
+        .isEqualTo(405);
   }
 
   @Test
