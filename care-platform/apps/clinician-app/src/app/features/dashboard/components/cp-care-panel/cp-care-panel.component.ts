@@ -112,12 +112,20 @@ export class CpCarePanelComponent {
             ).pipe(
               switchMap(() =>
                 this.priorAuths.list(id).pipe(
-                  map(
-                    (results) =>
-                      new Map(
-                        results.map((result) => [result.orderId, result]),
-                      ),
-                  ),
+                  map((results) => {
+                    const now = Date.now();
+                    return new Map(
+                      results.map((result) => [
+                        result.orderId,
+                        {
+                          ...result,
+                          overdue:
+                            !!result.decisionDueAt &&
+                            Date.parse(result.decisionDueAt) <= now,
+                        },
+                      ]),
+                    );
+                  }),
                   catchError(() => of('error' as const)),
                 ),
               ),

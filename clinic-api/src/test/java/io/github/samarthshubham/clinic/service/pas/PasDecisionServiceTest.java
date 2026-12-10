@@ -23,11 +23,16 @@ import io.github.samarthshubham.clinic.support.GoldenFhir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Claim;
 import org.hl7.fhir.r4.model.ClaimResponse;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Task;
@@ -40,8 +45,10 @@ class PasDecisionServiceTest {
   private final FhirClientStub fhir = new FhirClientStub();
   private final PasInquiryClient client = mock(PasInquiryClient.class);
   private final Notifier notifier = mock(Notifier.class);
-  private final PasDecisionService service =
-      new PasDecisionService(fhir.client(), client, List.of(notifier), "secret");
+  private static final Instant SUBMITTED = Instant.parse("2026-08-20T15:15:00Z");
+  private static final Instant STANDARD_DUE = Instant.parse("2026-08-27T15:15:00Z");
+  private final PasDecisionService service = serviceAt(SUBMITTED.plusSeconds(3600));
+  private final PasDecisionService afterDue = serviceAt(STANDARD_DUE.plusSeconds(60));
 
   @Test
   void validatesWebhookSecretWithNoDefaultForAnUnconfiguredDeployment() {
@@ -124,7 +131,7 @@ class PasDecisionServiceTest {
         .send(
             new ClinicianAlert(
                 "Patient/gerald-horton",
-                "Bundle/tracking-1",
+                "Bundle/submission-1",
                 "Prior authorization approved, auth #PHP-PA-A6041E2F",
                 ClinicianAlert.Kind.PRIOR_AUTH_DECISION));
   }
@@ -208,7 +215,9 @@ class PasDecisionServiceTest {
   void listsOnlyMatchingPatientsAndUsesTheCurrentDecision() {
     Bundle tracked = trackPended();
     fhir.givenSearchResult(Bundle.class, searchPage(tracked));
-    var expected = new PriorAuthResponse("0001", Status.PENDED, null, null, null);
+    var expected =
+        new PriorAuthResponse(
+            "0001", Status.PENDED, null, null, null, STANDARD_DUE.atOffset(ZoneOffset.UTC));
     assertThat(service.listByPatient("gerald-horton")).containsExactly(expected);
     fhir.givenSearchResult(Bundle.class, searchPage(tracked));
     assertThat(service.listByPatient("other-patient")).isEmpty();
@@ -250,7 +259,7 @@ class PasDecisionServiceTest {
     assertThat(result.status()).isEqualTo(Status.APPROVED);
     assertThat(result.authorizationNumber()).isEqualTo("PHP-PA-A6041E2F");
     Bundle stored = (Bundle) fhir.created().getFirst();
-    stored.setId("tracking-1");
+    stored.setId("submission-1");
     fhir.givenSearchResult(Bundle.class, searchPage(stored));
     service.refreshPending();
     fhir.givenSearchResult(Bundle.class, searchPage((Bundle) fhir.updated().getFirst()));
@@ -269,16 +278,108 @@ class PasDecisionServiceTest {
     assertThat(result.authorizationNumber()).isNull();
   }
 
-  private Bundle trackPended() {
-    service.track(bundle("pas/request-polysomnography.json"), response("pas/response-pended.json"));
-    Bundle tracking = (Bundle) fhir.created().getFirst();
-    tracking.setId("tracking-1");
-    return tracking;
+  @Test
+  void computesTheDecisionDueTimeFromTheSubmittedClaimLikeThePayer() {
+    PriorAuthResponse standard =
+        service.track(
+            bundle("pas/request-polysomnography.json"), response("pas/response-pended.json"));
+    assertThat(standard.decisionDueAt()).isEqualTo(STANDARD_DUE.atOffset(ZoneOffset.UTC));
+    assertThat(((Bundle) fhir.created().getFirst()).getTimestamp().toInstant())
+        .isEqualTo(SUBMITTED);
+
+    Bundle expedited = bundle("pas/request-polysomnography.json");
+    ((Claim) expedited.getEntryFirstRep().getResource())
+        .setPriority(
+            new CodeableConcept()
+                .addCoding(
+                    new org.hl7.fhir.r4.model.Coding(
+                        "http://terminology.hl7.org/CodeSystem/processpriority", "stat", null)));
+    assertThat(service.track(expedited, response("pas/response-pended.json")).decisionDueAt())
+        .isEqualTo(OffsetDateTime.parse("2026-08-23T15:15:00Z"));
+
+    assertThat(service.track(bundle("pas/request-polysomnography.json"), approval()))
+        .extracting(PriorAuthResponse::decisionDueAt)
+        .isNull();
   }
 
-  private static Bundle searchPage(Bundle tracking) {
+  @Test
+  void fallsBackToTheInquiryTimeForARecordWithoutASubmissionTime() {
+    Bundle tracked = trackPended();
+    tracked.setTimestamp(null);
+    var inquiryClaim = PasInquiryRequest.claim((Bundle) tracked.getEntryFirstRep().getResource());
+    inquiryClaim.getCreatedElement().setValueAsString("2026-08-21T09:00:00Z");
+    fhir.givenSearchResult(Bundle.class, searchPage(tracked));
+
+    assertThat(service.listByPatient("gerald-horton").getFirst().decisionDueAt())
+        .isEqualTo(OffsetDateTime.parse("2026-08-28T09:00:00Z"));
+  }
+
+  @Test
+  void raisesOneOverdueAlertWhenThePendedRequestPassesItsDueTime() {
+    Bundle tracked = trackPended();
+    when(client.inquire(any(Bundle.class)))
+        .thenReturn(Optional.of(response("pas/response-pended.json")));
+    fhir.givenSearchResult(Bundle.class, searchPage(tracked));
+
+    afterDue.refreshPending();
+    Bundle tagged = (Bundle) fhir.updated().getFirst();
+    fhir.givenSearchResult(Bundle.class, searchPage(tagged));
+    afterDue.refreshPending();
+
+    verify(notifier)
+        .send(
+            new ClinicianAlert(
+                "Patient/gerald-horton",
+                "Bundle/submission-1",
+                "Prior authorization decision overdue",
+                ClinicianAlert.Kind.PRIOR_AUTH_DECISION_OVERDUE));
+    assertThat(fhir.updated()).hasSize(1);
+    assertThat(tagged.getMeta().getTag(PasDecisionService.RECORD_SYSTEM, "deadline-alerted"))
+        .isNotNull();
+    assertThat(tagged.getEntry().get(1).getResource()).isInstanceOf(ClaimResponse.class);
+  }
+
+  @Test
+  void raisesTheOverdueAlertWhileThePayerIsUnreachable() {
+    fhir.givenSearchResult(Bundle.class, searchPage(trackPended()));
+    when(client.inquire(any(Bundle.class))).thenThrow(new PayerApiException("offline"));
+
+    afterDue.refreshPending();
+
+    verify(notifier).send(any(ClinicianAlert.class));
+    assertThat(fhir.updated()).hasSize(1);
+  }
+
+  @Test
+  void raisesNoOverdueAlertOnceTheDecisionHasArrived() {
+    Bundle tracked = trackPended();
+    when(client.inquire(any(Bundle.class))).thenReturn(Optional.of(approval()));
+    fhir.givenSearchResult(Bundle.class, searchPage(tracked));
+
+    afterDue.refreshPending();
+    fhir.givenSearchResult(Bundle.class, searchPage((Bundle) fhir.updated().getFirst()));
+    afterDue.refreshPending();
+
+    var alerts = ArgumentCaptor.forClass(ClinicianAlert.class);
+    verify(notifier).send(alerts.capture());
+    assertThat(alerts.getValue().kind()).isEqualTo(ClinicianAlert.Kind.PRIOR_AUTH_DECISION);
+  }
+
+  private PasDecisionService serviceAt(Instant now) {
+    return new PasDecisionService(
+        fhir.client(), client, List.of(notifier), "secret", Clock.fixed(now, ZoneOffset.UTC));
+  }
+
+  private Bundle trackPended() {
+    service.track(bundle("pas/request-polysomnography.json"), response("pas/response-pended.json"));
+    Bundle record = (Bundle) fhir.created().getFirst();
+    record.setId("submission-1");
+    return record;
+  }
+
+  private static Bundle searchPage(Bundle record) {
     Bundle result = new Bundle().setType(Bundle.BundleType.SEARCHSET);
-    result.addEntry().setResource(tracking);
+    result.addEntry().setResource(record);
     return result;
   }
 

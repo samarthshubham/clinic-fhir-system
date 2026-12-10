@@ -29,14 +29,14 @@ public class AlertService {
   }
 
   public boolean raise(ClinicianAlert alert) {
-    if (alert.kind() == ClinicianAlert.Kind.PRIOR_AUTH_DECISION) {
+    if (alert.kind() != ClinicianAlert.Kind.HIGH_SYSTOLIC_BP) {
       var outcome =
           fhirClient
               .create()
               .resource(flagMapper.toFhir(alert, Instant.now()))
               .conditionalByUrl(
                   "Flag?identifier="
-                      + FlagMapper.PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM
+                      + flagMapper.alertIdentifierSystem(alert)
                       + "|"
                       + flagMapper.alertKey(alert))
               .execute();
@@ -70,8 +70,9 @@ public class AlertService {
                     .codings(
                         new Coding().setSystem(FlagMapper.ALERT_IDENTIFIER_SYSTEM),
                         new Coding().setSystem(FlagMapper.PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM),
+                        new Coding().setSystem(FlagMapper.DOCUMENT_REQUEST_ALERT_IDENTIFIER_SYSTEM),
                         new Coding()
-                            .setSystem(FlagMapper.DOCUMENT_REQUEST_ALERT_IDENTIFIER_SYSTEM)));
+                            .setSystem(FlagMapper.PRIOR_AUTH_OVERDUE_ALERT_IDENTIFIER_SYSTEM)));
     if (status != null) {
       query =
           query.and(

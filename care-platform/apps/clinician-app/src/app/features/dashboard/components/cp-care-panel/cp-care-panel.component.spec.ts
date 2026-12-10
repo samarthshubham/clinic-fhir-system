@@ -392,6 +392,54 @@ describe('CpCarePanelComponent', () => {
     expect(listPriorAuths).toHaveBeenCalledWith('p1');
   });
 
+  it('shows the decision due time and marks a pended order overdue after it', async () => {
+    const pended: PriorAuthResponse = {
+      orderId: 'o1',
+      status: 'PENDED',
+      authorizationNumber: null,
+      denialReason: null,
+      denialReasonCode: null,
+      decisionDueAt: '2099-03-14T16:30:00Z',
+    };
+    listPriorAuths.mockReturnValue(
+      of([
+        pended,
+        {
+          ...pended,
+          orderId: 'o2',
+          status: 'DOCUMENTS_REQUESTED',
+          decisionDueAt: '2026-08-27T15:15:00Z',
+        },
+        {
+          ...pended,
+          orderId: 'o3',
+          status: 'APPROVED',
+          authorizationNumber: 'PHP-PA-7',
+          decisionDueAt: null,
+        },
+      ]),
+    );
+    const fixture = await render('p1', plan, [
+      order('o1', 'routine', null),
+      order('o2', 'routine', null),
+      order('o3', 'routine', null),
+    ]);
+    const rows = fixture.nativeElement.querySelectorAll('.order-row');
+
+    expect(rows[0].textContent).toContain('Prior authorization: Pended');
+    expect(rows[0].textContent).toContain('Decision due');
+    expect(rows[0].querySelector('time').getAttribute('datetime')).toBe(
+      '2099-03-14T16:30:00Z',
+    );
+    expect(rows[0].querySelector('.cp-status-badge--critical')).toBeNull();
+    expect(rows[1].textContent).toContain('Documents requested');
+    expect(
+      rows[1].querySelector('.cp-status-badge--critical').textContent.trim(),
+    ).toBe('Decision overdue');
+    expect(rows[2].textContent).not.toContain('Decision due');
+    expect(rows[2].querySelector('.cp-status-badge--critical')).toBeNull();
+  });
+
   it('opens prior authorization for an eligible unsubmitted order and refreshes after submission', async () => {
     const awaitingAuth = {
       ...order('o1', 'routine', null),

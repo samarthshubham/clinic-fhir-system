@@ -18,10 +18,13 @@ public class FlagMapper {
   public static final String HIGH_SYSTOLIC_BP = "high-systolic-bp";
   public static final String PRIOR_AUTH_DECISION = "prior-auth-decision";
   public static final String DOCUMENT_REQUEST = "prior-auth-document-request";
+  public static final String PRIOR_AUTH_OVERDUE = "prior-auth-decision-overdue";
   public static final String DOCUMENT_REQUEST_ALERT_IDENTIFIER_SYSTEM =
       "http://praxis.clinic/fhir/identifier/document-request-alert";
   public static final String PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM =
       "http://praxis.clinic/fhir/identifier/prior-auth-alert";
+  public static final String PRIOR_AUTH_OVERDUE_ALERT_IDENTIFIER_SYSTEM =
+      "http://praxis.clinic/fhir/identifier/pa-deadline-alert";
   public static final String ALERT_IDENTIFIER_SYSTEM =
       "http://praxis.clinic/fhir/identifier/bp-alert";
   public static final String ALERT_STATUS_TAG_SYSTEM =
@@ -49,6 +52,7 @@ public class FlagMapper {
               case HIGH_SYSTOLIC_BP -> HIGH_SYSTOLIC_BP;
               case PRIOR_AUTH_DECISION -> PRIOR_AUTH_DECISION;
               case PRIOR_AUTH_DOCUMENT_REQUEST -> DOCUMENT_REQUEST;
+              case PRIOR_AUTH_DECISION_OVERDUE -> PRIOR_AUTH_OVERDUE;
             });
     flag.getCode().setText(alert.reason());
     flag.setSubject(new Reference(alert.patientReference()));
@@ -63,11 +67,12 @@ public class FlagMapper {
     flag.getMeta().addTag(ALERT_STATUS_TAG_SYSTEM, status.toCode(), null);
   }
 
-  private String alertIdentifierSystem(ClinicianAlert alert) {
+  public String alertIdentifierSystem(ClinicianAlert alert) {
     return switch (alert.kind()) {
       case HIGH_SYSTOLIC_BP -> ALERT_IDENTIFIER_SYSTEM;
       case PRIOR_AUTH_DECISION -> PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM;
       case PRIOR_AUTH_DOCUMENT_REQUEST -> DOCUMENT_REQUEST_ALERT_IDENTIFIER_SYSTEM;
+      case PRIOR_AUTH_DECISION_OVERDUE -> PRIOR_AUTH_OVERDUE_ALERT_IDENTIFIER_SYSTEM;
     };
   }
 

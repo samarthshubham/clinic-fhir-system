@@ -165,6 +165,58 @@ Then(
   },
 );
 
+interface DecisionRecord {
+  id: string;
+  timestamp?: string;
+  entry: {
+    resource: {
+      entry?: { resource: { related?: { reference: { value: string } }[] } }[];
+    };
+  }[];
+}
+
+When('the clinic recorded the submission 8 days ago', () => {
+  cy.get<string>('@priorAuthOrderId').then((orderId) => {
+    cy.request<SearchBundle<DecisionRecord>>(
+      `${CLINIC_FHIR}/Bundle?identifier=${encodeURIComponent('http://praxis.clinic/fhir/identifier/pas-decision|')}&_count=200`,
+    ).then(({ body }) => {
+      const record = (body.entry ?? [])
+        .map(({ resource }) => resource)
+        .find(
+          (bundle) =>
+            bundle.entry[0]?.resource.entry?.[0]?.resource.related?.[0]
+              ?.reference.value === `PX-PA-${orderId}`,
+        );
+      if (!record) throw new Error('The clinic has no record of the request');
+      cy.task('trackTestData', { providerResources: [`Bundle/${record.id}`] });
+      cy.request('PUT', `${CLINIC_FHIR}/Bundle/${record.id}`, {
+        ...record,
+        timestamp: new Date(Date.now() - 8 * 86_400_000).toISOString(),
+      });
+    });
+  });
+});
+
+Then('the order {string} shows its decision overdue', (display: string) => {
+  orderRow(display)
+    .contains('[role="status"]', 'Prior authorization: Pended', {
+      timeout: 30_000,
+    })
+    .should('contain.text', 'Decision due')
+    .find('.cp-status-badge--critical', { timeout: 30_000 })
+    .should('have.text', 'Decision overdue');
+});
+
+Then(
+  "the test patient's Inbox shows {string} after the next decision refresh",
+  (message: string) => {
+    cy.contains('li.inbox__item', message, { timeout: 90_000 })
+      .should('contain.text', ctx.names['patient'])
+      .find('.cp-status-badge--critical')
+      .should('have.text', 'Decision overdue');
+  },
+);
+
 When('I open the clinician Inbox for the prior authorization decision', () => {
   cy.contains('a', 'Inbox').click();
 });

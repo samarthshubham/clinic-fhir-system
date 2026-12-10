@@ -31,7 +31,7 @@ class PriorAuthServiceTest {
   private final PasDecisionService decisions = mock(PasDecisionService.class);
   private final PriorAuthService service = new PriorAuthService(requests, payer, decisions);
   private final PriorAuthResponse pended =
-      new PriorAuthResponse("order-1", Status.PENDED, null, null, null);
+      new PriorAuthResponse("order-1", Status.PENDED, null, null, null, null);
 
   @Test
   void submitsTheSavedOrderWithBillingThenTracksThePayerDecision() {
@@ -66,7 +66,7 @@ class PriorAuthServiceTest {
 
   @Test
   void resubmissionReturnsCurrentStateWithoutRebuildingThePayerRequest() {
-    var approved = new PriorAuthResponse("order-1", Status.APPROVED, "PA-1", null, null);
+    var approved = new PriorAuthResponse("order-1", Status.APPROVED, "PA-1", null, null, null);
     when(decisions.findByOrder("order-1")).thenReturn(Optional.of(approved));
 
     assertThat(service.submit(new PriorAuthRequest("order-1", null, "11", "1", null, null)))

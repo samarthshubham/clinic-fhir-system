@@ -13,6 +13,7 @@ import io.github.samarthshubham.clinic.exception.PasSubmissionUnavailableExcepti
 import io.github.samarthshubham.clinic.security.Role;
 import io.github.samarthshubham.clinic.service.pas.PriorAuthService;
 import io.github.samarthshubham.clinic.support.WithRole;
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +40,7 @@ class PriorAuthControllerTest {
   @Test
   void submitsAndReturnsTheOrderDecision() {
     when(priorAuths.submit(any()))
-        .thenReturn(new PriorAuthResponse("order-1", Status.APPROVED, "PA-1", null, null));
+        .thenReturn(new PriorAuthResponse("order-1", Status.APPROVED, "PA-1", null, null, null));
     assertThat(mvc.post().uri(PATH).contentType(MediaType.APPLICATION_JSON).content(REQUEST))
         .hasStatusOk()
         .bodyJson()
@@ -53,12 +54,17 @@ class PriorAuthControllerTest {
         .thenReturn(
             List.of(
                 new PriorAuthResponse(
-                    "order-1", Status.DENIED, null, "reason", "Clinical criteria not met")));
-    assertThat(mvc.get().uri(PATH).param("patientId", "patient-1"))
-        .hasStatusOk()
-        .bodyJson()
-        .extractingPath("$[0].denialReason")
-        .isEqualTo("Clinical criteria not met");
+                    "order-1", Status.DENIED, null, "reason", "Clinical criteria not met", null),
+                new PriorAuthResponse(
+                    "order-2",
+                    Status.PENDED,
+                    null,
+                    null,
+                    null,
+                    OffsetDateTime.parse("2026-08-27T15:15:00Z"))));
+    var body = assertThat(mvc.get().uri(PATH).param("patientId", "patient-1")).hasStatusOk();
+    body.bodyJson().extractingPath("$[0].denialReason").isEqualTo("Clinical criteria not met");
+    body.bodyJson().extractingPath("$[1].decisionDueAt").isEqualTo("2026-08-27T15:15:00Z");
   }
 
   @Test

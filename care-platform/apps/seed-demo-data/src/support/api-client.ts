@@ -991,6 +991,83 @@ class ApiClient {
     );
   }
 
+  async activeServiceRequests(
+    patientId: string,
+  ): Promise<{ id: string; code: string | null; priority: string }[]> {
+    const response = await this.fetchWithRetry(
+      `${SPRING_API}/api/service-requests?patientId=${encodeURIComponent(patientId)}&status=active`,
+      { headers: { Authorization: `Bearer ${this.accessToken}` } },
+    );
+    if (!response.ok)
+      throw new Error(`GET /api/service-requests failed [${response.status}]`);
+    const page = (await response.json()) as {
+      items: { id: string; code: string | null; priority: string }[];
+    };
+    return page.items;
+  }
+
+  submitClinicPriorAuth(body: {
+    orderId: string;
+    service: { system: string; code: string };
+    placeOfService: string;
+    serviceCategory: string;
+  }): Promise<{ status: string; decisionDueAt: string | null }> {
+    return this.post(`${SPRING_API}/api/prior-auths`, body);
+  }
+
+  async clinicPriorAuthRecords(): Promise<FhirResource[]> {
+    const query = new URLSearchParams({
+      identifier: 'http://praxis.clinic/fhir/identifier/pas-decision|',
+      _count: '200',
+    });
+    return this.fhirResources(`${HAPI_FHIR}/fhir/Bundle?${query}`);
+  }
+
+  async payerClaims(claimId: string): Promise<FhirResource[]> {
+    const query = new URLSearchParams({
+      identifier: `http://praxis.clinic/fhir/identifier/claim|${claimId}`,
+    });
+    return this.fhirResources(`${PAYER_FHIR}/Claim?${query}`);
+  }
+
+  private async fhirResources(url: string): Promise<FhirResource[]> {
+    const response = await this.fetchWithRetry(url, {
+      headers: { Accept: 'application/fhir+json' },
+    });
+    if (!response.ok) throw new Error(`GET ${url} failed [${response.status}]`);
+    const bundle = (await response.json()) as {
+      entry?: { resource: FhirResource }[];
+    };
+    return bundle.entry?.map(({ resource }) => resource) ?? [];
+  }
+
+  replaceProviderResource(resource: FhirResource & { id: string }) {
+    return this.put(
+      `${HAPI_FHIR}/fhir/${resource.resourceType}/${resource.id}`,
+      resource,
+    );
+  }
+
+  replacePayerResource(resource: FhirResource & { id: string }) {
+    return this.put(
+      `${PAYER_FHIR}/${resource.resourceType}/${resource.id}`,
+      resource,
+    );
+  }
+
+  async deleteWithReferences(
+    location: 'provider' | 'payer',
+    reference: string,
+  ): Promise<void> {
+    const base = location === 'provider' ? `${HAPI_FHIR}/fhir` : PAYER_FHIR;
+    const response = await this.fetchWithRetry(
+      `${base}/${reference}?_cascade=delete`,
+      { method: 'DELETE' },
+    );
+    if (!response.ok && response.status !== 404)
+      throw new Error(`DELETE ${reference} failed [${response.status}]`);
+  }
+
   createDiagnosticReport(
     body: CreateDiagnosticReportBody,
   ): Promise<CreatedResource> {

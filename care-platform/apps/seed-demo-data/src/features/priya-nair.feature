@@ -1,8 +1,10 @@
 Feature: Seed Patient — Priya Nair (healthy, preventive care)
 
   32-year-old healthy female with seasonal allergies and normal vitals.
-  Demonstrates: all-normal vitals, no alerts, 3-encounter timeline, 2 completed
-  service request cycles (CBC + Thyroid), 2 achieved goals, no pending orders.
+  Demonstrates: all-normal vitals, no alerts, 4-encounter timeline, 2 completed
+  service request cycles (CBC + Thyroid), 2 achieved goals, and one pending
+  cardiac stress test whose prior authorization decision is overdue
+  (payer-prior-auths.feature orders and submits it after her coverage is seeded).
 
   Background: Infrastructure provisioned
     Given practitioner "seed-default-practitioner" is provisioned
@@ -46,7 +48,10 @@ Feature: Seed Patient — Priya Nair (healthy, preventive care)
       | spo2Percent  | 99  |
       | heartRateBpm | 65  |
 
-    # Encounter 3 — brief follow-up
+    # Encounter 3 — exertional symptoms; payer-prior-auths.feature places the stress test once her coverage exists
+    When an encounter is recorded 9 days ago with reason "Exertional chest tightness" and note "Chest tightness after hill sprints on her Saturday 10K runs; resting ECG normal. Exercise stress test ordered to rule out exertional ischaemia." and status "finished"
+
+    # Encounter 4 — brief follow-up
     When an encounter is recorded 3 days ago with reason "Allergy symptom follow-up — improving" and status "finished"
     And vitals are recorded for that encounter:
       | systolicBp   | 112 |

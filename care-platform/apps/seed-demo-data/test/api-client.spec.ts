@@ -1242,3 +1242,96 @@ describe('Plan-Net directory', () => {
     ).rejects.toThrow('Public FHIR GET Practitioner failed [400]');
   });
 });
+
+describe('clinic prior authorization', () => {
+  it('lists active orders and submits one for prior authorization', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          items: [{ id: 'sr1', code: '93015', priority: 'routine' }],
+          total: 1,
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 'PENDED',
+          decisionDueAt: '2026-12-09T09:06:31Z',
+        }),
+      );
+
+    const orders = await apiClient.activeServiceRequests('seed-priya-nair');
+    const result = await apiClient.submitClinicPriorAuth({
+      orderId: 'sr1',
+      service: { system: 'http://www.ama-assn.org/go/cpt', code: '93015' },
+      placeOfService: '11',
+      serviceCategory: '1',
+    });
+
+    expect(orders).toEqual([{ id: 'sr1', code: '93015', priority: 'routine' }]);
+    expect(result.status).toBe('PENDED');
+    expect(calls()[0].url).toBe(
+      `${SPRING}/service-requests?patientId=seed-priya-nair&status=active`,
+    );
+    expect(calls()[1].url).toBe(`${SPRING}/prior-auths`);
+    expect(JSON.parse(String(calls()[1].init?.body)).orderId).toBe('sr1');
+  });
+
+  it('reports a rejected order search', async () => {
+    fetchMock.mockResolvedValueOnce(textResponse('down', 503));
+
+    await expect(apiClient.activeServiceRequests('p1')).rejects.toThrow(
+      'GET /api/service-requests failed [503]',
+    );
+  });
+
+  it('finds clinic submission records and payer Claims', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(bundle('b1')))
+      .mockResolvedValueOnce(jsonResponse({ resourceType: 'Bundle' }));
+
+    expect(await apiClient.clinicPriorAuthRecords()).toEqual([{ id: 'b1' }]);
+    expect(await apiClient.payerClaims('PX-PA-sr1')).toEqual([]);
+    expect(decodeURIComponent(calls()[0].url)).toBe(
+      `${HAPI}/Bundle?identifier=http://praxis.clinic/fhir/identifier/pas-decision|&_count=200`,
+    );
+    expect(decodeURIComponent(calls()[1].url)).toBe(
+      `${PAYER_HAPI}/Claim?identifier=http://praxis.clinic/fhir/identifier/claim|PX-PA-sr1`,
+    );
+  });
+
+  it('reports a rejected FHIR search', async () => {
+    fetchMock.mockResolvedValueOnce(textResponse('down', 500));
+
+    await expect(apiClient.payerClaims('PX-PA-sr1')).rejects.toThrow('[500]');
+  });
+
+  it('replaces records in either server and deletes them with their references', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+
+    await apiClient.replaceProviderResource({
+      resourceType: 'Bundle',
+      id: 'b1',
+    });
+    await apiClient.replacePayerResource({ resourceType: 'Claim', id: 'c1' });
+    await apiClient.deleteWithReferences('provider', 'Bundle/b1');
+    await apiClient.deleteWithReferences('payer', 'Claim/c1');
+
+    expect(calls().map(({ url, init }) => `${init?.method} ${url}`)).toEqual([
+      `PUT ${HAPI}/Bundle/b1`,
+      `PUT ${PAYER_HAPI}/Claim/c1`,
+      `DELETE ${HAPI}/Bundle/b1?_cascade=delete`,
+      `DELETE ${PAYER_HAPI}/Claim/c1?_cascade=delete`,
+    ]);
+  });
+
+  it('accepts a missing resource on delete and reports other failures', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 409 }));
+
+    await apiClient.deleteWithReferences('provider', 'Bundle/gone');
+    await expect(
+      apiClient.deleteWithReferences('payer', 'Claim/c1'),
+    ).rejects.toThrow('DELETE Claim/c1 failed [409]');
+  });
+});

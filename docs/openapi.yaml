@@ -2452,7 +2452,7 @@ components:
         type:
           type: string
           nullable: true
-          enum: [high-systolic-bp, prior-auth-decision, prior-auth-document-request]
+          enum: [high-systolic-bp, prior-auth-decision, prior-auth-document-request, prior-auth-decision-overdue]
         reason:
           type: string
           example: "Systolic BP above 180 mmHg"
@@ -2738,7 +2738,7 @@ components:
           type: string
         status:
           type: string
-          enum: [SUBMITTED, PENDED, APPROVED, DENIED, NOT_REQUIRED, MIXED]
+          enum: [SUBMITTED, PENDED, DOCUMENTS_REQUESTED, APPROVED, DENIED, NOT_REQUIRED, MIXED]
         authorizationNumber:
           type: string
           nullable: true
@@ -2748,6 +2748,12 @@ components:
         denialReason:
           type: string
           nullable: true
+        decisionDueAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the payer's decision is due while the request awaits one; 72 hours after submission for an expedited request, 7 calendar days for a standard one.
+          example: "2026-08-27T15:15:00Z"
 
     CoverageRequest:
       type: object

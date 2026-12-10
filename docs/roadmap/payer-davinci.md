@@ -998,6 +998,24 @@ Labels: `payer` `davinci` · Size: S
   - [ ] Inferno trust setup
   - [ ] Runbook update
 
+#### E9-S18 · Show the prior authorization decision deadline in the clinic and alert when it passes
+Labels: `payer` `davinci` `backend` `frontend` · Size: M
+- **AC**
+  - [ ] A pended or documents-requested prior authorization shows its decision due time on the clinician care panel, and `GET /api/prior-auths?patientId=` returns it as `decisionDueAt`
+  - [ ] The clinic computes the due time from the submitted Claim's `created` time and priority, 72 hours for expedited (`stat`) and 7 calendar days for standard, the same rule as payer-api's `SlaClock`
+  - [ ] When a pended request passes its due time with no decision, the clinic raises one Inbox alert (FHIR `Flag` with Patient and Bundle references only), shown in the clinician Inbox with a "Decision overdue" badge
+  - [ ] The overdue alert is not raised twice and is not raised once a decision has arrived
+  - [ ] The care panel marks the order overdue after the due time
+- **Tests:** clinic-api tests for the due time calculation (expedited, standard, records without a stored submission time), the overdue alert (raised once, not after a decision, raised while the payer is unreachable) and the response field; clinician-app specs for the care panel due and overdue markers and the Inbox badge; the clinician prior authorization Cypress feature with a backdated pended request
+- **Data:** the seed submits Priya Nair's cardiac stress test through the clinic and backdates it 8 days at both ends, so its 7-day due time has passed; a rerun replaces it. The Cypress scenario backdates its own clinic submission record
+- **Refs:** NFR-REG-1, NFR-SEC-6; [CMS-0057-F decision timeframes](https://www.federalregister.gov/documents/2024/02/08/2024-00895/medicare-and-medicaid-programs-patient-protection-and-affordable-care-act-advancing-interoperability-and-improving-prior-authorization-processes); [PAS 2.1.0 ClaimResponse profile](https://hl7.org/fhir/us/davinci-pas/STU2.1/StructureDefinition-profile-claimresponse.html); decision: the PAS ClaimResponse has no element for a decision due time, so the clinic computes it and nothing is added on the wire
+- **Tasks**
+  - [ ] Due time in `PriorAuthResponse`
+  - [ ] Overdue alert from the decision refresh
+  - [ ] Care panel due and overdue markers
+  - [ ] Inbox "Decision overdue" badge
+  - [ ] Cypress scenario and docs
+
 
 ## 8. GitHub tracking
 
@@ -1014,4 +1032,4 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S18 #208 |

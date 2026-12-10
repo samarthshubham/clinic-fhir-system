@@ -6,6 +6,7 @@ export interface AlertResponse {
     | 'high-systolic-bp'
     | 'prior-auth-decision'
     | 'prior-auth-document-request'
+    | 'prior-auth-decision-overdue'
     | null;
   reason: string | null;
   raisedAt: string | null;

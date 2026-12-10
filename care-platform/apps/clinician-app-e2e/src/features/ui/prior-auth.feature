@@ -63,3 +63,20 @@ Feature: Clinician prior authorization
     Then the order "Cardiac stress test" shows prior authorization "Pended"
     And the clinician app logged no errors during prior authorization
     And the payer review screen shows the submitted document "Visit note"
+
+  Scenario: A pended request past its decision due time is marked overdue
+    Given the payer can validate a PAS submission
+    And a Praxis Gold PPO member "pas-overdue-member"
+    And a test patient "pas"
+    And the test patient has Praxis Gold PPO coverage as member "pas-overdue-member"
+    And I sign in to the clinician app as "clinician"
+    When I open the test patient's chart
+    And I place the order "Cardiac stress test" with CPT code "93015" in category "Procedure"
+    And I close the order dialog
+    And I submit prior authorization for "Cardiac stress test" in place of service "11"
+    Then the order "Cardiac stress test" shows prior authorization "Pended"
+    When the clinic recorded the submission 8 days ago
+    Then the order "Cardiac stress test" shows its decision overdue
+    When I open the clinician Inbox for the prior authorization decision
+    Then the test patient's Inbox shows "Prior authorization decision overdue" after the next decision refresh
+    And the clinician app logged no errors during prior authorization
