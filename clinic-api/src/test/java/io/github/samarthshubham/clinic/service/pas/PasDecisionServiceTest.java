@@ -131,7 +131,7 @@ class PasDecisionServiceTest {
         .send(
             new ClinicianAlert(
                 "Patient/gerald-horton",
-                "Bundle/tracking-1",
+                "Bundle/submission-1",
                 "Prior authorization approved, auth #PHP-PA-A6041E2F",
                 ClinicianAlert.Kind.PRIOR_AUTH_DECISION));
   }
@@ -259,7 +259,7 @@ class PasDecisionServiceTest {
     assertThat(result.status()).isEqualTo(Status.APPROVED);
     assertThat(result.authorizationNumber()).isEqualTo("PHP-PA-A6041E2F");
     Bundle stored = (Bundle) fhir.created().getFirst();
-    stored.setId("tracking-1");
+    stored.setId("submission-1");
     fhir.givenSearchResult(Bundle.class, searchPage(stored));
     service.refreshPending();
     fhir.givenSearchResult(Bundle.class, searchPage((Bundle) fhir.updated().getFirst()));
@@ -330,7 +330,7 @@ class PasDecisionServiceTest {
         .send(
             new ClinicianAlert(
                 "Patient/gerald-horton",
-                "Bundle/tracking-1",
+                "Bundle/submission-1",
                 "Prior authorization decision overdue",
                 ClinicianAlert.Kind.PRIOR_AUTH_DECISION_OVERDUE));
     assertThat(fhir.updated()).hasSize(1);
@@ -373,7 +373,7 @@ class PasDecisionServiceTest {
   private Bundle trackPended() {
     service.track(bundle("pas/request-polysomnography.json"), response("pas/response-pended.json"));
     Bundle tracking = (Bundle) fhir.created().getFirst();
-    tracking.setId("tracking-1");
+    tracking.setId("submission-1");
     return tracking;
   }
 
