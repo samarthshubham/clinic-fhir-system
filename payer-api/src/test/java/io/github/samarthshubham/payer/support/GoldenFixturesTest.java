@@ -41,7 +41,11 @@ class GoldenFixturesTest {
   void goldenFileIsStrictlyParseableR4(Path file) throws IOException {
     IParser parser =
         FhirContext.forR4Cached().newJsonParser().setParserErrorHandler(new StrictErrorHandler());
-    List<JsonNode> resources = fhirResources(new ObjectMapper().readTree(file.toFile()));
+    JsonNode json = new ObjectMapper().readTree(file.toFile());
+    if (json.path("services").isArray()) {
+      return;
+    }
+    List<JsonNode> resources = fhirResources(json);
     assertThat(resources).as("FHIR resources in %s", file).isNotEmpty();
     for (JsonNode resource : resources) {
       assertThat(parser.parseResource(resource.toString())).isNotNull();

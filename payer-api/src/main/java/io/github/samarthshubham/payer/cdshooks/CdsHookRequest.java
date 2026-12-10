@@ -11,7 +11,8 @@ record CdsHookRequest(
     String fhirServer,
     String accessToken,
     JsonNode context,
-    JsonNode prefetch) {
+    JsonNode prefetch,
+    JsonNode extension) {
 
   static CdsHookRequest from(JsonNode body) {
     if (body == null || !body.isObject()) {
@@ -27,7 +28,14 @@ record CdsHookRequest(
         text(body, "fhirServer"),
         text(body.path("fhirAuthorization"), "access_token"),
         context,
-        body.path("prefetch"));
+        body.path("prefetch"),
+        body.path("extension"));
+  }
+
+  boolean coverageInfoEnabled() {
+    JsonNode option =
+        extension.path("davinci-crd.configuration").path(CdsDiscovery.COVERAGE_INFO_OPTION);
+    return !(option.isBoolean() && !option.asBoolean());
   }
 
   String contextValue(String name) {
