@@ -49,7 +49,7 @@
 
     @if (showObsGrid) {
       <div class="tl-obs-grid">
-        @for (obs of ev.groupedObservations!; track obs.type + obs.display) {
+        @for (obs of ev.groupedObservations!; track $index) {
           <div
             [class]="'tl-obs obs-' + obsKind(obs)"
             [class.flagged]="obs.flagged"
@@ -105,10 +105,7 @@
 
         @if (ev.groupedObservations?.length) {
           <div class="tl-obs-rich">
-            @for (
-              row of expandedObsRows;
-              track row.obs.type + row.obs.display
-            ) {
+            @for (row of expandedObsRows; track $index) {
               <div
                 [class]="'tl-obs-row obs-' + row.kind"
                 [class.flagged]="row.obs.flagged"

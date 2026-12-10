@@ -48,8 +48,9 @@ export interface AlertItem {
 }
 
 export interface SnapshotResponse {
-  activeConditions: { display: string; [key: string]: unknown }[];
+  activeConditions: { id: string; display: string; [key: string]: unknown }[];
   currentMedications: {
+    id: string;
     name: string;
     dosage: string;
     [key: string]: unknown;

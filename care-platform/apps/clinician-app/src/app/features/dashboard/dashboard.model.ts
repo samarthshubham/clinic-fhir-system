@@ -9,7 +9,7 @@ export interface AlertItem {
   severity: string;
   type: string;
   message: string;
-  resourceId: string;
+  resourceId: string | null;
 }
 
 export interface LatestVitals {

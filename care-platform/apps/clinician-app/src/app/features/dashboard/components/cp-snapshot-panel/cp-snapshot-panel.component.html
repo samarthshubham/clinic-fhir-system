@@ -64,7 +64,7 @@
         </span>
       </div>
       <ul class="alerts-list">
-        @for (alert of snapshot.alerts; track alert.resourceId) {
+        @for (alert of snapshot.alerts; track alert.message) {
           <li class="alert alert--{{ alert.severity }}">
             <span class="alert-pip"></span>
             <div>
