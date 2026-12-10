@@ -53,6 +53,20 @@ Feature: Vitals
       """
     Then the response status is 400
 
+  Scenario: Recording vitals with an out-of-range value is rejected
+    When I send POST "/api/vitals" with body:
+      """
+      {"patientId":"{patient}","effectiveDate":"{daysAgo:0}","spo2Percent":500}
+      """
+    Then the response status is 400
+
+  Scenario: Recording vitals with no values is rejected
+    When I send POST "/api/vitals" with body:
+      """
+      {"patientId":"{patient}","effectiveDate":"{daysAgo:0}"}
+      """
+    Then the response status is 400
+
   Scenario: Listing vitals without a patient id is rejected
     When I send GET "/api/vitals"
     Then the response status is 400
