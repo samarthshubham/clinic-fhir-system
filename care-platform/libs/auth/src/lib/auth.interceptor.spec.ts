@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import {
   HttpClient,
+  HttpErrorResponse,
   provideHttpClient,
   withInterceptors,
 } from '@angular/common/http';
@@ -97,6 +98,23 @@ describe('authInterceptor', () => {
       .flush(null, { status: 401, statusText: 'Unauthorized' });
 
     expect(auth.logout).toHaveBeenCalled();
+    expect(status).toBe(401);
+  });
+
+  it('should surface the 401 without signing out when refresh fails transiently', () => {
+    auth.refresh.mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 503, statusText: 'Unavailable' }),
+      ),
+    );
+    let status: number | undefined;
+    http.get('/api/patients').subscribe({ error: (e) => (status = e.status) });
+
+    backend
+      .expectOne('/api/patients')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(auth.logout).not.toHaveBeenCalled();
     expect(status).toBe(401);
   });
 

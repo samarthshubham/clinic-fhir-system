@@ -108,6 +108,34 @@ describe('AuthService', () => {
     expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
   });
 
+  it.each([
+    [0, 'Unknown Error'],
+    [503, 'Service Unavailable'],
+  ])(
+    'should keep the session when refresh fails with status %i',
+    (status, statusText) => {
+      localStorage.setItem(REFRESH_TOKEN_KEY, 'refresh-1');
+      let failed = false;
+
+      auth.refresh().subscribe({ error: () => (failed = true) });
+      http.expectOne('/api/auth/refresh').flush(null, { status, statusText });
+
+      expect(failed).toBe(true);
+      expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('refresh-1');
+    },
+  );
+
+  it('should clear the session when refresh is forbidden', () => {
+    localStorage.setItem(REFRESH_TOKEN_KEY, 'revoked');
+
+    auth.refresh().subscribe({ error: () => undefined });
+    http
+      .expectOne('/api/auth/refresh')
+      .flush(null, { status: 403, statusText: 'Forbidden' });
+
+    expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBeNull();
+  });
+
   it('should fail refresh without a stored refresh token', () => {
     let failed = false;
 
