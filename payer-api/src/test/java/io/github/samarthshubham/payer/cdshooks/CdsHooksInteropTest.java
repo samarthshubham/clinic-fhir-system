@@ -543,6 +543,15 @@ class CdsHooksInteropTest {
   @Test
   void hookCallWithoutATokenIs401() throws Exception {
     assertOperationOutcome(post("/cds-services/order-sign-crd", goldenRequest(), null), 401);
+    assertRejectionAudited("HTTP 401", null);
+  }
+
+  @Test
+  void hookCallWithABadTokenIs401AndIsAudited() throws Exception {
+    assertOperationOutcome(
+        post("/cds-services/order-select-crd", goldenRequest(), "not-a-valid-token"), 401);
+
+    assertRejectionAudited("HTTP 401", null, "cds-services/order-select-crd");
   }
 
   @Test
@@ -551,6 +560,7 @@ class CdsHooksInteropTest {
         tokenService.issueSystemToken(TestAuth.CLIENT_ID, List.of("system/Claim.c")).accessToken();
 
     assertOperationOutcome(post("/cds-services/order-sign-crd", goldenRequest(), token), 403);
+    assertRejectionAudited("HTTP 403", TestAuth.CLIENT_ID);
   }
 
   @Test
@@ -587,6 +597,32 @@ class CdsHooksInteropTest {
                           assertThat(event.getEntity())
                               .extracting(entity -> entity.getWhat().getReference())
                               .contains("Coverage/payer-coverage");
+                        }));
+  }
+
+  private void assertRejectionAudited(String outcomeDescription, String clientId) {
+    assertRejectionAudited(outcomeDescription, clientId, "cds-services/order-sign-crd");
+  }
+
+  private void assertRejectionAudited(
+      String outcomeDescription, String clientId, String interaction) {
+    await()
+        .atMost(Duration.ofSeconds(5))
+        .untilAsserted(
+            () ->
+                assertThat(PAYER_HAPI.created(AuditEvent.class))
+                    .anySatisfy(
+                        event -> {
+                          assertThat(event.getOutcome()).isEqualTo(AuditEvent.AuditEventOutcome._4);
+                          assertThat(event.getOutcomeDesc()).isEqualTo(outcomeDescription);
+                          assertThat(event.getEntityFirstRep().getName()).isEqualTo(interaction);
+                          assertThat(event.getEntity()).hasSize(1);
+                          var who = event.getAgentFirstRep().getWho();
+                          if (clientId == null) {
+                            assertThat(who.getDisplay()).isEqualTo("anonymous");
+                          } else {
+                            assertThat(who.getIdentifier().getValue()).isEqualTo(clientId);
+                          }
                         }));
   }
 

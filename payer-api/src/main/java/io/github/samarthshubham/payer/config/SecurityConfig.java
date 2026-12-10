@@ -1,11 +1,14 @@
 package io.github.samarthshubham.payer.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.samarthshubham.payer.cdshooks.CdsHooksRejectionAuditFilter;
 import io.github.samarthshubham.payer.interop.FhirSecurityErrorHandler;
 import io.github.samarthshubham.payer.security.JsonSecurityErrorHandler;
 import io.github.samarthshubham.payer.security.SmartPermission;
 import io.github.samarthshubham.payer.security.SystemScopeAuthorization;
+import io.github.samarthshubham.payer.service.AuditEventService;
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -25,6 +28,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -100,9 +104,14 @@ public class SecurityConfig {
   @Order(2)
   SecurityFilterChain cdsHooksSecurityFilterChain(
       HttpSecurity http,
+      ObjectProvider<AuditEventService> audits,
       FhirSecurityErrorHandler errorHandler,
       JwtAuthenticationConverter jwtAuthenticationConverter)
       throws Exception {
+    audits.ifAvailable(
+        service ->
+            http.addFilterBefore(
+                new CdsHooksRejectionAuditFilter(service), BearerTokenAuthenticationFilter.class));
     statelessBearer(
             http.securityMatcher(
                 PathPatternRequestMatcher.withDefaults().matcher("/cds-services/**")),
