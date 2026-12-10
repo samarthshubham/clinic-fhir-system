@@ -20,7 +20,8 @@ Praxis member and a new CPT `72148` order.
    complete the form.
 2. Submit the authorization with place of service `11`. These answers produce
    **Pended**. The reviewer's queue shows the request with its deadline and
-   time remaining. Request documents from the review details.
+   time remaining, and the order in the clinician care panel shows the same
+   decision due time. Request documents from the review details.
 3. From the clinician Inbox, open the document request and attach a visit
    note for this patient. In the payer queue, reopen the request, inspect the
    attachment and approve. The payer writes decision Provenance for the

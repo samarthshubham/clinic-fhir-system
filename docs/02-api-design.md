@@ -410,10 +410,10 @@ The POST returns HTTP 200 with the tracked result. A repeated POST for the same 
 
 ```json
 { "orderId": "sr-02", "status": "APPROVED", "authorizationNumber": "PA-1234",
-  "denialReasonCode": null, "denialReason": null }
+  "denialReasonCode": null, "denialReason": null, "decisionDueAt": null }
 ```
 
-The status values are `SUBMITTED`, `PENDED`, `APPROVED`, `DENIED`, `NOT_REQUIRED`, and `MIXED`. The authorization number and denial fields are nullable. An unknown order returns 404. Invalid billing or a missing submission prerequisite returns 400. An unconfirmed payer response returns 503.
+The status values are `SUBMITTED`, `PENDED`, `DOCUMENTS_REQUESTED`, `APPROVED`, `DENIED`, `NOT_REQUIRED`, and `MIXED`. The authorization number and denial fields are nullable. `decisionDueAt` is the UTC time the payer's decision is due while the request awaits one (`SUBMITTED`, `PENDED`, `DOCUMENTS_REQUESTED`), otherwise null: 72 hours after the submitted Claim's `created` time for an expedited (`stat`) request and 7 calendar days for a standard one. An unknown order returns 404. Invalid billing or a missing submission prerequisite returns 400. An unconfirmed payer response returns 503.
 
 ---
 

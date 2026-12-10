@@ -175,6 +175,30 @@ describe('InboxComponent', () => {
     ).toBe('Prior authorization');
   });
 
+  it('marks an overdue prior authorization decision with a critical badge', async () => {
+    alerts.next({
+      items: [
+        {
+          ...alert('overdue-1', 'p1'),
+          observationId: null,
+          type: 'prior-auth-decision-overdue',
+          reason: 'Prior authorization decision overdue',
+        },
+      ],
+      total: 1,
+    });
+    const fixture = await render();
+
+    expect(text(fixture)).toContain('Prior authorization decision overdue');
+    expect(
+      fixture.nativeElement
+        .querySelector('.cp-status-badge--critical')
+        .textContent.trim(),
+    ).toBe('Decision overdue');
+    fixture.nativeElement.querySelector('button').click();
+    expect(acknowledge).toHaveBeenCalledWith('overdue-1');
+  });
+
   it('should fall back to the patient id when the name cannot be loaded', async () => {
     alerts.next({ items: [alert('a3', 'p9')], total: 1 });
     const fixture = await render();

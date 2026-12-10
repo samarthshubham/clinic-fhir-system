@@ -3,6 +3,7 @@ package io.github.samarthshubham.clinic.service.pas;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.TokenClientParam;
 import io.github.samarthshubham.clinic.client.PasInquiryClient;
+import io.github.samarthshubham.clinic.client.PayerApiException;
 import io.github.samarthshubham.clinic.dto.ClinicianAlert;
 import io.github.samarthshubham.clinic.dto.PriorAuthResponse;
 import io.github.samarthshubham.clinic.dto.PriorAuthResponse.Status;
@@ -10,7 +11,10 @@ import io.github.samarthshubham.clinic.exception.PasSubmissionUnavailableExcepti
 import io.github.samarthshubham.clinic.service.Notifier;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -25,6 +29,7 @@ import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.PrimitiveType;
 import org.hl7.fhir.r4.model.Task;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -36,6 +41,11 @@ public class PasDecisionService {
   public static final String SECRET_HEADER = "X-PAS-Decision-Secret";
   static final String RECORD_SYSTEM = "http://praxis.clinic/fhir/identifier/pas-decision";
   private static final String NOTIFIED_TAG = "inbox-notified";
+  private static final String OVERDUE_TAG = "deadline-alerted";
+  private static final String PRIORITY_SYSTEM =
+      "http://terminology.hl7.org/CodeSystem/processpriority";
+  private static final Duration EXPEDITED_DECISION = Duration.ofHours(72);
+  private static final Duration STANDARD_DECISION = Duration.ofDays(7);
   private static final String REVIEW_ACTION = PasInquiryRequest.PAS + "extension-reviewAction";
   private static final String REVIEW_CODE = PasInquiryRequest.PAS + "extension-reviewActionCode";
   private static final String X12_ACTION_SYSTEM = "https://codesystem.x12.org/005010/306";
@@ -44,16 +54,28 @@ public class PasDecisionService {
   private final PasInquiryClient inquiryClient;
   private final List<Notifier> notifiers;
   private final String webhookSecret;
+  private final Clock clock;
 
+  @Autowired
   public PasDecisionService(
       IGenericClient fhirClient,
       PasInquiryClient inquiryClient,
       List<Notifier> notifiers,
       @Value("${clinic.payer.decision-webhook-secret}") String webhookSecret) {
+    this(fhirClient, inquiryClient, notifiers, webhookSecret, Clock.systemUTC());
+  }
+
+  PasDecisionService(
+      IGenericClient fhirClient,
+      PasInquiryClient inquiryClient,
+      List<Notifier> notifiers,
+      String webhookSecret,
+      Clock clock) {
     this.fhirClient = fhirClient;
     this.inquiryClient = inquiryClient;
     this.notifiers = List.copyOf(notifiers);
     this.webhookSecret = webhookSecret;
+    this.clock = clock;
   }
 
   public boolean isTrustedWebhookSecret(String presentedSecret) {
@@ -77,6 +99,10 @@ public class PasDecisionService {
         new Bundle()
             .setType(Bundle.BundleType.COLLECTION)
             .setIdentifier(new Identifier().setSystem(RECORD_SYSTEM).setValue(key));
+    var submittedClaim = (org.hl7.fhir.r4.model.Claim) submission.getEntryFirstRep().getResource();
+    if (submittedClaim.hasCreated()) {
+      record.setTimestamp(submittedClaim.getCreated());
+    }
     record.addEntry().setFullUrl("urn:uuid:" + UUID.randomUUID()).setResource(request);
     record
         .addEntry()
@@ -98,7 +124,8 @@ public class PasDecisionService {
                   new PasSubmissionUnavailableException(
                       "The prior authorization could not be read. Try again."));
     }
-    return new AuthorizationRecord(request, initialDecision).response();
+    return new AuthorizationRecord(request, initialDecision, submittedAt(record, request))
+        .response();
   }
 
   Optional<PriorAuthResponse> findByOrder(String orderId) {
@@ -181,7 +208,12 @@ public class PasDecisionService {
               .execute();
       if (tasks != null && tasks.hasEntry()) {
         return new PriorAuthResponse(
-            response.orderId(), Status.DOCUMENTS_REQUESTED, null, null, null);
+            response.orderId(),
+            Status.DOCUMENTS_REQUESTED,
+            null,
+            null,
+            null,
+            response.decisionDueAt());
       }
     }
     return response;
@@ -250,28 +282,63 @@ public class PasDecisionService {
       }
       return;
     }
-    Bundle query = PasInquiryRequest.forInquiry(record.inquiry(), Instant.now());
+    if (!applyLatestDecision(bundle, record)) {
+      alertWhenOverdue(bundle, record);
+    }
+  }
+
+  private boolean applyLatestDecision(Bundle bundle, AuthorizationRecord record) {
+    Bundle query = PasInquiryRequest.forInquiry(record.inquiry(), clock.instant());
     ClaimResponse current = record.decision();
-    inquiryClient
-        .inquire(query)
-        .ifPresent(
-            decision -> {
-              if (!matchesParties(query, decision)
-                  || (current.hasPreAuthRef()
-                      && !Objects.equals(current.getPreAuthRef(), decision.getPreAuthRef()))
-                  || decision.getOutcome() != ClaimResponse.RemittanceOutcome.COMPLETE
-                  || current.getCreated().after(decision.getCreated())) {
-                return;
-              }
-              AuthorizationRecord latest = new AuthorizationRecord(record.inquiry(), decision);
-              Status finalStatus = latest.response().status();
-              if (finalStatus == Status.NOT_REQUIRED) {
-                bundle.getEntry().get(1).setResource(decision);
-                fhirClient.update().resource(bundle).execute();
-              } else if (finalStatus != Status.SUBMITTED && finalStatus != Status.PENDED) {
-                recordFinal(bundle, latest);
-              }
-            });
+    Optional<ClaimResponse> reply;
+    try {
+      reply = inquiryClient.inquire(query);
+    } catch (PayerApiException e) {
+      log.warn("Clinic PAS inquiry failed: {}", e.getClass().getSimpleName());
+      return false;
+    }
+    var decision =
+        reply
+            .filter(
+                candidate ->
+                    matchesParties(query, candidate)
+                        && (!current.hasPreAuthRef()
+                            || Objects.equals(current.getPreAuthRef(), candidate.getPreAuthRef()))
+                        && candidate.getOutcome() == ClaimResponse.RemittanceOutcome.COMPLETE
+                        && !current.getCreated().after(candidate.getCreated()))
+            .orElse(null);
+    if (decision == null) {
+      return false;
+    }
+    AuthorizationRecord latest =
+        new AuthorizationRecord(record.inquiry(), decision, record.submittedAt());
+    Status finalStatus = latest.response().status();
+    if (finalStatus == Status.NOT_REQUIRED) {
+      bundle.getEntry().get(1).setResource(decision);
+      fhirClient.update().resource(bundle).execute();
+      return true;
+    }
+    if (finalStatus != Status.SUBMITTED && finalStatus != Status.PENDED) {
+      recordFinal(bundle, latest);
+      return true;
+    }
+    return false;
+  }
+
+  private void alertWhenOverdue(Bundle bundle, AuthorizationRecord record) {
+    if (bundle.getMeta().getTag(RECORD_SYSTEM, OVERDUE_TAG) != null
+        || !clock.instant().isAfter(record.decisionDueAt())) {
+      return;
+    }
+    var alert =
+        new ClinicianAlert(
+            record.patientReference(),
+            "Bundle/" + bundle.getIdPart(),
+            "Prior authorization decision overdue",
+            ClinicianAlert.Kind.PRIOR_AUTH_DECISION_OVERDUE);
+    notifiers.forEach(notifier -> notifier.send(alert));
+    bundle.getMeta().addTag(RECORD_SYSTEM, OVERDUE_TAG, null);
+    fhirClient.update().resource(bundle).execute();
   }
 
   private void recordFinal(Bundle bundle, AuthorizationRecord record) {
@@ -315,10 +382,27 @@ public class PasDecisionService {
         || !matchesParties(inquiry, decision)) {
       return Optional.empty();
     }
-    return Optional.of(new AuthorizationRecord(inquiry, decision));
+    return Optional.of(new AuthorizationRecord(inquiry, decision, submittedAt(bundle, inquiry)));
   }
 
-  private record AuthorizationRecord(Bundle inquiry, ClaimResponse decision) {
+  private static Instant submittedAt(Bundle record, Bundle inquiry) {
+    if (record.hasTimestamp()) {
+      return record.getTimestamp().toInstant();
+    }
+    return PasInquiryRequest.claim(inquiry).getCreated().toInstant();
+  }
+
+  private record AuthorizationRecord(Bundle inquiry, ClaimResponse decision, Instant submittedAt) {
+
+    Instant decisionDueAt() {
+      boolean expedited =
+          PasInquiryRequest.claim(inquiry).getPriority().getCoding().stream()
+              .anyMatch(
+                  coding ->
+                      PRIORITY_SYSTEM.equals(coding.getSystem())
+                          && "stat".equals(coding.getCode()));
+      return submittedAt.plus(expedited ? EXPEDITED_DECISION : STANDARD_DECISION);
+    }
 
     String patientReference() {
       return PasInquiryRequest.claim(inquiry)
@@ -353,7 +437,11 @@ public class PasDecisionService {
               .orElse(null);
       String reasonCode = reason == null ? null : reason.getCodingFirstRep().getCode();
       String reasonText = reason == null ? null : reason.getText();
-      return new PriorAuthResponse(orderId, status, auth, reasonCode, reasonText);
+      var dueAt =
+          status == Status.SUBMITTED || status == Status.PENDED
+              ? decisionDueAt().atOffset(ZoneOffset.UTC)
+              : null;
+      return new PriorAuthResponse(orderId, status, auth, reasonCode, reasonText, dueAt);
     }
 
     private Status status(List<String> codes) {

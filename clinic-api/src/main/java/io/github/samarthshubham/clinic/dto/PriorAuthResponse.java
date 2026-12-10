@@ -1,11 +1,14 @@
 package io.github.samarthshubham.clinic.dto;
 
+import java.time.OffsetDateTime;
+
 public record PriorAuthResponse(
     String orderId,
     Status status,
     String authorizationNumber,
     String denialReasonCode,
-    String denialReason) {
+    String denialReason,
+    OffsetDateTime decisionDueAt) {
 
   public enum Status {
     SUBMITTED,

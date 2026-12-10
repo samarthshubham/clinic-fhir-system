@@ -76,6 +76,28 @@ class AlertServiceTest {
   }
 
   @Test
+  void raisesTheOverdueAlertOnceUnderItsOwnIdentifier() {
+    var overdue =
+        new ClinicianAlert(
+            "Patient/p1",
+            "Bundle/b1",
+            "Prior authorization decision overdue",
+            ClinicianAlert.Kind.PRIOR_AUTH_DECISION_OVERDUE);
+    String criterion =
+        "Flag?identifier=" + FlagMapper.PRIOR_AUTH_OVERDUE_ALERT_IDENTIFIER_SYSTEM + "|b1";
+
+    assertThat(service.raise(overdue)).isTrue();
+    fhir.givenConditionalCreateMatches(criterion, "f2");
+    assertThat(service.raise(overdue)).isFalse();
+
+    var inserted = (Flag) fhir.created().getFirst();
+    assertThat(fhir.conditionalCreates()).containsExactly(criterion, criterion);
+    assertThat(mapper.toResponse(inserted).type()).isEqualTo(FlagMapper.PRIOR_AUTH_OVERDUE);
+    assertThat(inserted.getCategoryFirstRep().getCodingFirstRep().getCode()).isEqualTo("admin");
+    assertThat(inserted.getSubject().getReference()).isEqualTo("Patient/p1");
+  }
+
+  @Test
   void listsAlertsNewestFirstFilteredByStatus() {
     Bundle bundle = new Bundle().setTotal(1);
     Flag flag = mapper.toFhir(ALERT, Instant.parse("2026-10-22T10:00:00Z"));
@@ -95,6 +117,8 @@ class AlertServiceTest {
                 + FlagMapper.PRIOR_AUTH_ALERT_IDENTIFIER_SYSTEM
                 + "|,"
                 + FlagMapper.DOCUMENT_REQUEST_ALERT_IDENTIFIER_SYSTEM
+                + "|,"
+                + FlagMapper.PRIOR_AUTH_OVERDUE_ALERT_IDENTIFIER_SYSTEM
                 + "|",
             "_tag=" + FlagMapper.ALERT_STATUS_TAG_SYSTEM + "|active",
             "_sort=-date");

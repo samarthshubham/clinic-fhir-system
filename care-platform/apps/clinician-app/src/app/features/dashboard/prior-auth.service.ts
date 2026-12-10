@@ -30,6 +30,7 @@ export interface PriorAuthResponse {
   authorizationNumber: string | null;
   denialReasonCode: string | null;
   denialReason: string | null;
+  decisionDueAt?: string | null;
 }
 
 interface BillingCode {

@@ -110,6 +110,22 @@
                       @if (auth.denialReason) {
                         · {{ auth.denialReason }}
                       }
+                      @if (auth.decisionDueAt) {
+                        · Decision due
+                        <time
+                          class="cp-font-mono"
+                          [attr.datetime]="auth.decisionDueAt"
+                          >{{
+                            auth.decisionDueAt | date: 'MMM d, h:mm a'
+                          }}</time
+                        >
+                        @if (auth.overdue) {
+                          ·
+                          <span class="cp-status-badge--critical"
+                            >Decision overdue</span
+                          >
+                        }
+                      }
                     </p>
                   } @else if (order.coverage?.paNeeded === 'auth-needed') {
                     <button

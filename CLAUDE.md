@@ -525,7 +525,7 @@ Every other `/api/**` endpoint needs `Authorization: Bearer <accessToken>` (exce
 | `PUT` | `/api/service-requests/{id}/documentation` | Save answers per linkId as the order's `in-progress` QuestionnaireResponse (`order:write`) |
 | `POST` | `/api/service-requests/{id}/documentation/complete` | Check enabled required items, save as `completed` (`order:write`); 422 lists missing linkIds |
 | `POST` | `/api/prior-auths` | Submit an order for prior authorization and return its current status (`priorauth:write`) |
-| `GET` | `/api/prior-auths?patientId={id}` | List tracked order authorizations for a patient (`priorauth:read`) |
+| `GET` | `/api/prior-auths?patientId={id}` | List tracked order authorizations for a patient with the decision due time while undecided (`priorauth:read`); an undecided request past it raises one "Decision overdue" Inbox alert |
 | `POST` | `/api/diagnostic-reports` | Create report (auto-completes linked ServiceRequest) |
 | `GET` | `/api/diagnostic-reports?patientId={id}` | List reports |
 | `POST` | `/api/care-plans` | Create care plan |
