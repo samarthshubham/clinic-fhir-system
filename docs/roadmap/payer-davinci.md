@@ -998,6 +998,86 @@ Labels: `payer` `davinci` · Size: S
   - [ ] Inferno trust setup
   - [ ] Runbook update
 
+#### E9-S13 · Implement DTR adaptive forms and ValueSet expansion on the payer
+Labels: `payer` `davinci` `backend` · Size: M
+- **AC**
+  - [ ] payer-api implements `Questionnaire/$next-question` for adaptive Questionnaires and `ValueSet/$expand` on the payer FHIR endpoint, for system tokens only, with the same scopes as the DTR package
+  - [ ] The CapabilityStatement declares `$next-question` and `$expand` only once they are implemented, and `ig-validate` still passes on it
+  - [ ] An adaptive Questionnaire example and a ValueSet with an expansion are served from the payer HAPI so the operations return real data
+  - [ ] The operation checks of the Inferno DTR Payer Server discovery group pass in `python3 infra/inferno/run.py dtr`
+  - [ ] The Known conformance gaps row in `docs/16-payer-test-strategy.md` for these operations is removed
+- **Tests:** payer-api interop tests for both operations (success, unknown Questionnaire or ValueSet, member token rejected) and the CapabilityStatement; ig-validate on the changed fixtures; the Inferno DTR discovery group rerun
+- **Data:** an adaptive Questionnaire fixture and the ValueSet the expansion test uses
+- **Refs:** NFR-CONF-2; [DTR 2.2.0 adaptive forms](https://hl7.org/fhir/us/davinci-dtr/2.2.0/en/adaptive-forms.html); [SDC `$next-question`](https://hl7.org/fhir/uv/sdc/STU3/OperationDefinition-Questionnaire-next-question.html); decision: operations are declared by the story that builds them (E9-S6)
+- **Tasks**
+  - [ ] `$next-question` provider and adaptive example
+  - [ ] `$expand` provider
+  - [ ] CapabilityStatement declarations
+  - [ ] Inferno discovery rerun and gap row removal
+
+#### E9-S14 · Render the DTR must-support Questionnaire elements in the clinic DTR client
+Labels: `payer` `davinci` `backend` `frontend` · Size: L
+- **AC**
+  - [ ] The clinic DTR client (`DocumentationMapper`, `DtrService` and the clinician-app questionnaire form) evaluates and renders `enableWhenExpression`, `enableBehavior`, hidden and read-only items, prefixed items, `initial` values and the exclusive, reference and XHTML answer option values
+  - [ ] The client renders and saves reference, attachment and quantity items, and applies calculated, candidate and context expressions, `alternativeExpression`, `lookupQuestionnaire` and `itemPopulationContext`
+  - [ ] The client honours `signatureRequired` and `terminologyServer`
+  - [ ] The four Questionnaires in `terminology/questionnaires/` include these elements where a form can use them, and `ig-validate` passes on them
+  - [ ] The Questionnaire must-support tests of the Inferno DTR Payer Server suite pass
+  - [ ] The remaining acceptance criteria of #182 are met and its Known conformance gaps row in `docs/16-payer-test-strategy.md` is removed
+- **Tests:** clinic-api tests for each element on the mapper, expression evaluation and save and complete paths; clinician-app specs for each rendered element; a clinician-app Cypress scenario that completes a form using the new elements; the Inferno DTR Payer Server Questionnaire must-support tests
+- **Data:** updated Questionnaires in `terminology/questionnaires/` and the seed packages that load them
+- **Refs:** NFR-CONF-2; [DTR 2.2.0 Questionnaire profile](https://hl7.org/fhir/us/davinci-dtr/2.2.0/en/StructureDefinition-dtr-questionnaire-r4.html); [SDC 3.0.0](https://hl7.org/fhir/uv/sdc/STU3/); the SDC rule that `enableWhenExpression` cannot sit next to `enableWhen` (`sdc-behave-2`) is why the forms could not use it before; completes the elements left open by E9-S4
+- **Tasks**
+  - [ ] Backend evaluation and mapping of the expression and behaviour elements
+  - [ ] New item types and answer option values in the DTO and form
+  - [ ] Signature and terminology server handling
+  - [ ] Questionnaire updates and ig-validate
+  - [ ] Cypress scenario and Inferno rerun
+
+#### E9-S15 · Carry compiled ELM with the DTR CQL Libraries
+Labels: `payer` `davinci` `backend` · Size: M
+- **AC**
+  - [ ] Each Library in `terminology/libraries/` carries a compiled ELM (`application/elm+json`) attachment alongside its `text/cql` attachment
+  - [ ] A build or test step compiles the CQL and fails when an ELM attachment is missing or differs from the compiled output
+  - [ ] clinic-api still evaluates the Libraries and its CQL parity tests pass
+  - [ ] The ELM and CQL Library checks of the Inferno DTR Payer Server suite pass
+  - [ ] ig-validate passes on the changed Libraries
+- **Tests:** a payer-api or clinic-api test that compiles each Library's CQL and compares it with the stored ELM; the existing clinic-api CQL evaluation tests; ig-validate on the Libraries; the Inferno DTR Payer Server Library checks
+- **Data:** updated `terminology/libraries/` Libraries with ELM
+- **Refs:** NFR-CONF-2; [DTR 2.2.0 CQL Library profile](https://hl7.org/fhir/us/davinci-dtr/2.2.0/en/StructureDefinition-dtr-qpackage-library.html); [ADR 0005](adr/0005-prepopulation-fhirpath-first.md)
+- **Tasks**
+  - [ ] ELM generation for the four Libraries
+  - [ ] Sync check in the build
+  - [ ] Inferno Library checks rerun
+
+#### E9-S16 · Add a catch-all error handler to payer-api
+Labels: `payer` `davinci` `backend` · Size: S
+- **AC**
+  - [ ] An unexpected exception on a payer-api staff JSON endpoint returns 500 with `{ "status": 500, "message": <generic text> }` and the message does not contain the exception's message, class or stack trace
+  - [ ] The exception and its stack trace are logged
+  - [ ] FHIR interop endpoints under `/fhir` still return an OperationOutcome for errors, and CDS Hooks errors keep their existing shape
+  - [ ] Existing handled exceptions keep their statuses and messages
+- **Tests:** payer-api web slice test that an unexpected exception returns the generic 500 and logs it; the interop tests for OperationOutcome errors still pass
+- **Data:** n/a
+- **Refs:** NFR-SEC-6; the same behaviour as clinic-api's handler (#199)
+- **Tasks**
+  - [ ] Catch-all `Exception` handler
+  - [ ] Tests
+
+#### E9-S17 · Keep the HRex member-match consent fixture from expiring
+Labels: `payer` `davinci` `chore` · Size: S
+- **AC**
+  - [ ] The Consent period end in the `$member-match` fixture `fixtures/davinci/pdex/member-match-in.json` and its copies in the Postman collection and the Inferno runner no longer falls on a past or near-term date, and it stays inside the HRex consent profile
+  - [ ] The golden tests, the payer-api Payer-to-Payer tests and the HRex Postman collection pass
+  - [ ] The "covers October 2026 to March 2027" wording in `docs/16-payer-test-strategy.md` is removed or updated
+  - [ ] `ig-validate` passes on the fixture
+- **Tests:** payer-api golden test with the fixture, the HRex Postman collection, the Inferno Payer-to-Payer member match run
+- **Data:** updated `member-match-in.json` and the matching Postman bodies
+- **Refs:** NFR-CONF-2; [HRex Consent profile](https://hl7.org/fhir/us/davinci-hrex/STU1.1/StructureDefinition-hrex-consent.html); `docs/16` rule for relative dates in test data
+- **Tasks**
+  - [ ] Fixture and Postman period end
+  - [ ] Tests and docs wording
+
 #### E9-S18 · Show the prior authorization decision deadline in the clinic and alert when it passes
 Labels: `payer` `davinci` `backend` `frontend` · Size: M
 - **AC**
@@ -1032,4 +1112,4 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S18 #208 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208 |
