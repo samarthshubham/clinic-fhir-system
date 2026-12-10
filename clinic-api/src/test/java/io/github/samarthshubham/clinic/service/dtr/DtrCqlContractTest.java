@@ -47,8 +47,10 @@ class DtrCqlContractTest {
       })
   void everyPayerLibraryStatementEvaluatesAndEveryCqlItemNamesOne(String form) {
     Questionnaire questionnaire =
-        DtrFixtures.parse(Questionnaire.class, "dtr/questionnaire-" + form + ".json");
-    Library library = DtrFixtures.parse(Library.class, "dtr/library-" + form + ".json");
+        DtrFixtures.parse(
+            Questionnaire.class, "terminology/questionnaires/questionnaire-" + form + ".json");
+    Library library =
+        DtrFixtures.parse(Library.class, "terminology/libraries/library-" + form + ".json");
     assertThat(questionnaire.getExtensionsByUrl(DtrCqlEvaluator.CQF_LIBRARY))
         .extracting(extension -> ((CanonicalType) extension.getValue()).getValue())
         .containsExactly(library.getUrl());
@@ -164,10 +166,13 @@ class DtrCqlContractTest {
 
   private static List<ValueSet> valueSets() {
     return List.of(
-        DtrFixtures.parse(ValueSet.class, "dtr/valueset-diabetes-types.json"),
-        DtrFixtures.parse(ValueSet.class, "dtr/valueset-echocardiogram-indications.json"),
-        DtrFixtures.parse(ValueSet.class, "dtr/valueset-lumbar-spine-indications.json"),
-        DtrFixtures.parse(ValueSet.class, "dtr/valueset-sleep-study-comorbidities.json"));
+        DtrFixtures.parse(ValueSet.class, "terminology/valuesets/valueset-diabetes-types.json"),
+        DtrFixtures.parse(
+            ValueSet.class, "terminology/valuesets/valueset-echocardiogram-indications.json"),
+        DtrFixtures.parse(
+            ValueSet.class, "terminology/valuesets/valueset-lumbar-spine-indications.json"),
+        DtrFixtures.parse(
+            ValueSet.class, "terminology/valuesets/valueset-sleep-study-comorbidities.json"));
   }
 
   private static Bundle bundle(Condition... conditions) {

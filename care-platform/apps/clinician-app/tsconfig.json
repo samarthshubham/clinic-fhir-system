@@ -16,7 +16,8 @@
       "@core/*": ["./src/app/core/*"],
       "@shared/*": ["./src/app/shared/*"],
       "@features/*": ["./src/app/features/*"],
-      "@dtr-fixtures/*": ["../../../fixtures/davinci/dtr/*"]
+      "@dtr-fixtures/*": ["../../../fixtures/davinci/dtr/*"],
+      "@terminology/*": ["../../../terminology/*"]
     }
   },
   "angularCompilerOptions": {

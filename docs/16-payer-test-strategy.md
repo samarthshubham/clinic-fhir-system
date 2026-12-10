@@ -41,7 +41,8 @@ The existing gates still apply, extended to payer-api and payer-app:
    | `payer-plans.feature` | Praxis Health Plan, two `InsurancePlan`s |
    | `payer-partners.feature` | Northwind Mutual, the new payer in the Payer-to-Payer demo |
    | `payer-members.feature` | member `Patient` + `Coverage` in the payer HAPI, matching `Coverage` in the provider HAPI |
-   | `payer-questionnaires.feature` | DTR Questionnaires, Libraries and ValueSets from `fixtures/davinci/dtr/` |
+   | `payer-terminology.feature` | CodeSystems, ValueSets, Libraries and DTR Questionnaires from `terminology/` |
+   | `payer-questionnaires.feature` | checks `$questionnaire-package` finds each seeded Questionnaire |
    | `payer-claims-history.feature` | EOBs, remapped from the Synthea bundles in `clinic-api/seed-data` |
    | `payer-attribution.feature` | ATR `Group`s, one opted-out member |
    | `payer-directory.feature` | Plan-Net directory, including the clinic's practitioners |

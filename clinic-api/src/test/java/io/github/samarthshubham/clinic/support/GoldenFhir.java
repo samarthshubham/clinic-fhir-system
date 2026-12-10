@@ -29,14 +29,18 @@ public final class GoldenFhir {
   }
 
   public static String read(String fixture) {
-    try (InputStream in = GoldenFhir.class.getResourceAsStream(FIXTURES + fixture)) {
+    try (InputStream in = GoldenFhir.class.getResourceAsStream(resourcePath(fixture))) {
       if (in == null) {
-        throw new AssertionError("Missing golden fixture fixtures/davinci/" + fixture);
+        throw new AssertionError("Missing golden fixture " + fixture);
       }
       return new String(in.readAllBytes(), StandardCharsets.UTF_8);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private static String resourcePath(String fixture) {
+    return fixture.startsWith("terminology/") ? "/" + fixture : FIXTURES + fixture;
   }
 
   private static void write(Path path, String json) {

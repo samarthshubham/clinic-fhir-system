@@ -26,13 +26,13 @@ touches() {
   grep -E "$include" <<<"$files" | grep -qvE "$exclude"
 }
 
-if touches '^(clinic-api|fixtures)/' '^clinic-api/(integration-tests|seed-data)/|\.md$'; then
+if touches '^(clinic-api|fixtures|terminology)/' '^clinic-api/(integration-tests|seed-data)/|\.md$'; then
   output backend true
 else
   output backend false
 fi
 
-if touches '^(payer-api|fixtures)/' '\.md$'; then
+if touches '^(payer-api|fixtures|terminology)/' '\.md$'; then
   output payer true
 else
   output payer false

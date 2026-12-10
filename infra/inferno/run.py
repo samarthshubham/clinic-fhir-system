@@ -40,7 +40,8 @@ def request(url, data=None, method=None, form=False):
 
 
 def fixture(path):
-    return json.loads((ROOT / "fixtures/davinci" / path).read_text())
+    base = ROOT if path.startswith("terminology/") else ROOT / "fixtures/davinci"
+    return json.loads((base / path).read_text())
 
 
 CLIENTS = {
@@ -126,7 +127,7 @@ def runs(kit):
             }
             yield "dtr_payer_v220_log_questionnaire_error_support", {
                 "url": FHIR,
-                "questionnaire_canonical": fixture("dtr/questionnaire-continuous-glucose-monitor.json")["url"],
+                "questionnaire_canonical": fixture("terminology/questionnaires/questionnaire-continuous-glucose-monitor.json")["url"],
                 "backend_services_smart_auth_info": credentials("system/Questionnaire.r"),
             }
         case "pas":

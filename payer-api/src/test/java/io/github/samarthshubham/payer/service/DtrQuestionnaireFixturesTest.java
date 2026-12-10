@@ -20,7 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.yaml.snakeyaml.Yaml;
 
-/** The DTR fixtures in fixtures/davinci/dtr line up with coverage-rules.yaml. */
+/** The DTR fixtures in fixtures in terminology line up with coverage-rules.yaml. */
 class DtrQuestionnaireFixturesTest {
 
   private static final String QUESTIONNAIRE_BASE =
@@ -73,18 +73,21 @@ class DtrQuestionnaireFixturesTest {
             .map(extension -> ((CanonicalType) extension.getValue()).getValue())
             .toList();
     assertThat(libraries)
-        .containsExactly(fixture(Library.class, "dtr/library-" + name + ".json").getUrl());
+        .containsExactly(
+            fixture(Library.class, "terminology/libraries/library-" + name + ".json").getUrl());
     List<String> valueSets = answerValueSets(questionnaire.getItem()).toList();
     assertThat(valueSets).isNotEmpty();
     for (String url : valueSets) {
       String id = url.substring(url.lastIndexOf('/') + 1);
-      assertThat(fixture(ValueSet.class, "dtr/valueset-" + id + ".json").getUrl()).isEqualTo(url);
+      assertThat(fixture(ValueSet.class, "terminology/valuesets/valueset-" + id + ".json").getUrl())
+          .isEqualTo(url);
     }
   }
 
   private static Questionnaire questionnaire(String canonical) {
     String name = canonical.substring(QUESTIONNAIRE_BASE.length());
-    return fixture(Questionnaire.class, "dtr/questionnaire-" + name + ".json");
+    return fixture(
+        Questionnaire.class, "terminology/questionnaires/questionnaire-" + name + ".json");
   }
 
   private static QuestionnaireItemComponent item(
