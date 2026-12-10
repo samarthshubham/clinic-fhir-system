@@ -5,7 +5,7 @@ import {
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
-import { AuthService } from './auth.service';
+import { AuthService, isTransientRefreshFailure } from './auth.service';
 
 function withBearer<T>(req: HttpRequest<T>, token: string | null) {
   return token
@@ -24,8 +24,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
       return auth.refresh().pipe(
-        catchError(() => {
-          auth.logout();
+        catchError((refreshError) => {
+          if (!isTransientRefreshFailure(refreshError)) {
+            auth.logout();
+          }
           return throwError(() => error);
         }),
         switchMap((token) => next(withBearer(req, token))),

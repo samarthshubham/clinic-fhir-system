@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
@@ -17,6 +17,14 @@ import { AuthUser, Role, TokenResponse } from './auth.models';
 interface Session {
   accessToken: string;
   user: AuthUser;
+}
+
+export function isTransientRefreshFailure(error: unknown): boolean {
+  return (
+    error instanceof HttpErrorResponse &&
+    error.status !== 401 &&
+    error.status !== 403
+  );
 }
 
 @Injectable({ providedIn: 'root' })
@@ -59,7 +67,9 @@ export class AuthService {
         tap((tokens) => this.store(tokens)),
         map((tokens) => tokens.accessToken),
         catchError((error) => {
-          this.clear();
+          if (!isTransientRefreshFailure(error)) {
+            this.clear();
+          }
           return throwError(() => error);
         }),
         finalize(() => (this.refreshInFlight$ = null)),
