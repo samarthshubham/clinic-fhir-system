@@ -630,7 +630,11 @@ Errors return plain JSON (not FHIR) with `Content-Type: application/json`:
 | `403` | Valid token, but the role lacks the endpoint's permission |
 | `404` | FHIR resource not found |
 | `422` | Referential integrity failure (e.g. Condition references non-existent Patient) |
+| `500` | Unexpected error; the message is generic and the detail is only in the server log |
+| `502` | HAPI FHIR server returned a 5xx, 401 or 403 |
 | `503` | HAPI FHIR server unreachable |
+
+HAPI error text and URLs are never returned to the client. A HAPI 400, 404, 409, 410, 412 or 422 keeps its status with a fixed message; the original is logged. Framework errors (malformed JSON, unsupported method, unknown path) keep their status and use the same body.
 
 
 ### Provider Access import
