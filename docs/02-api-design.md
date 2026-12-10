@@ -194,6 +194,17 @@ Request-body validation (`@Valid`) runs before the permission check, so an inval
 
 Send only the vitals you have — null fields are skipped. Each non-null vital is stored as a separate FHIR `Observation`.
 
+At least one vital is required, and each value must be within these input limits, otherwise the response is `400` with `{status, message}`. They only reject implausible entries; alert thresholds are configured separately (`clinical.thresholds.*`).
+
+| Field | Range |
+|---|---|
+| `systolicBp` | 40–300 mm[Hg] |
+| `diastolicBp` | 20–200 mm[Hg] |
+| `weightKg` | 0.5–500 kg |
+| `spo2Percent` | 50–100 % |
+| `heartRateBpm` | 20–300 /min |
+| `temperatureCelsius` | 25–45 Cel |
+
 **Request:**
 ```json
 {
