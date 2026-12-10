@@ -1342,7 +1342,12 @@ components:
         description: { type: string }
         id: { type: string }
         prefetch: { type: object, additionalProperties: { type: string } }
-        extension: { type: object, additionalProperties: true }
+        extension:
+          type: object
+          description:
+            "`davinci-crd.version` and `davinci-crd.configuration-options`, a list of {code, type, name, description, default}.
+            Every service offers `coverage-info` (boolean, default true)."
+          additionalProperties: true
     CdsRequest:
       type: object
       required: [hook, hookInstance, context]
@@ -1353,6 +1358,12 @@ components:
         prefetch: { type: object, additionalProperties: true }
         fhirServer: { type: string, format: uri }
         fhirAuthorization: { type: object, additionalProperties: true }
+        extension:
+          type: object
+          description:
+            "`davinci-crd.configuration` may set `coverage-info` to false, which returns empty cards and systemActions. Unknown
+            keys are ignored."
+          additionalProperties: true
     CdsResponse:
       type: object
       required: [cards]

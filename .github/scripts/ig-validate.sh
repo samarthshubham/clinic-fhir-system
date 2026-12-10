@@ -56,6 +56,7 @@ collect_files() {
 }
 
 # A CDS Hooks request or response is not a FHIR resource; validate the resources inside it.
+# A CDS Hooks discovery document (services) carries none and is checked by the payer-api contract test.
 embedded_dir=$(mktemp -d)
 trap 'rm -rf "$embedded_dir"' EXIT
 
@@ -99,6 +100,9 @@ expand_inputs() {
       echo "$embedded_dir/$name.$i.json"
     done < <(jq -c 'def outermost: if type == "object" and has("resourceType") then .
       elif type == "object" or type == "array" then .[] | outermost else empty end; outermost' "$file")
+    if [[ $i -eq 0 ]] && jq -e 'has("services") and (.services | type == "array")' "$file" >/dev/null; then
+      continue
+    fi
     if [[ $i -eq 0 ]]; then
       echo "::error::$file has no resourceType and no embedded FHIR resources" >&2
       exit 1
