@@ -3,9 +3,11 @@ package io.github.samarthshubham.payer.service;
 import ca.uhn.fhir.model.api.TemporalPrecisionEnum;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.UriClientParam;
+import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import io.github.samarthshubham.payer.mapper.PageMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
@@ -61,19 +63,44 @@ public class QuestionnairePackageService {
 
   private final IGenericClient fhirClient;
   private final CoverageRuleService coverageRules;
+  private final MemberCoverageService memberCoverages;
+  private final CoverageAssertionService coverageAssertions;
   private final Clock clock;
 
   public QuestionnairePackageService(
-      IGenericClient fhirClient, CoverageRuleService coverageRules, Clock clock) {
+      IGenericClient fhirClient,
+      CoverageRuleService coverageRules,
+      MemberCoverageService memberCoverages,
+      CoverageAssertionService coverageAssertions,
+      Clock clock) {
     this.fhirClient = fhirClient;
     this.coverageRules = coverageRules;
+    this.memberCoverages = memberCoverages;
+    this.coverageAssertions = coverageAssertions;
     this.clock = clock;
   }
 
   public Parameters questionnairePackages(
-      Coverage coverage, List<Resource> orders, List<String> questionnaires, Date changedSince) {
+      Coverage coverage,
+      List<Resource> orders,
+      List<String> questionnaires,
+      String context,
+      Date changedSince) {
+    String memberId = MemberCoverageService.memberId(coverage);
+    if (memberCoverages.check(memberId, LocalDate.now(clock)).status()
+        == MemberCoverageCheck.Status.NO_MEMBER_FOUND) {
+      throw sourceDataError("Praxis Health Plan has no member with this coverage's member id");
+    }
     Map<String, List<Resource>> ordersByCanonical = new LinkedHashMap<>();
     questionnaires.forEach(canonical -> ordersByCanonical.put(canonical, new ArrayList<>()));
+    if (context != null) {
+      List<String> asserted = coverageAssertions.questionnaires(context, memberId);
+      if (asserted.isEmpty()) {
+        throw sourceDataError(
+            "Praxis Health Plan has no coverage assertion " + context + " for this member");
+      }
+      asserted.forEach(canonical -> ordersByCanonical.putIfAbsent(canonical, new ArrayList<>()));
+    }
     for (Resource order : orders) {
       String canonical = questionnaireFor(order);
       if (canonical != null) {
@@ -275,8 +302,50 @@ public class QuestionnairePackageService {
         .setFullUrl("urn:uuid:" + response.getIdElement().getIdPart())
         .setResource(response);
     libraries.forEach(library -> addEntry(bundle, library));
-    valueSets.forEach(valueSet -> addEntry(bundle, valueSet));
+    valueSets.forEach(valueSet -> addEntry(bundle, withCurrentExpansion(valueSet)));
     return bundle;
+  }
+
+  private ValueSet withCurrentExpansion(ValueSet valueSet) {
+    if (!enumeratesItsCodes(valueSet)) {
+      return valueSet;
+    }
+    ValueSet expanded = valueSet.copy();
+    ValueSet.ValueSetExpansionComponent expansion = new ValueSet.ValueSetExpansionComponent();
+    expansion.setTimestampElement(
+        new DateTimeType(
+            Date.from(clock.instant()), TemporalPrecisionEnum.SECOND, TimeZone.getTimeZone("UTC")));
+    for (ValueSet.ConceptSetComponent include : valueSet.getCompose().getInclude()) {
+      for (ValueSet.ConceptReferenceComponent concept : include.getConcept()) {
+        expansion
+            .addContains()
+            .setSystem(include.getSystem())
+            .setVersion(include.getVersion())
+            .setCode(concept.getCode())
+            .setDisplay(concept.getDisplay());
+      }
+    }
+    expansion.setTotal(expansion.getContains().size());
+    return expanded.setExpansion(expansion);
+  }
+
+  private static boolean enumeratesItsCodes(ValueSet valueSet) {
+    ValueSet.ValueSetComposeComponent compose = valueSet.getCompose();
+    return compose.hasInclude()
+        && !compose.hasExclude()
+        && compose.getInclude().stream()
+            .allMatch(
+                include -> include.hasConcept() && !include.hasFilter() && !include.hasValueSet());
+  }
+
+  private static UnprocessableEntityException sourceDataError(String diagnostics) {
+    OperationOutcome outcome = new OperationOutcome();
+    addIssue(
+        outcome,
+        OperationOutcome.IssueSeverity.ERROR,
+        OperationOutcome.IssueType.NOTFOUND,
+        diagnostics);
+    return new UnprocessableEntityException(diagnostics, outcome);
   }
 
   private static void addEntry(Bundle bundle, MetadataResource resource) {

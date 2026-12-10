@@ -4,13 +4,13 @@ Feature: Seed payer — DTR questionnaire packages
   need prior authorization with documentation (docs/11 §6), whose
   Questionnaires, Libraries and ValueSets payer-terminology.feature loads from
   terminology/. payer-api's $questionnaire-package has to find each form from
-  its order code.
+  its order code, for a member payer-members.feature seeded.
 
   Background: payer-api knows the seed client
     Given the seed has a payer-api system token
 
   Scenario: Find the DTR questionnaire for each order
-    Then payer-api returns these questionnaire packages:
+    Then payer-api returns these questionnaire packages for member "PHP-10002":
       | order                      | system                                                  | code     | questionnaire                                                                   |
       | MRI lumbar spine           | http://www.ama-assn.org/go/cpt                          | 72148    | http://praxishealthplan.example/fhir/Questionnaire/mri-lumbar-spine           |
       | Polysomnography            | http://snomed.info/sct                                  | 60554003 | http://praxishealthplan.example/fhir/Questionnaire/polysomnography            |

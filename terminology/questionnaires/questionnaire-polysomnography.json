@@ -42,10 +42,30 @@
     },
     {
       "url": "http://hl7.org/fhir/StructureDefinition/cqf-library",
-      "valueCanonical": "http://praxishealthplan.example/fhir/Library/polysomnography-prepopulation"
+      "valueCanonical": "http://praxishealthplan.example/fhir/Library/polysomnography-prepopulation|1.0.0"
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+      "valueCoding": {
+        "system": "http://hl7.org/fhir/version-algorithm",
+        "code": "semver"
+      }
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-performerType",
+      "valueCode": "Practitioner"
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-entryMode",
+      "valueCode": "random"
+    },
+    {
+      "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/request-specific",
+      "valueBoolean": true
     }
   ],
   "url": "http://praxishealthplan.example/fhir/Questionnaire/polysomnography",
+  "version": "1.0.0",
   "name": "Polysomnography",
   "title": "Polysomnography documentation",
   "status": "active",
@@ -55,6 +75,9 @@
   "date": "2026-11-01",
   "publisher": "Praxis Health Plan",
   "description": "Documentation Praxis Health Plan needs to review prior authorization for an attended in-lab polysomnography.",
+  "effectivePeriod": {
+    "start": "2026-11-01"
+  },
   "item": [
     {
       "linkId": "instructions",
@@ -116,7 +139,7 @@
       "linkId": "comorbidities",
       "text": "Comorbidities",
       "type": "choice",
-      "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/sleep-study-comorbidities",
+      "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/sleep-study-comorbidities|1.0.0",
       "repeats": true
     },
     {

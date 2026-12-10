@@ -64,7 +64,8 @@ class DtrQuestionnaireFixturesTest {
 
   @ParameterizedTest
   @MethodSource("rulesWithAQuestionnaire")
-  void everyLibraryAndValueSetAQuestionnaireNamesHasAFixture(Map<String, Object> rule) {
+  void everyLibraryAndValueSetAQuestionnaireNamesIsAVersionSpecificFixture(
+      Map<String, Object> rule) {
     Questionnaire questionnaire = questionnaire((String) rule.get("questionnaire"));
     String name = questionnaire.getIdPart();
 
@@ -72,15 +73,15 @@ class DtrQuestionnaireFixturesTest {
         questionnaire.getExtensionsByUrl(QuestionnairePackageService.CQF_LIBRARY).stream()
             .map(extension -> ((CanonicalType) extension.getValue()).getValue())
             .toList();
-    assertThat(libraries)
-        .containsExactly(
-            fixture(Library.class, "terminology/libraries/library-" + name + ".json").getUrl());
+    Library library = fixture(Library.class, "terminology/libraries/library-" + name + ".json");
+    assertThat(libraries).containsExactly(library.getUrl() + "|" + library.getVersion());
     List<String> valueSets = answerValueSets(questionnaire.getItem()).toList();
     assertThat(valueSets).isNotEmpty();
-    for (String url : valueSets) {
+    for (String canonical : valueSets) {
+      String url = canonical.substring(0, canonical.indexOf('|'));
       String id = url.substring(url.lastIndexOf('/') + 1);
-      assertThat(fixture(ValueSet.class, "terminology/valuesets/valueset-" + id + ".json").getUrl())
-          .isEqualTo(url);
+      ValueSet valueSet = fixture(ValueSet.class, "terminology/valuesets/valueset-" + id + ".json");
+      assertThat(valueSet.getUrl() + "|" + valueSet.getVersion()).isEqualTo(canonical);
     }
   }
 

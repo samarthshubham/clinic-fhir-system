@@ -406,7 +406,7 @@
       "meta": {
         "profile": [ "http://hl7.org/fhir/us/core/StructureDefinition/us-core-questionnaireresponse" ]
       },
-      "questionnaire": "http://praxishealthplan.example/fhir/Questionnaire/mri-lumbar-spine",
+      "questionnaire": "http://praxishealthplan.example/fhir/Questionnaire/mri-lumbar-spine|1.0.0",
       "status": "completed",
       "subject": {
         "reference": "http://praxis.clinic/fhir/Patient/sandra-okafor"

@@ -86,10 +86,7 @@ public class DocumentationMapper {
     response.addExtension(QR_COVERAGE, new Reference("Coverage/" + coverageId));
     intendedUse(questionnairePackage.response()).forEach(response::addExtension);
     response.addExtension(QR_CONTEXT, new Reference("ServiceRequest/" + serviceRequestId));
-    response.setQuestionnaire(
-        questionnaire.hasVersion()
-            ? questionnaire.getUrl() + "|" + questionnaire.getVersion()
-            : questionnaire.getUrl());
+    response.setQuestionnaire(canonical(questionnaire));
     response.setStatus(status);
     response.setSubject(new Reference("Patient/" + patientId));
     response.setAuthoredElement(
@@ -98,6 +95,12 @@ public class DocumentationMapper {
       response.setAuthor(new Reference("Practitioner/" + authorPractitionerId));
     }
     return response;
+  }
+
+  public static String canonical(Questionnaire questionnaire) {
+    return questionnaire.hasVersion()
+        ? questionnaire.getUrl() + "|" + questionnaire.getVersion()
+        : questionnaire.getUrl();
   }
 
   /** The FHIR answer value for a DTO value, checked against the question's type and options. */

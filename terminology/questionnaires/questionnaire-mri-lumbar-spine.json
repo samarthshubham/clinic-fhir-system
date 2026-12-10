@@ -114,10 +114,30 @@
     },
     {
       "url": "http://hl7.org/fhir/StructureDefinition/cqf-library",
-      "valueCanonical": "http://praxishealthplan.example/fhir/Library/mri-lumbar-spine-prepopulation"
+      "valueCanonical": "http://praxishealthplan.example/fhir/Library/mri-lumbar-spine-prepopulation|1.0.0"
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+      "valueCoding": {
+        "system": "http://hl7.org/fhir/version-algorithm",
+        "code": "semver"
+      }
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-performerType",
+      "valueCode": "Practitioner"
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-entryMode",
+      "valueCode": "random"
+    },
+    {
+      "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/request-specific",
+      "valueBoolean": true
     }
   ],
   "url": "http://praxishealthplan.example/fhir/Questionnaire/mri-lumbar-spine",
+  "version": "1.0.0",
   "name": "MRILumbarSpine",
   "title": "MRI lumbar spine documentation",
   "status": "active",
@@ -127,6 +147,9 @@
   "date": "2026-11-01",
   "publisher": "Praxis Health Plan",
   "description": "Documentation Praxis Health Plan needs to review prior authorization for a lumbar spine MRI without contrast.",
+  "effectivePeriod": {
+    "start": "2026-11-01"
+  },
   "item": [
     {
       "linkId": "instructions",
@@ -152,7 +175,7 @@
           "text": "Primary diagnosis",
           "type": "open-choice",
           "required": true,
-          "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/lumbar-spine-indications"
+          "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/lumbar-spine-indications|1.0.0"
         },
         {
           "linkId": "symptom-onset-date",

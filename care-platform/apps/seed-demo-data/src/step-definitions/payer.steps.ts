@@ -158,15 +158,19 @@ Given(
 );
 
 Then(
-  'payer-api returns these questionnaire packages:',
-  async function (this: SeedWorld, dataTable: DataTable) {
+  'payer-api returns these questionnaire packages for member {string}:',
+  async function (this: SeedWorld, memberId: string, dataTable: DataTable) {
     const token = this.payerApiToken;
     if (!token) throw new Error('No payerApiToken');
     for (const row of dataTable.hashes()) {
-      const questionnaires = await apiClient.questionnairePackage(token, {
-        system: row['system'],
-        code: row['code'],
-      });
+      const questionnaires = await apiClient.questionnairePackage(
+        token,
+        {
+          system: row['system'],
+          code: row['code'],
+        },
+        memberId,
+      );
       const expected = row['questionnaire'] ? [row['questionnaire']] : [];
       if (JSON.stringify(questionnaires) !== JSON.stringify(expected)) {
         throw new Error(
