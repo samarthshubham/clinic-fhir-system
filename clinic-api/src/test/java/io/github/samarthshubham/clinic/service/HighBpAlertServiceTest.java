@@ -3,6 +3,7 @@ package io.github.samarthshubham.clinic.service;
 import static io.github.samarthshubham.clinic.support.FhirClientStub.bundleOf;
 import static io.github.samarthshubham.clinic.support.FhirClientStub.quantityObservation;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
@@ -54,6 +55,23 @@ class HighBpAlertServiceTest {
     service =
         new HighBpAlertService(
             fhir.client(), THRESHOLDS, List.of(notifier), WEBHOOK_URL, SECRET, FIRST_LOOKBACK);
+  }
+
+  @Test
+  void blankWebhookSecretFailsStartup() {
+    for (String blank : new String[] {"", "  "}) {
+      assertThatThrownBy(
+              () ->
+                  new HighBpAlertService(
+                      fhir.client(),
+                      THRESHOLDS,
+                      List.of(notifier),
+                      WEBHOOK_URL,
+                      blank,
+                      FIRST_LOOKBACK))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("CLINIC_ALERTS_WEBHOOK_SECRET");
+    }
   }
 
   @Test

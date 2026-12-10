@@ -162,7 +162,7 @@ This is the step from **RBAC** towards **ABAC** (attribute-based access control)
 |---|---|
 | Stateless JWT, logout only discards tokens client-side | keep a deny-list or rotating refresh tokens stored server-side, so you can revoke immediately |
 | HS256 with a shared secret | use RS256/ES256: an auth server signs with a private key, APIs verify with a public key from a JWKS URL (`spring.security.oauth2.resourceserver.jwt.jwk-set-uri`), or use a real IdP (Keycloak, Auth0, Entra) |
-| Demo users and a dev secret default exist only in the `dev` profile; without it the app fails to start until `CLINIC_JWT_SECRET` is set | supply `clinic.auth.users` and `CLINIC_JWT_SECRET` from a secret store |
+| Demo users and dev secret defaults exist only in the `dev` profile; without it the app fails to start until `CLINIC_JWT_SECRET` and `CLINIC_ALERTS_WEBHOOK_SECRET` are set | supply `clinic.auth.users`, `CLINIC_JWT_SECRET` and `CLINIC_ALERTS_WEBHOOK_SECRET` from a secret store |
 | No login rate limiting or lockout | throttle `/api/auth/login` per IP and per user |
 | Refresh token in `localStorage` | an `HttpOnly` cookie plus CSRF protection on `/api/auth/refresh` |
 | Coarse `clinical:read` | finer permissions, or patient-level checks (e.g. only patients on your care team) |
