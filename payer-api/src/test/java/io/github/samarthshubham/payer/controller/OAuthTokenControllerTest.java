@@ -142,10 +142,10 @@ class OAuthTokenControllerTest {
   }
 
   @Test
-  void signedAssertionIsPassedOnWithThisTokenEndpointAsAudience() {
+  void signedAssertionIsPassedOn() {
     when(clientCredentialsService.issueToken(
             "client_credentials",
-            new ClientAuthentication.Assertion(null, "signed.jwt", "http://localhost/oauth/token"),
+            new ClientAuthentication.Assertion(null, "signed.jwt"),
             "system/Questionnaire.r"))
         .thenReturn(TOKEN);
 

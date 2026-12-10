@@ -27,7 +27,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 class ClientCredentialsServiceTest {
 
-  private static final String TOKEN_URL = "http://localhost:9095/oauth/token";
+  private static final String TOKEN_URL = TestAuth.TOKEN_URL.toString();
   private static final String ASSERTING_CLIENT = ClientAssertions.CLIENT_ID;
 
   private final AuthProperties properties = TestAuth.properties();
@@ -192,7 +192,8 @@ class ClientCredentialsServiceTest {
             base.refreshTokenTtl(),
             base.clientTokenTtl(),
             base.users(),
-            clients);
+            clients,
+            base.tokenUrl());
     return new ClientCredentialsService(
         properties,
         new BCryptPasswordEncoder(4),
@@ -201,7 +202,7 @@ class ClientCredentialsServiceTest {
   }
 
   private static ClientAuthentication assertion(String clientId, String signed) {
-    return new ClientAuthentication.Assertion(clientId, signed, TOKEN_URL);
+    return new ClientAuthentication.Assertion(clientId, signed);
   }
 
   private static ClientAuthentication secret(String clientId, String secret) {

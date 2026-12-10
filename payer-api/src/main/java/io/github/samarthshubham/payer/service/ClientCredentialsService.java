@@ -80,7 +80,11 @@ public class ClientCredentialsService {
       jwtVerifier.verify(
           credentials.assertion(),
           new SignedJwtVerifier.Trust(
-              issuer, issuer, credentials.tokenUrl(), client.publicKeys(), client.jwksUri()));
+              issuer,
+              issuer,
+              authProperties.tokenUrl().toString(),
+              client.publicKeys(),
+              client.jwksUri()));
     } catch (SignedJwtVerifier.InvalidSignedJwtException e) {
       log.info("Client assertion from '{}' rejected: {}", issuer, e.getMessage());
       throw OAuthException.invalidClient();

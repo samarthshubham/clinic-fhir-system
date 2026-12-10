@@ -18,13 +18,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 public class OAuthTokenController {
 
   private static final String BASIC_PREFIX = "basic ";
-  private static final String TOKEN_PATH = "/oauth/token";
 
   private final ClientCredentialsService clientCredentialsService;
 
@@ -36,7 +34,7 @@ public class OAuthTokenController {
     this.memberTokenService = memberTokenService;
   }
 
-  @PostMapping(path = TOKEN_PATH, consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+  @PostMapping(path = "/oauth/token", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
   public ResponseEntity<OAuthTokenResponse> token(
       @RequestParam MultiValueMap<String, String> form,
       @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
@@ -98,9 +96,7 @@ public class OAuthTokenController {
     if (!ClientAuthentication.JWT_BEARER_ASSERTION.equals(assertionType)) {
       throw OAuthException.invalidClient();
     }
-    String tokenUrl =
-        ServletUriComponentsBuilder.fromCurrentContextPath().path(TOKEN_PATH).toUriString();
-    return new ClientAuthentication.Assertion(single(form, "client_id"), assertion, tokenUrl);
+    return new ClientAuthentication.Assertion(single(form, "client_id"), assertion);
   }
 
   private static String single(MultiValueMap<String, String> form, String name) {

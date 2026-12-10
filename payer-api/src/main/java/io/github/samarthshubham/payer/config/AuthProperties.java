@@ -22,9 +22,14 @@ public record AuthProperties(
     Duration refreshTokenTtl,
     Duration clientTokenTtl,
     List<User> users,
-    List<Client> clients) {
+    List<Client> clients,
+    URI tokenUrl) {
 
   public AuthProperties {
+    if (tokenUrl == null || !tokenUrl.isAbsolute()) {
+      throw new IllegalArgumentException(
+          "payer.auth.token-url (env PAYER_TOKEN_URL) must be the absolute URL of /oauth/token");
+    }
     users = users == null ? List.of() : List.copyOf(users);
     clients = clients == null ? List.of() : List.copyOf(clients);
     for (Client client : clients) {

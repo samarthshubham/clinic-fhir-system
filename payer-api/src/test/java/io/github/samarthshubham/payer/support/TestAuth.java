@@ -6,6 +6,7 @@ import io.github.samarthshubham.payer.config.JwtConfig;
 import io.github.samarthshubham.payer.dto.AuthUser;
 import io.github.samarthshubham.payer.security.Role;
 import io.github.samarthshubham.payer.service.TokenService;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -24,6 +25,7 @@ public final class TestAuth {
   public static final String CLIENT_SECRET = "test-client-secret";
   public static final List<String> CLIENT_SCOPES =
       List.of("system/Claim.c", "system/Coverage.r", "system/Questionnaire.r");
+  public static final URI TOKEN_URL = URI.create("http://localhost:9095/oauth/token");
   public static final SecretKey KEY =
       new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
 
@@ -45,7 +47,8 @@ public final class TestAuth {
                 "payeradmin", hash, Role.PAYER_ADMIN, "Sam", "Okoro", "Payer administrator")),
         List.of(
             new AuthProperties.Client(
-                CLIENT_ID, encoder.encode(CLIENT_SECRET), CLIENT_SCOPES, true)));
+                CLIENT_ID, encoder.encode(CLIENT_SECRET), CLIENT_SCOPES, true)),
+        TOKEN_URL);
   }
 
   public static TokenService tokenService(AuthProperties properties) {

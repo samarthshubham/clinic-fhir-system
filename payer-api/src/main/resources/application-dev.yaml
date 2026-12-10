@@ -22,6 +22,7 @@ payer:
     system-secret: ${CDEX_SYSTEM_SECRET:dev-only-cdex-key-local-payer-clinic-012345}
   auth:
     jwt-secret: ${PAYER_JWT_SECRET:dev-only-payer-jwt-secret-change-me-0123456789}
+    token-url: ${PAYER_TOKEN_URL:http://localhost:9095/oauth/token}
     users:
       - username: reviewer
         password-hash: $2a$10$i7TPDZZ7IK3d/h9eQXx7uetNbWlWJ10yUdgwg7YHPo4mmmEmPHWbG

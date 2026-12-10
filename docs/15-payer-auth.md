@@ -39,7 +39,7 @@ curl -s -u 'clinic-api:dev-only-clinic-api-client-secret' \
 ```
 
 - A secret client authenticates with HTTP Basic (`client_secret_basic`) or with `client_id` and `client_secret` form fields (`client_secret_post`), not both.
-- An asymmetric client sends `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer` and `client_assertion`, and no secret. The JWT is signed with ES384 or RS384 and has `typ` `JWT` and a `kid` that matches exactly one registered key. `iss` and `sub` are the client ID, `aud` is this token URL exactly, and `exp` is in the future but no more than 5 minutes ahead. Each `jti` is accepted once per client until its `exp`. A `jku` header must equal the registered JWKS URL. Any failure is `invalid_client`.
+- An asymmetric client sends `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer` and `client_assertion`, and no secret. The JWT is signed with ES384 or RS384 and has `typ` `JWT` and a `kid` that matches exactly one registered key. `iss` and `sub` are the client ID, `aud` is exactly the configured `payer.auth.token-url` (env `PAYER_TOKEN_URL`), never a URL built from the request's `Host` header, and `exp` is in the future but no more than 5 minutes ahead. Each `jti` is accepted once per client until its `exp`. A `jku` header must equal the registered JWKS URL. Any failure is `invalid_client`.
 - `scope` is optional. Without it the client gets every scope it is registered for; asking for an unregistered scope fails with `invalid_scope`.
 - Tokens live 5 minutes (`payer.auth.client-token-ttl`), as SMART Backend Services recommends. There is no refresh token; the client asks again.
 - Responses carry `Cache-Control: no-store` and `Pragma: no-cache`.
@@ -127,6 +127,7 @@ the payer rechecks the consent at every poll and download.
 | What | Base `application.yaml` | `application-dev.yaml` (`./mvnw spring-boot:run` only) |
 |---|---|---|
 | `payer.auth.jwt-secret` | `${PAYER_JWT_SECRET:}`, so startup fails without it | dev default |
+| `payer.auth.token-url` | `${PAYER_TOKEN_URL:}`, so startup fails without it; the token URL that discovery publishes and client assertions must name as `aud` | `http://localhost:9095/oauth/token` |
 | `payer.auth.users` | none | `reviewer` / `Reviewer#2026` (`UM_REVIEWER`), `payeradmin` / `PayerAdmin#2026` (`PAYER_ADMIN`) |
 | `payer.auth.clients` | none | `clinic-api` / `dev-only-clinic-api-client-secret` with `system/Claim.c`, `system/Claim.r`, `system/Coverage.r` (CRD hooks), `system/Questionnaire.r`; member grant enabled; the hash can be replaced with `PAYER_CLINIC_API_CLIENT_SECRET_HASH`. `northwind-mutual` / `dev-only-northwind-mutual-client-secret` with `system/Patient.r` and the PDex read scopes. `kestrel-dtr-client` with `system/Questionnaire.r` and the public ES384 and RS384 keys of the Inferno SMART test kit, so the DTR kit's Backend Services group can sign in |
 | `payer.payer-to-payer.clients` | none | `northwind-mutual` → Northwind Mutual's payer identifier `NWM01` |

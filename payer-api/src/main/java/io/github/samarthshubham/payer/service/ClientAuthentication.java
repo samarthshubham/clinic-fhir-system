@@ -6,6 +6,5 @@ public sealed interface ClientAuthentication {
 
   record Secret(String clientId, String secret) implements ClientAuthentication {}
 
-  record Assertion(String clientId, String assertion, String tokenUrl)
-      implements ClientAuthentication {}
+  record Assertion(String clientId, String assertion) implements ClientAuthentication {}
 }

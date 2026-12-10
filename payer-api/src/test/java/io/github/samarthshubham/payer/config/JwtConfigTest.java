@@ -81,6 +81,7 @@ class JwtConfigTest {
         properties.refreshTokenTtl(),
         properties.clientTokenTtl(),
         properties.users(),
-        properties.clients());
+        properties.clients(),
+        TestAuth.TOKEN_URL);
   }
 }

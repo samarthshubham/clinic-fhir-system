@@ -15,6 +15,7 @@ import com.nimbusds.jose.jwk.JWK;
 import io.github.samarthshubham.payer.support.ClientAssertions;
 import io.github.samarthshubham.payer.support.TestAuth;
 import java.io.IOException;
+import java.net.Socket;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -66,7 +67,7 @@ class SmartBackendServicesInteropTest {
     assertThat(response.headers().firstValue("Content-Type"))
         .hasValueSatisfying(type -> assertThat(type).startsWith("application/json"));
     JsonNode smart = mapper.readTree(response.body());
-    assertThat(smart.path("token_endpoint").asText()).isEqualTo(base() + "/oauth/token");
+    assertThat(smart.path("token_endpoint").asText()).isEqualTo(TestAuth.TOKEN_URL.toString());
     assertThat(texts(smart.path("token_endpoint_auth_methods_supported")))
         .containsExactly("client_secret_basic", "client_secret_post", "private_key_jwt");
     assertThat(texts(smart.path("token_endpoint_auth_signing_alg_values_supported")))
@@ -127,6 +128,19 @@ class SmartBackendServicesInteropTest {
   }
 
   @Test
+  void audienceIsTheConfiguredTokenUrlWhateverHostTheRequestNames() throws Exception {
+    String forOtherServer =
+        sign(
+            EC_KEY,
+            claims(CLIENT_ID, "http://other-as.example/oauth/token", Instant.now()).build());
+
+    assertThat(rawTokenRequest("other-as.example", forOtherServer)).startsWith("HTTP/1.1 401");
+    String forThisSocket =
+        sign(EC_KEY, claims(CLIENT_ID, base() + "/oauth/token", Instant.now()).build());
+    assertThat(token(forThisSocket, "client_credentials").statusCode()).isEqualTo(401);
+  }
+
+  @Test
   void unsupportedGrantTypeWithAValidAssertionIsABadRequest() throws Exception {
     HttpResponse<String> response = token(assertion(EC_KEY), "not_a_grant_type");
 
@@ -136,7 +150,7 @@ class SmartBackendServicesInteropTest {
   }
 
   private String assertion(JWK key) {
-    return sign(key, claims(CLIENT_ID, base() + "/oauth/token", Instant.now()).build());
+    return sign(key, claims(CLIENT_ID, TestAuth.TOKEN_URL.toString(), Instant.now()).build());
   }
 
   private HttpResponse<String> token(String assertion, String grantType) throws Exception {
@@ -155,6 +169,27 @@ class SmartBackendServicesInteropTest {
             .POST(HttpRequest.BodyPublishers.ofString(body))
             .build(),
         HttpResponse.BodyHandlers.ofString());
+  }
+
+  private String rawTokenRequest(String host, String assertion) throws IOException {
+    String body =
+        "grant_type=client_credentials&client_assertion_type="
+            + URLEncoder.encode(JWT_BEARER, StandardCharsets.UTF_8)
+            + "&client_assertion="
+            + assertion;
+    try (Socket socket = new Socket("localhost", port)) {
+      socket
+          .getOutputStream()
+          .write(
+              ("POST /oauth/token HTTP/1.1\r\nHost: "
+                      + host
+                      + "\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: "
+                      + body.length()
+                      + "\r\nConnection: close\r\n\r\n"
+                      + body)
+                  .getBytes(StandardCharsets.US_ASCII));
+      return new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    }
   }
 
   private HttpResponse<String> get(String path) throws IOException {

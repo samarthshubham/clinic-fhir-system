@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.nimbusds.jose.jwk.JWKSet;
 import io.github.samarthshubham.payer.security.Role;
 import io.github.samarthshubham.payer.support.ClientAssertions;
+import io.github.samarthshubham.payer.support.TestAuth;
 import java.net.URI;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -118,6 +119,17 @@ class AuthProfilesTest {
   }
 
   @Test
+  void tokenUrlMustBeConfiguredAsAnAbsoluteUrl() {
+    for (URI tokenUrl : new URI[] {null, URI.create("/oauth/token")}) {
+      assertThatThrownBy(
+              () ->
+                  new AuthProperties("secret", "payer-api", null, null, null, null, null, tokenUrl))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("payer.auth.token-url");
+    }
+  }
+
+  @Test
   void clientWithANonSystemScopeIsRejected() {
     assertThatThrownBy(
             () ->
@@ -130,7 +142,8 @@ class AuthProfilesTest {
                     null,
                     List.of(
                         new AuthProperties.Client(
-                            "clinic-api", "hash", List.of("patient/*.r"), false))))
+                            "clinic-api", "hash", List.of("patient/*.r"), false)),
+                    TestAuth.TOKEN_URL))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("client 'clinic-api' has 'patient/*.r'");
   }

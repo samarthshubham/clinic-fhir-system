@@ -18,7 +18,7 @@ The [Inferno kit catalog](https://inferno.healthit.gov/test-kits/) lists the ava
 Run these commands from the repository root, using a dedicated Compose project with disposable synthetic data:
 
 ```bash
-COMPOSE_PROJECT_NAME=clinic-inferno-demo HAPI_PAYER_REINDEX_EXISTING=false ./dev.sh start
+COMPOSE_PROJECT_NAME=clinic-inferno-demo HAPI_PAYER_REINDEX_EXISTING=false PAYER_TOKEN_URL=http://host.docker.internal:9095/oauth/token ./dev.sh start
 ```
 
 In a second terminal:

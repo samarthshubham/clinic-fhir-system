@@ -25,6 +25,7 @@ payer:
     access-token-ttl: 15m
     refresh-token-ttl: 7d
     client-token-ttl: 5m
+    token-url: ${PAYER_TOKEN_URL:}
   crd:
     payer-name: Praxis Health Plan
     payer-identifiers:

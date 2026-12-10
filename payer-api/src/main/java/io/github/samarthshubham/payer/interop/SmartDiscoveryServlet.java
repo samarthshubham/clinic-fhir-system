@@ -12,14 +12,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 public final class SmartDiscoveryServlet extends HttpServlet {
   private final ObjectMapper mapper;
   private final List<String> scopes;
+  private final String tokenUrl;
 
   public SmartDiscoveryServlet(ObjectMapper mapper, AuthProperties auth) {
     this.mapper = mapper;
+    tokenUrl = auth.tokenUrl().toString();
     scopes =
         Stream.concat(
                 Stream.of(TokenService.MEMBER_SCOPE),
@@ -32,11 +33,6 @@ public final class SmartDiscoveryServlet extends HttpServlet {
   @Override
   protected void doGet(HttpServletRequest request, HttpServletResponse response)
       throws IOException {
-    String tokenUrl =
-        ServletUriComponentsBuilder.fromContextPath(request)
-            .path("/oauth/token")
-            .build()
-            .toUriString();
     response.setContentType("application/json");
     Map<String, Object> configuration = new LinkedHashMap<>();
     configuration.put("token_endpoint", tokenUrl);

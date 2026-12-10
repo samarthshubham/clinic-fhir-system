@@ -55,7 +55,8 @@ class MemberTokenServiceTest {
             properties.users(),
             List.of(
                 new AuthProperties.Client(
-                    client.clientId(), client.clientSecretHash(), client.scopes(), false)));
+                    client.clientId(), client.clientSecretHash(), client.scopes(), false)),
+            TestAuth.TOKEN_URL);
 
     assertError(
         "unauthorized_client",
