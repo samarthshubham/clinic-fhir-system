@@ -109,7 +109,7 @@ The API, clinician-app and patient-app require a login. These accounts live in t
 | `e2e-patient` | `E2ePatient#2026` | `PATIENT` (`e2e-patient-1`) | e2e suite only: its patient is created and deleted by the tests |
 | `e2e-patient-2` | `E2ePatient#2026` | `PATIENT` (`e2e-patient-2`) | e2e suite only: used to check one patient cannot read another |
 
-A packaged jar (`java -jar`) does not use the `dev` profile, so it has no demo users and refuses to start until `CLINIC_JWT_SECRET` (at least 32 bytes) is set; provide real users through `clinic.auth.users`. Production builds of both apps swap the quick-login accounts for an empty list (`fileReplacements`), so the passwords never reach the bundle. For clinic API authentication, see [Clinic authentication](./docs/10-auth.md).
+A packaged jar (`java -jar`) does not use the `dev` profile, so it has no demo users and refuses to start until `CLINIC_JWT_SECRET` (at least 32 bytes) and `CLINIC_ALERTS_WEBHOOK_SECRET` are set; provide real users through `clinic.auth.users`. Production builds of both apps swap the quick-login accounts for an empty list (`fileReplacements`), so the passwords never reach the bundle. For clinic API authentication, see [Clinic authentication](./docs/10-auth.md).
 
 The payer app has its own dev quick-login buttons. **Reviewer** (login
 `reviewer`, role `UM_REVIEWER`) can request documents and decide prior
