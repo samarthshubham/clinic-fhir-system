@@ -132,6 +132,56 @@ class CdsHooksInteropTest {
   }
 
   @Test
+  void discoveryMatchesTheGoldenDocumentAndDeclaresCoverageInfoOnEveryPrimaryHook()
+      throws Exception {
+    assertMatchesGolden(get("/cds-services"), "cds-services-discovery.json");
+
+    JsonNode services = objectMapper.readTree(get("/cds-services").body()).path("services");
+    for (String primary : List.of("order-sign", "appointment-book", "order-dispatch")) {
+      JsonNode service =
+          services.findParents("hook").stream()
+              .filter(candidate -> primary.equals(candidate.path("hook").asText()))
+              .findFirst()
+              .orElseThrow();
+      JsonNode options = service.path("extension").path("davinci-crd.configuration-options");
+      assertThat(options).hasSize(1);
+      JsonNode option = options.get(0);
+      assertThat(option.path("code").asText()).isEqualTo("coverage-info");
+      assertThat(option.path("type").asText()).isEqualTo("boolean");
+      assertThat(option.path("default").asBoolean()).isTrue();
+      for (String field : List.of("name", "description")) {
+        assertThat(option.path(field).isTextual()).isTrue();
+      }
+    }
+  }
+
+  @Test
+  void coverageInfoSetToFalseSuppressesCardsAndSystemActions() throws Exception {
+    givenPayerCoverage("PHP-10005", Coverage.CoverageStatus.ACTIVE, "2025-11-11", null);
+    ObjectNode request = goldenRequest();
+    request
+        .putObject("extension")
+        .putObject("davinci-crd.configuration")
+        .put("coverage-info", false);
+
+    JsonNode response = okJson(post("/cds-services/order-sign-crd", request, clinicApi()));
+
+    assertThat(response.path("cards")).isEmpty();
+    assertThat(response.path("systemActions")).isEmpty();
+  }
+
+  @Test
+  void unknownConfigurationKeysAreIgnored() throws Exception {
+    givenPayerCoverage("PHP-10005", Coverage.CoverageStatus.ACTIVE, "2025-11-11", null);
+    ObjectNode request = goldenRequest();
+    request.putObject("extension").putObject("davinci-crd.configuration").put("qwertyuiop", true);
+
+    assertMatchesGolden(
+        post("/cds-services/order-sign-crd", request, clinicApi()),
+        "order-sign-response-pa-needed.json");
+  }
+
+  @Test
   void orderSignForAnMriAnswersTheGoldenPaNeededResponse() throws Exception {
     givenPayerCoverage("PHP-10005", Coverage.CoverageStatus.ACTIVE, "2025-11-11", null);
 

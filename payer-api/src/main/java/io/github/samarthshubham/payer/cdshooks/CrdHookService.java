@@ -136,6 +136,12 @@ public class CrdHookService {
     Map<String, String> performers =
         hook == CrdHook.ORDER_DISPATCH ? dispatchPerformers(request, parser) : Map.of();
     Coverage coverage = coverage(request, parser);
+    if (!request.coverageInfoEnabled()) {
+      ObjectNode suppressed = objectMapper.createObjectNode();
+      suppressed.putArray("cards");
+      suppressed.putArray("systemActions");
+      return suppressed;
+    }
     LocalDate today = LocalDate.now(clock);
     MemberCoverageCheck check =
         memberCoverageService.check(MemberCoverageService.memberId(coverage), today);

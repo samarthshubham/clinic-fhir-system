@@ -1,0 +1,104 @@
+{
+  "services" : [ {
+    "hook" : "order-sign",
+    "title" : "Praxis Health Plan coverage requirements on order sign",
+    "description" : "Tells whether the signed orders are covered and need prior authorization or documentation, and adds the CRD coverage-information extension to each order.",
+    "id" : "order-sign-crd",
+    "prefetch" : {
+      "patient" : "Patient/{{context.patientId}}",
+      "coverage" : "Coverage?patient={{context.patientId}}&status=active",
+      "practitioner" : "{{context.userId}}"
+    },
+    "extension" : {
+      "davinci-crd.configuration-options" : [ {
+        "code" : "coverage-info",
+        "type" : "boolean",
+        "name" : "Coverage information",
+        "description" : "Return coverage-information cards and system actions. When false, the response has no coverage-information content.",
+        "default" : true
+      } ],
+      "davinci-crd.version" : [ "2.2" ]
+    }
+  }, {
+    "hook" : "order-select",
+    "title" : "Praxis Health Plan coverage requirements on order select",
+    "description" : "Tells early whether the selected orders are covered and need prior authorization, and adds the CRD coverage-information extension to each selected order.",
+    "id" : "order-select-crd",
+    "prefetch" : {
+      "patient" : "Patient/{{context.patientId}}",
+      "coverage" : "Coverage?patient={{context.patientId}}&status=active",
+      "practitioner" : "{{context.userId}}"
+    },
+    "extension" : {
+      "davinci-crd.configuration-options" : [ {
+        "code" : "coverage-info",
+        "type" : "boolean",
+        "name" : "Coverage information",
+        "description" : "Return coverage-information cards and system actions. When false, the response has no coverage-information content.",
+        "default" : true
+      } ],
+      "davinci-crd.version" : [ "2.2" ]
+    }
+  }, {
+    "hook" : "appointment-book",
+    "title" : "Praxis Health Plan coverage requirements on appointment booking",
+    "description" : "Tells whether the booked appointments are covered and need prior authorization or documentation, and adds the CRD coverage-information extension to each appointment.",
+    "id" : "appointment-book-crd",
+    "prefetch" : {
+      "patient" : "Patient/{{context.patientId}}",
+      "coverage" : "Coverage?patient={{context.patientId}}&status=active",
+      "practitioner" : "{{context.userId}}"
+    },
+    "extension" : {
+      "davinci-crd.configuration-options" : [ {
+        "code" : "coverage-info",
+        "type" : "boolean",
+        "name" : "Coverage information",
+        "description" : "Return coverage-information cards and system actions. When false, the response has no coverage-information content.",
+        "default" : true
+      } ],
+      "davinci-crd.version" : [ "2.2" ]
+    }
+  }, {
+    "hook" : "encounter-start",
+    "title" : "Praxis Health Plan coverage requirements on encounter start",
+    "description" : "Tells whether the starting encounter is covered and needs prior authorization, and adds the CRD coverage-information extension to the encounter.",
+    "id" : "encounter-start-crd",
+    "prefetch" : {
+      "patient" : "Patient/{{context.patientId}}",
+      "coverage" : "Coverage?patient={{context.patientId}}&status=active",
+      "practitioner" : "{{context.userId}}",
+      "encounter" : "Encounter/{{context.encounterId}}"
+    },
+    "extension" : {
+      "davinci-crd.configuration-options" : [ {
+        "code" : "coverage-info",
+        "type" : "boolean",
+        "name" : "Coverage information",
+        "description" : "Return coverage-information cards and system actions. When false, the response has no coverage-information content.",
+        "default" : true
+      } ],
+      "davinci-crd.version" : [ "2.2" ]
+    }
+  }, {
+    "hook" : "order-dispatch",
+    "title" : "Praxis Health Plan coverage requirements on order dispatch",
+    "description" : "Tells the performer whether the dispatched orders are covered and need prior authorization or documentation, and adds the CRD coverage-information extension to each order.",
+    "id" : "order-dispatch-crd",
+    "prefetch" : {
+      "patient" : "Patient/{{context.patientId}}",
+      "coverage" : "Coverage?patient={{context.patientId}}&status=active",
+      "dispatchedOrders" : "ServiceRequest?_id={{context.dispatchedOrders.ServiceRequest.id}}"
+    },
+    "extension" : {
+      "davinci-crd.configuration-options" : [ {
+        "code" : "coverage-info",
+        "type" : "boolean",
+        "name" : "Coverage information",
+        "description" : "Return coverage-information cards and system actions. When false, the response has no coverage-information content.",
+        "default" : true
+      } ],
+      "davinci-crd.version" : [ "2.2" ]
+    }
+  } ]
+}
