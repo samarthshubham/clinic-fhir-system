@@ -1138,9 +1138,9 @@ describe('DTR questionnaires', () => {
       }),
     );
 
-    await expect(apiClient.questionnairePackage('t', order)).resolves.toEqual([
-      PSG,
-    ]);
+    await expect(
+      apiClient.questionnairePackage('t', order, 'PHP-10002'),
+    ).resolves.toEqual([PSG]);
 
     const [{ url, init }] = calls();
     expect(url).toBe(`${PAYER_API}/fhir/Questionnaire/$questionnaire-package`);
@@ -1149,6 +1149,12 @@ describe('DTR questionnaires', () => {
       'Bearer t',
     );
     const body = JSON.parse(init?.body as string);
+    expect(body.parameter[0].resource.identifier).toEqual([
+      {
+        system: 'http://praxishealthplan.example/fhir/identifier/member-id',
+        value: 'PHP-10002',
+      },
+    ]);
     expect(body.parameter[1].resource.code.coding).toEqual([order]);
   });
 
@@ -1157,17 +1163,17 @@ describe('DTR questionnaires', () => {
       jsonResponse({ resourceType: 'Parameters' }),
     );
 
-    await expect(apiClient.questionnairePackage('t', order)).resolves.toEqual(
-      [],
-    );
+    await expect(
+      apiClient.questionnairePackage('t', order, 'PHP-10002'),
+    ).resolves.toEqual([]);
   });
 
   it('fails with the status and body when payer-api rejects the request', async () => {
     fetchMock.mockResolvedValueOnce(textResponse('forbidden', 403));
 
-    await expect(apiClient.questionnairePackage('t', order)).rejects.toThrow(
-      '$questionnaire-package failed [403]: forbidden',
-    );
+    await expect(
+      apiClient.questionnairePackage('t', order, 'PHP-10002'),
+    ).rejects.toThrow('$questionnaire-package failed [403]: forbidden');
   });
 });
 

@@ -77,7 +77,9 @@ function response(
         repeats: item.repeats ?? false,
         readOnly: item.readOnly ?? false,
         options:
-          item.answerOption ?? valueSets.get(item.answerValueSet ?? '') ?? [],
+          item.answerOption ??
+          valueSets.get(item.answerValueSet?.split('|')[0] ?? '') ??
+          [],
         enableWhen: (item.enableWhen ?? []).map(
           ({ question, operator, answerBoolean }) => ({
             question,

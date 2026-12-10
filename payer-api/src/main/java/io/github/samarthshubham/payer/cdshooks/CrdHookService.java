@@ -9,9 +9,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.samarthshubham.payer.config.CrdProperties;
-import io.github.samarthshubham.payer.mapper.MemberMapper;
 import io.github.samarthshubham.payer.mapper.PageMapper;
 import io.github.samarthshubham.payer.service.AuditEventService;
+import io.github.samarthshubham.payer.service.CoverageAssertionService;
 import io.github.samarthshubham.payer.service.MemberCoverageCheck;
 import io.github.samarthshubham.payer.service.MemberCoverageService;
 import io.github.samarthshubham.payer.service.OrderPriority;
@@ -26,6 +26,7 @@ import java.util.Map;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Encounter;
@@ -47,6 +48,7 @@ public class CrdHookService {
   private final MemberCoverageService memberCoverageService;
   private final CoverageDecisions coverageDecisions;
   private final AuditEventService auditEventService;
+  private final CoverageAssertionService coverageAssertions;
   private final CrdProperties crdProperties;
   private final MeterRegistry meterRegistry;
   private final Clock clock;
@@ -58,6 +60,7 @@ public class CrdHookService {
       MemberCoverageService memberCoverageService,
       CoverageDecisions coverageDecisions,
       AuditEventService auditEventService,
+      CoverageAssertionService coverageAssertions,
       CrdProperties crdProperties,
       MeterRegistry meterRegistry,
       Clock clock) {
@@ -67,6 +70,7 @@ public class CrdHookService {
     this.memberCoverageService = memberCoverageService;
     this.coverageDecisions = coverageDecisions;
     this.auditEventService = auditEventService;
+    this.coverageAssertions = coverageAssertions;
     this.crdProperties = crdProperties;
     this.meterRegistry = meterRegistry;
     this.clock = clock;
@@ -133,7 +137,8 @@ public class CrdHookService {
         hook == CrdHook.ORDER_DISPATCH ? dispatchPerformers(request, parser) : Map.of();
     Coverage coverage = coverage(request, parser);
     LocalDate today = LocalDate.now(clock);
-    MemberCoverageCheck check = memberCoverageService.check(memberId(coverage), today);
+    MemberCoverageCheck check =
+        memberCoverageService.check(MemberCoverageService.memberId(coverage), today);
     if (check.payerCoverageId() != null) {
       payerReferences.add("Coverage/" + check.payerCoverageId());
     }
@@ -146,6 +151,17 @@ public class CrdHookService {
       CoverageDecision decision = decide(hook, target, check);
       String targetReference = target.fhirType() + "/" + target.getIdElement().getIdPart();
       String assertionId = CoverageDecisions.stableId(request.hookInstance(), targetReference);
+      if (decision.documentationNeeded()) {
+        coverageAssertions.record(
+            new CoverageAssertionService.DocumentationAssertion(
+                assertionId,
+                request.hookInstance(),
+                MemberCoverageService.memberId(coverage),
+                check.payerCoverageId(),
+                crdProperties.payerName(),
+                serviceCode(target),
+                decision.questionnaire()));
+      }
       DomainResource updated = target.copy();
       updated
           .getExtension()
@@ -170,11 +186,15 @@ public class CrdHookService {
   private CoverageDecision decide(CrdHook hook, DomainResource target, MemberCoverageCheck check) {
     return switch (target) {
       case ServiceRequest order -> coverageDecisions.decide(hook, order, check);
-      case Appointment appointment ->
-          coverageDecisions.decide(
-              hook, appointment.getServiceTypeFirstRep(), OrderPriority.ROUTINE, check);
-      case Encounter encounter ->
-          coverageDecisions.decide(hook, encounter.getTypeFirstRep(), OrderPriority.ROUTINE, check);
+      default -> coverageDecisions.decide(hook, serviceCode(target), OrderPriority.ROUTINE, check);
+    };
+  }
+
+  private static CodeableConcept serviceCode(DomainResource target) {
+    return switch (target) {
+      case ServiceRequest order -> order.getCode();
+      case Appointment appointment -> appointment.getServiceTypeFirstRep();
+      case Encounter encounter -> encounter.getTypeFirstRep();
       default -> throw new IllegalStateException("No coverage decision for " + target.fhirType());
     };
   }
@@ -326,14 +346,6 @@ public class CrdHookService {
         .filter(Reference::hasIdentifier)
         .map(Reference::getIdentifier)
         .toList();
-  }
-
-  private static String memberId(Coverage coverage) {
-    return coverage.getIdentifier().stream()
-        .filter(identifier -> MemberMapper.MEMBER_ID_SYSTEM.equals(identifier.getSystem()))
-        .map(Identifier::getValue)
-        .findFirst()
-        .orElse(coverage.getSubscriberId());
   }
 
   private ObjectNode systemAction(DomainResource resource, IParser parser) {

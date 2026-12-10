@@ -30,8 +30,11 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.hl7.fhir.r4.model.AuditEvent;
 import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.CoverageEligibilityResponse;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -604,6 +607,42 @@ class CdsHooksInteropTest {
                           assertThat(event.getEntity())
                               .extracting(entity -> entity.getWhat().getReference())
                               .contains("Coverage/payer-coverage");
+                        }));
+  }
+
+  @Test
+  void documentationNeededAssertionIsKeptForTheDtrContext() throws Exception {
+    givenPayerCoverage("PHP-10005", Coverage.CoverageStatus.ACTIVE, "2025-11-11", null);
+    ObjectNode request = goldenRequest();
+    request.put("hookInstance", "dtr-context-instance");
+
+    JsonNode response = okJson(post("/cds-services/order-sign-crd", request, clinicApi()));
+
+    Matcher assertionMatch =
+        Pattern.compile("\"coverage-assertion-id\",\"valueString\":\"([^\"]+)\"")
+            .matcher(response.toString());
+    assertThat(assertionMatch.find()).isTrue();
+    String assertionId = assertionMatch.group(1);
+    await()
+        .atMost(Duration.ofSeconds(5))
+        .untilAsserted(
+            () ->
+                assertThat(PAYER_HAPI.created(CoverageEligibilityResponse.class))
+                    .anySatisfy(
+                        assertion -> {
+                          assertThat(assertion.getIdentifierFirstRep().getValue())
+                              .isEqualTo(assertionId);
+                          assertThat(assertion.getPatient().getIdentifier().getValue())
+                              .isEqualTo("PHP-10005");
+                          assertThat(assertion.getInsuranceFirstRep().getCoverage().getReference())
+                              .isEqualTo("Coverage/payer-coverage");
+                          assertThat(
+                                  assertion
+                                      .getInsuranceFirstRep()
+                                      .getItemFirstRep()
+                                      .getAuthorizationUrl())
+                              .isEqualTo(
+                                  "http://praxishealthplan.example/fhir/Questionnaire/mri-lumbar-spine");
                         }));
   }
 

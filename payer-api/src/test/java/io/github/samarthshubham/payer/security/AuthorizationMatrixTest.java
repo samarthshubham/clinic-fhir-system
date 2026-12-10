@@ -25,6 +25,8 @@ import io.github.samarthshubham.payer.service.ClaimInquiryService;
 import io.github.samarthshubham.payer.service.ClaimSubmitService;
 import io.github.samarthshubham.payer.service.ClientCredentialsService;
 import io.github.samarthshubham.payer.service.DirectoryService;
+import io.github.samarthshubham.payer.service.MemberCoverageCheck;
+import io.github.samarthshubham.payer.service.MemberCoverageService;
 import io.github.samarthshubham.payer.service.MemberService;
 import io.github.samarthshubham.payer.service.PriorAuthMetricsService;
 import io.github.samarthshubham.payer.service.PriorAuthQueueService;
@@ -104,6 +106,15 @@ class AuthorizationMatrixTest {
           "code":{"coding":[{"system":"http://loinc.org","code":"58410-2"}]}}}]}
       """;
 
+  private static final String QUESTIONNAIRE_ERROR_REPORT =
+      """
+      {"resourceType":"Parameters","parameter":[
+        {"name":"questionnaire",
+          "valueCanonical":"http://praxishealthplan.example/fhir/Questionnaire/polysomnography"},
+        {"name":"operationOutcome","resource":{"resourceType":"OperationOutcome",
+          "issue":[{"severity":"error","code":"processing"}]}}]}
+      """;
+
   private static final List<Endpoint> ENDPOINTS =
       List.of(
           json(
@@ -155,6 +166,11 @@ class AuthorizationMatrixTest {
               "/fhir/Questionnaire/$questionnaire-package",
               QUESTIONNAIRE_PACKAGE_FOR_A_CBC,
               EnumSet.of(CLINIC_API, SYSTEM_READER)),
+          fhir(
+              "POST",
+              "/fhir/Questionnaire/$log-questionnaire-errors",
+              QUESTIONNAIRE_ERROR_REPORT,
+              EnumSet.of(CLINIC_API, SYSTEM_READER)),
           fhir("GET", "/fhir/Group", null, EnumSet.of(CLINIC_API)),
           fhir("GET", GROUP, null, EnumSet.of(CLINIC_API)),
           fhir("GET", GROUP + "/$export", null, EnumSet.of(CLINIC_API)),
@@ -204,6 +220,7 @@ class AuthorizationMatrixTest {
   @MockitoBean private ClaimSubmitService claimSubmitService;
   @MockitoBean private ClaimInquiryService claimInquiryService;
   @MockitoBean private ProviderBulkExport providerExport;
+  @MockitoBean private MemberCoverageService memberCoverageService;
 
   private static List<Resource> memberRecords(String id) {
     Reference patient = new Reference("Patient/" + id);
@@ -231,6 +248,8 @@ class AuthorizationMatrixTest {
     when(claimSubmitService.submit(any(), any()))
         .thenReturn(new Bundle().setType(Bundle.BundleType.COLLECTION));
     when(claimInquiryService.inquire(any(), any())).thenReturn(new Parameters());
+    when(memberCoverageService.check(any(), any()))
+        .thenReturn(new MemberCoverageCheck(MemberCoverageCheck.Status.ACTIVE, "c1"));
     when(priorAuthQueueService.pended()).thenReturn(new PageResponse<>(List.of(), 0));
     PriorAuthReviewResponse review =
         new PriorAuthReviewResponse(

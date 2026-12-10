@@ -1,6 +1,7 @@
 package io.github.samarthshubham.payer.interop;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import ca.uhn.fhir.context.FhirContext;
@@ -61,6 +62,27 @@ class FhirMetadataInteropTest {
     fetchMetadata();
 
     assertThat(implementationGuides(fetchMetadata())).containsExactlyElementsOf(SUPPORTED_IGS);
+  }
+
+  @Test
+  void questionnaireOperationsAreAdvertisedWithTheirDtrDefinitions() {
+    CapabilityStatement.CapabilityStatementRestResourceComponent questionnaire =
+        fetchMetadata().getRestFirstRep().getResource().stream()
+            .filter(resource -> resource.getType().equals("Questionnaire"))
+            .findFirst()
+            .orElseThrow();
+
+    assertThat(questionnaire.getOperation())
+        .extracting(
+            CapabilityStatement.CapabilityStatementRestResourceOperationComponent::getName,
+            CapabilityStatement.CapabilityStatementRestResourceOperationComponent::getDefinition)
+        .contains(
+            tuple(
+                "questionnaire-package",
+                "http://hl7.org/fhir/us/davinci-dtr/OperationDefinition/questionnaire-package"),
+            tuple(
+                "log-questionnaire-errors",
+                "http://hl7.org/fhir/us/davinci-dtr/OperationDefinition/log-questionnaire-errors"));
   }
 
   @Test

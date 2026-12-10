@@ -120,4 +120,10 @@ public class RestfulServerConfig {
     return new OperationScope(
         QuestionnairePackageProvider.OPERATION, "Questionnaire", SmartPermission.READ, true);
   }
+
+  @Bean
+  public OperationScope logQuestionnaireErrorsScope() {
+    return new OperationScope(
+        QuestionnairePackageProvider.LOG_ERRORS, "Questionnaire", SmartPermission.READ, true);
+  }
 }
