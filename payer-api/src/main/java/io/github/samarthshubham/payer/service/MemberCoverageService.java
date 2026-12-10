@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Period;
 import org.springframework.stereotype.Service;
 
@@ -47,6 +48,14 @@ public class MemberCoverageService {
             () ->
                 new MemberCoverageCheck(
                     MemberCoverageCheck.Status.NO_ACTIVE_COVERAGE, id(coverages.get(0))));
+  }
+
+  public static String memberId(Coverage coverage) {
+    return coverage.getIdentifier().stream()
+        .filter(identifier -> MemberMapper.MEMBER_ID_SYSTEM.equals(identifier.getSystem()))
+        .map(Identifier::getValue)
+        .findFirst()
+        .orElse(coverage.getSubscriberId());
   }
 
   private static boolean covers(Period period, LocalDate on) {

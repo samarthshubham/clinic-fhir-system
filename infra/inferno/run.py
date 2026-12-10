@@ -27,12 +27,14 @@ SUITES = {
 }
 
 
-def request(url, data=None, method=None, form=False):
+def request(url, data=None, method=None, form=False, token=None):
     if data is not None:
         data = urlencode(data).encode() if form else json.dumps(data).encode()
-    content_type = "application/x-www-form-urlencoded" if form else "application/json"
+    headers = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     try:
-        with urlopen(Request(url, data, {"Content-Type": content_type}, method=method), timeout=30) as response:
+        with urlopen(Request(url, data, headers, method=method), timeout=30) as response:
             body = response.read()
     except HTTPError as error:
         raise RuntimeError(f"Inferno or payer API returned HTTP {error.code}") from None
@@ -62,6 +64,24 @@ def payer_token(client="clinic-api", **grant):
 def credentials(scope, client="clinic-api"):
     token = payer_token(client, grant_type="client_credentials", scope=scope)
     return json.dumps({"access_token": token["access_token"]})
+
+
+def crd_documentation_context():
+    """Signs the golden MRI order through CRD and returns its coverage assertion id and Coverage."""
+    order_sign = fixture("crd/order-sign-request.json")
+    token = payer_token(grant_type="client_credentials", scope="system/Coverage.r")["access_token"]
+    cards = request(f"{LOCAL_PAYER}/cds-services/order-sign-crd", order_sign, token=token)
+    information = next(
+        extension
+        for action in cards["systemActions"]
+        for extension in action["resource"].get("extension", [])
+        if extension["url"].endswith("/ext-coverage-information")
+    )
+    assertion_id = next(
+        part["valueString"] for part in information["extension"] if part["url"] == "coverage-assertion-id"
+    )
+    coverage = order_sign["prefetch"]["coverage"]["entry"][0]["resource"]
+    return assertion_id, coverage
 
 
 def directory_ids(resource_type, profile):
@@ -104,13 +124,21 @@ def runs(kit):
             }
             package = fixture("dtr/questionnaire-package-input.json")
             parameters = {item["name"]: item for item in package["parameter"]}
+            questionnaires = [
+                {"name": "questionnaire", "valueCanonical": fixture(f"terminology/questionnaires/questionnaire-{form}.json")["url"]}
+                for form in ("continuous-glucose-monitor", "echocardiogram", "mri-lumbar-spine", "polysomnography")
+            ]
+            assertion_id, crd_coverage = crd_documentation_context()
             requests = [
-                {**package, "parameter": [parameters["coverage"], selection]}
-                for selection in (
-                    parameters["questionnaire"],
-                    parameters["order"],
-                    {"name": "context", "valueString": "cgm-documentation-context"},
-                )
+                {**package, "parameter": [parameters["coverage"], *questionnaires]},
+                {**package, "parameter": [parameters["coverage"], parameters["order"]]},
+                {
+                    **package,
+                    "parameter": [
+                        {"name": "coverage", "resource": crd_coverage},
+                        {"name": "context", "valueString": assertion_id},
+                    ],
+                },
             ]
             unknown = fixture("dtr/questionnaire-package-input.json")
             unknown["parameter"][0]["resource"]["identifier"][0]["value"] = "PHP-00000"

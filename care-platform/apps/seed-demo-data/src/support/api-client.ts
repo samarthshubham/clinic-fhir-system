@@ -509,6 +509,7 @@ class ApiClient {
   async questionnairePackage(
     token: string,
     order: OrderCode,
+    memberId: string,
   ): Promise<string[]> {
     const url = `${PAYER_API}/fhir/Questionnaire/$questionnaire-package`;
     const response = await this.fetchWithRetry(url, {
@@ -526,6 +527,13 @@ class ApiClient {
             resource: {
               resourceType: 'Coverage',
               id: 'seed-dtr-check',
+              identifier: [
+                {
+                  system:
+                    'http://praxishealthplan.example/fhir/identifier/member-id',
+                  value: memberId,
+                },
+              ],
               status: 'active',
               beneficiary: { reference: 'Patient/seed-dtr-check' },
               payor: [{ display: 'Praxis Health Plan' }],

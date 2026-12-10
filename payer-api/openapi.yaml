@@ -349,9 +349,10 @@ paths:
       tags: [DTR]
       summary: Retrieve DTR questionnaire packages
       description:
-        Requires a system token with system/Questionnaire.r. Supply Coverage and at least one order or questionnaire
-        canonical. changedsince filters unchanged packages. The packagebundle parameters carry the forms, response shells
-        and dependencies.
+        Requires a system token with system/Questionnaire.r. Supply Coverage and at least one order, questionnaire
+        canonical or context. A context is a CRD coverage-assertion-id. changedsince filters unchanged packages. The
+        packagebundle parameters carry the forms, response shells and dependencies. An unknown member id or context id
+        returns 422 with an OperationOutcome.
       security: [{ SystemBearer: [] }]
       requestBody:
         required: true
@@ -367,9 +368,39 @@ paths:
         "400": { $ref: "#/components/responses/FhirBadRequest" }
         "401": { $ref: "#/components/responses/FhirUnauthorized" }
         "403": { $ref: "#/components/responses/FhirForbidden" }
+        "422":
+          description: The Coverage member id or the context id is unknown to the payer
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/OperationOutcome" }
       externalDocs:
         description: DTR 2.2.0
         url: https://hl7.org/fhir/us/davinci-dtr/2.2.0/en/OperationDefinition-questionnaire-package.html
+  /fhir/Questionnaire/$log-questionnaire-errors:
+    post:
+      tags: [DTR]
+      summary: Report errors found in a DTR Questionnaire
+      description:
+        Requires a system token with system/Questionnaire.r. Send the questionnaire canonical and an operationOutcome
+        with the issues. The payer logs the Questionnaire, issue codes and expression paths, not the diagnostics text.
+      security: [{ SystemBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema: { $ref: "#/components/schemas/Parameters" }
+      responses:
+        "200":
+          description: Informational OperationOutcome with the number of issues received
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/OperationOutcome" }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+      externalDocs:
+        description: DTR 2.2.0
+        url: https://hl7.org/fhir/us/davinci-dtr/2.2.0/en/OperationDefinition-log-questionnaire-errors.html
   /fhir/Claim/$submit:
     post:
       tags: [Prior authorization]

@@ -11,14 +11,19 @@ import ca.uhn.fhir.rest.client.api.ServerValidationModeEnum;
 import ca.uhn.fhir.rest.client.interceptor.BearerTokenAuthInterceptor;
 import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
+import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
+import io.github.samarthshubham.payer.service.CoverageAssertionService;
 import io.github.samarthshubham.payer.service.TokenService;
 import io.github.samarthshubham.payer.support.FhirClientStub;
 import io.github.samarthshubham.payer.support.TestAuth;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CanonicalType;
 import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.CoverageEligibilityResponse;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Library;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
@@ -37,6 +42,8 @@ class QuestionnairePackageInteropTest {
 
   private static final String CGM =
       "http://praxishealthplan.example/fhir/Questionnaire/continuous-glucose-monitor";
+  private static final String MEMBER_ID_SYSTEM =
+      "http://praxishealthplan.example/fhir/identifier/member-id";
   private static final FhirClientStub PAYER_HAPI = new FhirClientStub();
 
   @TestBean private IGenericClient fhirClient;
@@ -59,6 +66,9 @@ class QuestionnairePackageInteropTest {
 
   @BeforeEach
   void storeTheCgmPackageInThePayerHapi() {
+    Coverage payerCoverage = coverage();
+    payerCoverage.setId("payer-coverage-ramon-castillo");
+    PAYER_HAPI.givenSearchResult(Coverage.class, FhirClientStub.bundleOf(payerCoverage));
     PAYER_HAPI.givenSearchResult(
         Questionnaire.class,
         FhirClientStub.bundleOf(
@@ -126,18 +136,98 @@ class QuestionnairePackageInteropTest {
 
     assertThatThrownBy(() -> questionnairePackage(input))
         .isInstanceOf(InvalidRequestException.class)
-        .hasMessageContaining("at least one order or questionnaire");
+        .hasMessageContaining("at least one order, questionnaire or context");
   }
 
   @Test
-  void requestWithOnlyAContextIsABadRequest() {
+  void contextOnlyRequestGetsThePackageOfItsCoverageAssertion() {
+    CoverageEligibilityResponse assertion = new CoverageEligibilityResponse();
+    assertion
+        .addIdentifier()
+        .setSystem(CoverageAssertionService.ASSERTION_SYSTEM)
+        .setValue("assertion-cgm-1");
+    assertion
+        .getPatient()
+        .setIdentifier(new Identifier().setSystem(MEMBER_ID_SYSTEM).setValue("PHP-10002"));
+    assertion.addInsurance().addItem().setAuthorizationUrl(CGM);
+    PAYER_HAPI.givenSearchResult(
+        CoverageEligibilityResponse.class, FhirClientStub.bundleOf(assertion));
     Parameters input = new Parameters();
     input.addParameter().setName("coverage").setResource(coverage());
-    input.addParameter().setName("context").setValue(new StringType("QuestionnaireResponse/qr-1"));
+    input.addParameter().setName("context").setValue(new StringType("assertion-cgm-1"));
+
+    Parameters output = questionnairePackage(input);
+
+    assertThat(output.getParameter())
+        .extracting(Parameters.ParametersParameterComponent::getName)
+        .containsExactly("packagebundle");
+    assertThat(PAYER_HAPI.lastSearchCriteria(Questionnaire.class)).contains("url=" + CGM);
+  }
+
+  @Test
+  void unknownMemberIsUnprocessableWithAnOperationOutcome() {
+    Parameters input = fixture(Parameters.class, "dtr/questionnaire-package-input.json");
+    Coverage coverage = (Coverage) input.getParameter("coverage").getResource();
+    coverage.getIdentifierFirstRep().setValue("PHP-00000");
+    coverage.setSubscriberId("PHP-00000");
+    PAYER_HAPI.givenSearchResult(Coverage.class, new Bundle());
 
     assertThatThrownBy(() -> questionnairePackage(input))
-        .isInstanceOf(InvalidRequestException.class)
-        .hasMessageContaining("by context is not supported");
+        .isInstanceOfSatisfying(
+            UnprocessableEntityException.class,
+            e ->
+                assertThat(((OperationOutcome) e.getOperationOutcome()).getIssueFirstRep())
+                    .extracting(OperationOutcome.OperationOutcomeIssueComponent::getCode)
+                    .isEqualTo(OperationOutcome.IssueType.NOTFOUND));
+  }
+
+  @Test
+  void questionnaireErrorReportIsAcknowledged() {
+    OperationOutcome result = logQuestionnaireErrors(clinicApi, questionnaireErrorReport(true));
+
+    assertThat(result.getIssueFirstRep().getSeverity())
+        .isEqualTo(OperationOutcome.IssueSeverity.INFORMATION);
+    assertThat(result.getIssueFirstRep().getDiagnostics()).contains("1 issue(s)").contains(CGM);
+  }
+
+  @Test
+  void questionnaireErrorReportWithoutAnOperationOutcomeIsABadRequest() {
+    assertThatThrownBy(() -> logQuestionnaireErrors(clinicApi, questionnaireErrorReport(false)))
+        .isInstanceOf(InvalidRequestException.class);
+  }
+
+  @Test
+  void memberTokenCannotReportQuestionnaireErrors() {
+    IGenericClient member =
+        withToken(tokenService.issueMemberToken(TestAuth.CLIENT_ID, "someone-else").accessToken());
+
+    assertThatThrownBy(() -> logQuestionnaireErrors(member, questionnaireErrorReport(true)))
+        .isInstanceOf(ForbiddenOperationException.class);
+  }
+
+  private static Parameters questionnaireErrorReport(boolean withOutcome) {
+    Parameters report = new Parameters();
+    report.addParameter().setName("questionnaire").setValue(new CanonicalType(CGM));
+    if (withOutcome) {
+      OperationOutcome outcome = new OperationOutcome();
+      outcome
+          .addIssue()
+          .setSeverity(OperationOutcome.IssueSeverity.ERROR)
+          .setCode(OperationOutcome.IssueType.PROCESSING)
+          .setDiagnostics("Unable to evaluate a Questionnaire expression.");
+      report.addParameter().setName("operationOutcome").setResource(outcome);
+    }
+    return report;
+  }
+
+  private static OperationOutcome logQuestionnaireErrors(IGenericClient client, Parameters report) {
+    return client
+        .operation()
+        .onType(Questionnaire.class)
+        .named(QuestionnairePackageProvider.LOG_ERRORS)
+        .withParameters(report)
+        .returnResourceType(OperationOutcome.class)
+        .execute();
   }
 
   @Test

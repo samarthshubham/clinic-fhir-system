@@ -1,6 +1,6 @@
 {
   "resourceType": "QuestionnaireResponse",
-  "questionnaire": "http://praxishealthplan.example/fhir/Questionnaire/mri-lumbar-spine",
+  "questionnaire": "http://praxishealthplan.example/fhir/Questionnaire/mri-lumbar-spine|1.0.0",
   "status": "in-progress",
   "subject": {
     "reference": "Patient/seed-sandra-okafor"

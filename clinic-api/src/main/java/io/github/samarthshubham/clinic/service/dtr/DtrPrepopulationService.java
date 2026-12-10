@@ -73,7 +73,7 @@ public class DtrPrepopulationService {
     evaluation.addVariables(questionnaire, scope, null);
 
     QuestionnaireResponse response = new QuestionnaireResponse();
-    response.setQuestionnaire(questionnaire.getUrl());
+    response.setQuestionnaire(DocumentationMapper.canonical(questionnaire));
     response.setStatus(QuestionnaireResponse.QuestionnaireResponseStatus.INPROGRESS);
     response.setSubject(new Reference("Patient/" + patient.getIdPart()));
     response.setItem(evaluation.items(questionnaire.getItem(), scope));

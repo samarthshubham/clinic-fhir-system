@@ -72,7 +72,7 @@ clinic-api derives the member ID from the signed-in patient's chart coverage for
 
 - Anything without a rule is denied: 403 with an `OperationOutcome` (NFR-SEC-1).
 - Compartment checks are HAPI's. A member reading `Patient/B` or a `Claim` whose patient is B gets 403, including resources inside search results and the top-level resources of an operation response (NFR-SEC-2).
-- HAPI does not check resources nested deeper in an operation response, such as the Bundles inside the `Parameters` that `$questionnaire-package` returns. An operation whose response nests resources is declared `systemOnly`, so member tokens get 403 for it. `$questionnaire-package` (`system/Questionnaire.r`), `Claim/$submit` (`system/Claim.c`) and `Claim/$inquire` (`system/Claim.r`) are such operations: clinic-api calls them with its system token.
+- HAPI does not check resources nested deeper in an operation response, such as the Bundles inside the `Parameters` that `$questionnaire-package` returns. An operation whose response nests resources is declared `systemOnly`, so member tokens get 403 for it. `$questionnaire-package` and `$log-questionnaire-errors` (`system/Questionnaire.r`), `Claim/$submit` (`system/Claim.c`) and `Claim/$inquire` (`system/Claim.r`) are such operations: clinic-api calls them with its system token.
 - `patient/` scopes count only with a `patient` claim, and `system/` scopes only without one.
 - Batch and transaction Bundles get no rules and are denied, because the per-request `r`/`s`/`u` gating can't see the entries inside a Bundle.
 - SMART scopes say nothing about operations, so an operation needs an `OperationScope` naming the resource type and permission it requires. Operations without one are denied, so a new operation is closed until its story opens it.
@@ -142,7 +142,7 @@ the payer rechecks the consent at every poll and download.
 | `ScopeInterceptorInteropTest` | over real HTTP: a wrong scope gets 403, member A reading member B gets 403, 401s are `OperationOutcome`s, metadata advertises SMART |
 | `CdsHooksInteropTest` | public discovery; hook calls without a token (401), without `system/Coverage.r` or with a member token (403), as `OperationOutcome`s |
 | `AuthorizationMatrixTest` | every JSON endpoint and interop operation × anonymous, both staff roles, clinic-api, a system reader and two members |
-| `QuestionnairePackageInteropTest` | `$questionnaire-package` over real HTTP: the golden package for clinic-api, 400s for bad input, 403 for a member token |
+| `QuestionnairePackageInteropTest` | `$questionnaire-package` and `$log-questionnaire-errors` over real HTTP: the golden package for clinic-api, a context-only request, 422 for an unknown member, 400s for bad input, 403 for a member token |
 | `PayerToPayerInteropTest`, `MemberMatchServiceTest` | `Patient/$member-match` over real HTTP: the golden match for the registered partner, 422 without consent or with a consent that cannot be complied with, 403 for clinic-api and member tokens; the export holds only consented members and drops restricted resources under a `#regular` consent |
 | `ClaimSubmitInteropTest` | `Claim/$submit` over real HTTP: the golden PAS responses for clinic-api, idempotent resubmits, 422 `OperationOutcome` for an invalid bundle, 403 for a member token |
 

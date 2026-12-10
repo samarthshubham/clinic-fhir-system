@@ -93,7 +93,7 @@ clinic-api/         Spring Boot backend (Maven)
 payer-api/          Payer Spring Boot service (Maven, port 9095), client of the payer HAPI :8081
   src/main/java/io/github/samarthshubham/payer/
     interop/        PayerFhirServer (HAPI RestfulServer at /fhir), ImplementationGuideCapabilityInterceptor,
-                    QuestionnairePackageProvider (DTR Questionnaire/$questionnaire-package, system tokens only),
+                    QuestionnairePackageProvider (DTR Questionnaire/$questionnaire-package with CRD assertion context ids, $log-questionnaire-errors; system tokens only),
                     ClaimSubmitProvider (PAS Claim/$submit, system/Claim.c, system tokens only; docs/11 §3 "PAS"),
                     ProviderAccessProvider (PDex/ATR Group and asynchronous HAPI bulk export, registered provider clients),
                     PayerToPayerProvider (HRex Patient/$member-match with consent, consented Patient/$export; registered partner payers),

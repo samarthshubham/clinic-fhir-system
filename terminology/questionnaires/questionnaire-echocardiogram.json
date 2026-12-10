@@ -42,10 +42,30 @@
     },
     {
       "url": "http://hl7.org/fhir/StructureDefinition/cqf-library",
-      "valueCanonical": "http://praxishealthplan.example/fhir/Library/echocardiogram-prepopulation"
+      "valueCanonical": "http://praxishealthplan.example/fhir/Library/echocardiogram-prepopulation|1.0.0"
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+      "valueCoding": {
+        "system": "http://hl7.org/fhir/version-algorithm",
+        "code": "semver"
+      }
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-performerType",
+      "valueCode": "Practitioner"
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-entryMode",
+      "valueCode": "random"
+    },
+    {
+      "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/request-specific",
+      "valueBoolean": true
     }
   ],
   "url": "http://praxishealthplan.example/fhir/Questionnaire/echocardiogram",
+  "version": "1.0.0",
   "name": "Echocardiogram",
   "title": "Echocardiogram documentation",
   "status": "active",
@@ -55,6 +75,9 @@
   "date": "2026-11-01",
   "publisher": "Praxis Health Plan",
   "description": "Documentation Praxis Health Plan needs to review prior authorization for an echocardiogram.",
+  "effectivePeriod": {
+    "start": "2026-11-01"
+  },
   "item": [
     {
       "linkId": "instructions",
@@ -66,7 +89,7 @@
       "text": "Indication for the echocardiogram",
       "type": "open-choice",
       "required": true,
-      "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/echocardiogram-indications"
+      "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/echocardiogram-indications|1.0.0"
     },
     {
       "linkId": "symptoms-new-or-worse",

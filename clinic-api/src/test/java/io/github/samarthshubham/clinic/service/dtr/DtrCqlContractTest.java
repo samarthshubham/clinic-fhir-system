@@ -53,7 +53,7 @@ class DtrCqlContractTest {
         DtrFixtures.parse(Library.class, "terminology/libraries/library-" + form + ".json");
     assertThat(questionnaire.getExtensionsByUrl(DtrCqlEvaluator.CQF_LIBRARY))
         .extracting(extension -> ((CanonicalType) extension.getValue()).getValue())
-        .containsExactly(library.getUrl());
+        .containsExactly(library.getUrl() + "|" + library.getVersion());
     List<String> statements = statements(library);
     assertThat(cqlIdentifiers(questionnaire.getItem())).isSubsetOf(statements);
 

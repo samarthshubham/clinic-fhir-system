@@ -2,7 +2,9 @@ package io.github.samarthshubham.payer.service;
 
 import static io.github.samarthshubham.payer.support.GoldenFhir.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import io.github.samarthshubham.payer.support.FhirClientStub;
 import java.time.Clock;
 import java.time.Instant;
@@ -14,6 +16,7 @@ import org.hl7.fhir.r4.model.CanonicalType;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.CoverageEligibilityResponse;
 import org.hl7.fhir.r4.model.DeviceRequest;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Library;
@@ -38,18 +41,27 @@ class QuestionnairePackageServiceTest {
   private static final String SNOMED = "http://snomed.info/sct";
   private static final String CPT = "http://www.ama-assn.org/go/cpt";
 
+  private static final String MEMBER_ID = "PHP-10003";
+  private static final Clock CLOCK =
+      Clock.fixed(Instant.parse("2026-11-01T10:15:30Z"), ZoneOffset.UTC);
+
   private final FhirClientStub payerHapi = new FhirClientStub();
+  private final CoverageAssertionService coverageAssertions =
+      new CoverageAssertionService(payerHapi.client(), Runnable::run, CLOCK);
   private final QuestionnairePackageService service =
       new QuestionnairePackageService(
           payerHapi.client(),
           new CoverageRuleService(new ClassPathResource("coverage-rules.yaml")),
-          Clock.fixed(Instant.parse("2026-11-01T10:15:30Z"), ZoneOffset.UTC));
+          new MemberCoverageService(payerHapi.client()),
+          coverageAssertions,
+          CLOCK);
 
   private Questionnaire polysomnography;
   private Questionnaire mri;
 
   @BeforeEach
   void storeThePolysomnographyAndMriPackages() {
+    payerHapi.givenSearchResult(Coverage.class, FhirClientStub.bundleOf(payerCoverage()));
     polysomnography =
         fixture(
             Questionnaire.class, "terminology/questionnaires/questionnaire-polysomnography.json");
@@ -103,7 +115,7 @@ class QuestionnairePackageServiceTest {
         (QuestionnaireResponse) onlyPackage(output).getEntry().get(1).getResource();
     assertThat(response.getStatus())
         .isEqualTo(QuestionnaireResponse.QuestionnaireResponseStatus.INPROGRESS);
-    assertThat(response.getQuestionnaire()).isEqualTo(PSG);
+    assertThat(response.getQuestionnaire()).isEqualTo(PSG + "|1.0.0");
     assertThat(response.getSubject().getReference()).isEqualTo("Patient/gerald-horton");
     assertThat(
             ((Reference)
@@ -218,7 +230,7 @@ class QuestionnairePackageServiceTest {
     payerHapi.givenSearchResult(Library.class, FhirClientStub.bundleOf(library));
     Extension cqfLibrary =
         polysomnography.getExtensionByUrl("http://hl7.org/fhir/StructureDefinition/cqf-library");
-    String libraryUrl = ((CanonicalType) cqfLibrary.getValue()).getValue();
+    String libraryUrl = library.getUrl();
     cqfLibrary.setValue(new CanonicalType(libraryUrl + "|2.0.0"));
 
     assertThat(onlyPackage(packages(List.of(), List.of(PSG), null)).getEntry())
@@ -291,9 +303,136 @@ class QuestionnairePackageServiceTest {
     payerHapi.givenSearchResult(ValueSet.class, FhirClientStub.bundleOf(valueSet));
   }
 
+  @Test
+  void unknownMemberIsASourceDataError() {
+    payerHapi.givenSearchResult(Coverage.class, new Bundle());
+
+    assertThatThrownBy(() -> packages(List.of(), List.of(PSG), null))
+        .isInstanceOfSatisfying(
+            UnprocessableEntityException.class,
+            e ->
+                assertThat(((OperationOutcome) e.getOperationOutcome()).getIssueFirstRep())
+                    .satisfies(
+                        issue -> {
+                          assertThat(issue.getSeverity())
+                              .isEqualTo(OperationOutcome.IssueSeverity.ERROR);
+                          assertThat(issue.getCode())
+                              .isEqualTo(OperationOutcome.IssueType.NOTFOUND);
+                          assertThat(issue.getDiagnostics()).contains("no member");
+                        }));
+    assertThat(payerHapi.lastSearchCriteria(Coverage.class))
+        .contains(
+            "identifier=http://praxishealthplan.example/fhir/identifier/member-id|" + MEMBER_ID);
+  }
+
+  @Test
+  void contextIdGetsThePackageItsCoverageAssertionAskedFor() {
+    payerHapi.givenSearchResult(
+        CoverageEligibilityResponse.class,
+        FhirClientStub.bundleOf(
+            coverageAssertions.toResponse(assertion("assertion-1", MEMBER_ID, MRI))));
+
+    Parameters output =
+        service.questionnairePackages(coverage(), List.of(), List.of(), "assertion-1", null);
+
+    assertThat(onlyPackage(output).getEntryFirstRep().getResource().getIdPart())
+        .isEqualTo("mri-lumbar-spine");
+    assertThat(payerHapi.lastSearchCriteria(CoverageEligibilityResponse.class))
+        .contains("identifier=" + CoverageAssertionService.ASSERTION_SYSTEM + "|assertion-1");
+  }
+
+  @Test
+  void unknownContextIdIsASourceDataError() {
+    payerHapi.givenSearchResult(CoverageEligibilityResponse.class, new Bundle());
+
+    assertThatThrownBy(
+            () ->
+                service.questionnairePackages(
+                    coverage(), List.of(), List.of(PSG), "unknown-assertion", null))
+        .isInstanceOf(UnprocessableEntityException.class)
+        .hasMessageContaining("no coverage assertion unknown-assertion");
+  }
+
+  @Test
+  void anotherMembersContextIdIsASourceDataError() {
+    payerHapi.givenSearchResult(
+        CoverageEligibilityResponse.class,
+        FhirClientStub.bundleOf(
+            coverageAssertions.toResponse(assertion("assertion-1", "PHP-10001", MRI))));
+
+    assertThatThrownBy(
+            () ->
+                service.questionnairePackages(
+                    coverage(), List.of(), List.of(), "assertion-1", null))
+        .isInstanceOf(UnprocessableEntityException.class);
+  }
+
+  @Test
+  void valueSetIsExpandedFromItsCodesAsOfNow() {
+    ValueSet valueSet =
+        fixture(ValueSet.class, "terminology/valuesets/valueset-sleep-study-comorbidities.json");
+
+    ValueSet sent =
+        (ValueSet)
+            onlyPackage(packages(List.of(), List.of(PSG), null)).getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(ValueSet.class::isInstance)
+                .findFirst()
+                .orElseThrow();
+
+    assertThat(sent.getExpansion().getTimestampElement().getValueAsString())
+        .isEqualTo("2026-11-01T10:15:30+00:00");
+    assertThat(sent.getExpansion().getContains())
+        .extracting(ValueSet.ValueSetExpansionContainsComponent::getCode)
+        .containsExactlyElementsOf(
+            valueSet.getCompose().getInclude().stream()
+                .flatMap(include -> include.getConcept().stream())
+                .map(ValueSet.ConceptReferenceComponent::getCode)
+                .toList());
+    assertThat(sent.getExpansion().getTotal()).isEqualTo(sent.getExpansion().getContains().size());
+  }
+
+  @Test
+  void valueSetWithAFilterKeepsItsStoredExpansion() {
+    ValueSet valueSet =
+        fixture(ValueSet.class, "terminology/valuesets/valueset-sleep-study-comorbidities.json");
+    valueSet.getCompose().getIncludeFirstRep().addFilter().setProperty("concept").setValue("x");
+    valueSet.getExpansion().setTimestamp(new Date(0));
+    payerHapi.givenSearchResult(ValueSet.class, FhirClientStub.bundleOf(valueSet));
+
+    ValueSet sent =
+        (ValueSet)
+            onlyPackage(packages(List.of(), List.of(PSG), null)).getEntry().getLast().getResource();
+
+    assertThat(sent.getExpansion().getTimestamp()).isEqualTo(new Date(0));
+  }
+
+  private static CoverageAssertionService.DocumentationAssertion assertion(
+      String id, String memberId, String questionnaire) {
+    return new CoverageAssertionService.DocumentationAssertion(
+        id,
+        "hook-1",
+        memberId,
+        "coverage-gerald-horton",
+        "Praxis Health Plan",
+        new CodeableConcept(new Coding(CPT, "72148", null)),
+        questionnaire);
+  }
+
+  private static Coverage payerCoverage() {
+    Coverage coverage = new Coverage();
+    coverage.setId("coverage-gerald-horton");
+    coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
+    coverage
+        .addIdentifier()
+        .setSystem("http://praxishealthplan.example/fhir/identifier/member-id")
+        .setValue(MEMBER_ID);
+    return coverage;
+  }
+
   private Parameters packages(List<Resource> orders, List<String> canonicals, Date changedSince) {
     payerHapi.givenSearchResult(Questionnaire.class, FhirClientStub.bundleOf(polysomnography, mri));
-    return service.questionnairePackages(coverage(), orders, canonicals, changedSince);
+    return service.questionnairePackages(coverage(), orders, canonicals, null, changedSince);
   }
 
   private static Bundle onlyPackage(Parameters output) {
@@ -314,6 +453,10 @@ class QuestionnairePackageServiceTest {
   private static Coverage coverage() {
     Coverage coverage = new Coverage();
     coverage.setId("coverage-1");
+    coverage
+        .addIdentifier()
+        .setSystem("http://praxishealthplan.example/fhir/identifier/member-id")
+        .setValue(MEMBER_ID);
     coverage.setBeneficiary(new Reference("Patient/gerald-horton"));
     return coverage;
   }

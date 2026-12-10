@@ -45,9 +45,25 @@
             } ]
           }, {
             "url": "http://hl7.org/fhir/StructureDefinition/cqf-library",
-            "valueCanonical": "http://praxishealthplan.example/fhir/Library/continuous-glucose-monitor-prepopulation"
+            "valueCanonical": "http://praxishealthplan.example/fhir/Library/continuous-glucose-monitor-prepopulation|1.0.0"
+          }, {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }, {
+            "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-performerType",
+            "valueCode": "Practitioner"
+          }, {
+            "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-entryMode",
+            "valueCode": "random"
+          }, {
+            "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/request-specific",
+            "valueBoolean": true
           } ],
           "url": "http://praxishealthplan.example/fhir/Questionnaire/continuous-glucose-monitor",
+          "version": "1.0.0",
           "name": "ContinuousGlucoseMonitor",
           "title": "Continuous glucose monitor documentation",
           "status": "active",
@@ -55,7 +71,20 @@
           "date": "2026-11-01",
           "publisher": "Praxis Health Plan",
           "description": "Documentation Praxis Health Plan needs to review prior authorization for a continuous glucose monitor.",
+          "effectivePeriod": {
+            "start": "2026-11-01"
+          },
           "item": [ {
+            "extension": [ {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-supportHyperlink",
+              "extension": [ {
+                "url": "label",
+                "valueString": "Praxis Health Plan medical policy for continuous glucose monitors"
+              }, {
+                "url": "link",
+                "valueUri": "http://praxishealthplan.example/medical-policy/dme-0417-continuous-glucose-monitors"
+              } ]
+            } ],
             "linkId": "instructions",
             "text": "Praxis Health Plan needs this documentation for a continuous glucose monitor (HCPCS E2103).",
             "type": "display"
@@ -69,6 +98,16 @@
               "type": "boolean",
               "required": true
             }, {
+              "extension": [ {
+                "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                "valueCodeableConcept": {
+                  "coding": [ {
+                    "system": "http://hl7.org/fhir/questionnaire-item-control",
+                    "code": "drop-down",
+                    "display": "Drop down"
+                  } ]
+                }
+              } ],
               "linkId": "diabetes-type",
               "text": "Type of diabetes",
               "type": "choice",
@@ -78,7 +117,7 @@
                 "answerBoolean": true
               } ],
               "required": true,
-              "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/diabetes-types"
+              "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/diabetes-types|1.0.0"
             }, {
               "linkId": "most-recent-hba1c",
               "text": "Most recent HbA1c (%)",
@@ -173,7 +212,7 @@
               "reference": "DeviceRequest/cgm-ramon-castillo"
             }
           } ],
-          "questionnaire": "http://praxishealthplan.example/fhir/Questionnaire/continuous-glucose-monitor",
+          "questionnaire": "http://praxishealthplan.example/fhir/Questionnaire/continuous-glucose-monitor|1.0.0",
           "status": "in-progress",
           "subject": {
             "reference": "Patient/ramon-castillo"
@@ -248,7 +287,7 @@
             } ]
           },
           "expansion": {
-            "timestamp": "2026-11-01T00:00:00Z",
+            "timestamp": "2026-09-14T15:30:00+00:00",
             "total": 3,
             "contains": [ {
               "system": "http://snomed.info/sct",

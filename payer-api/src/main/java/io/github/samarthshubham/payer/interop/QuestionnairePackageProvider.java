@@ -4,6 +4,7 @@ import ca.uhn.fhir.rest.annotation.Operation;
 import ca.uhn.fhir.rest.annotation.OperationParam;
 import ca.uhn.fhir.rest.server.IResourceProvider;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
+import io.github.samarthshubham.payer.service.QuestionnaireErrorService;
 import io.github.samarthshubham.payer.service.QuestionnairePackageService;
 import java.util.List;
 import java.util.Objects;
@@ -11,6 +12,7 @@ import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.CanonicalType;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.InstantType;
+import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.Resource;
@@ -21,11 +23,16 @@ import org.springframework.stereotype.Component;
 public class QuestionnairePackageProvider implements IResourceProvider {
 
   public static final String OPERATION = "$questionnaire-package";
+  public static final String LOG_ERRORS = "$log-questionnaire-errors";
 
   private final QuestionnairePackageService questionnairePackages;
+  private final QuestionnaireErrorService questionnaireErrors;
 
-  public QuestionnairePackageProvider(QuestionnairePackageService questionnairePackages) {
+  public QuestionnairePackageProvider(
+      QuestionnairePackageService questionnairePackages,
+      QuestionnaireErrorService questionnaireErrors) {
     this.questionnairePackages = questionnairePackages;
+    this.questionnaireErrors = questionnaireErrors;
   }
 
   @Override
@@ -57,17 +64,34 @@ public class QuestionnairePackageProvider implements IResourceProvider {
                 .map(CanonicalType::getValue)
                 .filter(Objects::nonNull)
                 .toList();
-    if (orderResources.isEmpty() && canonicals.isEmpty()) {
-      throw new InvalidRequestException(
-          context == null
-              ? "Send at least one order or questionnaire"
-              : "Looking up a package by context is not supported; send an order or questionnaire");
+    String contextId = context == null || context.isEmpty() ? null : context.getValue();
+    if (orderResources.isEmpty() && canonicals.isEmpty() && contextId == null) {
+      throw new InvalidRequestException("Send at least one order, questionnaire or context");
     }
     return questionnairePackages.questionnairePackages(
         coverage,
         orderResources,
         canonicals,
+        contextId,
         changedSince == null ? null : changedSince.getValue());
+  }
+
+  @Operation(
+      name = LOG_ERRORS,
+      idempotent = false,
+      canonicalUrl =
+          "http://hl7.org/fhir/us/davinci-dtr/OperationDefinition/log-questionnaire-errors")
+  public OperationOutcome logQuestionnaireErrors(
+      @OperationParam(name = "questionnaire", min = 1) List<CanonicalType> questionnaires,
+      @OperationParam(name = "operationOutcome", min = 1) List<OperationOutcome> outcomes) {
+    return questionnaireErrors.record(
+        questionnaires == null
+            ? List.of()
+            : questionnaires.stream()
+                .map(CanonicalType::getValue)
+                .filter(Objects::nonNull)
+                .toList(),
+        outcomes == null ? List.of() : outcomes);
   }
 
   private static List<Resource> orderResources(List<IBaseResource> orders) {
