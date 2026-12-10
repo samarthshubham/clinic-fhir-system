@@ -372,14 +372,14 @@ class PasDecisionServiceTest {
 
   private Bundle trackPended() {
     service.track(bundle("pas/request-polysomnography.json"), response("pas/response-pended.json"));
-    Bundle tracking = (Bundle) fhir.created().getFirst();
-    tracking.setId("submission-1");
-    return tracking;
+    Bundle record = (Bundle) fhir.created().getFirst();
+    record.setId("submission-1");
+    return record;
   }
 
-  private static Bundle searchPage(Bundle tracking) {
+  private static Bundle searchPage(Bundle record) {
     Bundle result = new Bundle().setType(Bundle.BundleType.SEARCHSET);
-    result.addEntry().setResource(tracking);
+    result.addEntry().setResource(record);
     return result;
   }
 
