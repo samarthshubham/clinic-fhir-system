@@ -29,8 +29,8 @@ public class MemberTokenService {
   }
 
   public OAuthTokenResponse exchange(
-      String clientId, String clientSecret, String scope, String memberId, String birthDate) {
-    var client = clientCredentials.authenticateClient(clientId, clientSecret);
+      ClientAuthentication authentication, String scope, String memberId, String birthDate) {
+    var client = clientCredentials.authenticateClient(authentication);
     if (!client.memberAccess()) {
       throw OAuthException.unauthorizedClient();
     }

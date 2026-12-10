@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import io.github.samarthshubham.payer.config.SecurityConfig;
 import io.github.samarthshubham.payer.dto.OAuthTokenResponse;
 import io.github.samarthshubham.payer.exception.OAuthException;
+import io.github.samarthshubham.payer.service.ClientAuthentication;
 import io.github.samarthshubham.payer.service.ClientCredentialsService;
 import io.github.samarthshubham.payer.service.MemberTokenService;
 import java.nio.charset.StandardCharsets;
@@ -31,6 +32,9 @@ class OAuthTokenControllerTest {
   private static final OAuthTokenResponse TOKEN =
       new OAuthTokenResponse("system.jwt", "bearer", 300, "system/Claim.c", null);
 
+  private static final String JWT_BEARER =
+      "urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer";
+
   @Autowired private MockMvcTester mvc;
 
   @MockitoBean private ClientCredentialsService clientCredentialsService;
@@ -38,7 +42,11 @@ class OAuthTokenControllerTest {
 
   @Test
   void memberGrantUsesTheServerSideExchangeAndNeverCachesTheResponse() {
-    when(memberTokenService.exchange("clinic-api", "s3cret", null, "PHP-10001", "1980-05-15"))
+    when(memberTokenService.exchange(
+            new ClientAuthentication.Secret("clinic-api", "s3cret"),
+            null,
+            "PHP-10001",
+            "1980-05-15"))
         .thenReturn(
             new OAuthTokenResponse("member.jwt", "bearer", 300, "patient/*.rs", "member-a"));
     assertThat(
@@ -60,7 +68,9 @@ class OAuthTokenControllerTest {
   @Test
   void basicAuthenticatedClientGetsASmartTokenResponse() {
     when(clientCredentialsService.issueToken(
-            "client_credentials", "clinic-api", "s3cret:x", "system/Claim.c"))
+            "client_credentials",
+            new ClientAuthentication.Secret("clinic-api", "s3cret:x"),
+            "system/Claim.c"))
         .thenReturn(TOKEN);
 
     assertThat(
@@ -83,7 +93,9 @@ class OAuthTokenControllerTest {
   @Test
   void clientCanAuthenticateWithFormParameters() {
     when(clientCredentialsService.issueToken(
-            eq("client_credentials"), eq("clinic-api"), eq("s3cret"), isNull()))
+            eq("client_credentials"),
+            eq(new ClientAuthentication.Secret("clinic-api", "s3cret")),
+            isNull()))
         .thenReturn(TOKEN);
 
     assertThat(
@@ -96,7 +108,7 @@ class OAuthTokenControllerTest {
 
   @Test
   void oauthErrorsUseTheOAuthShape() {
-    when(clientCredentialsService.issueToken(any(), any(), any(), any()))
+    when(clientCredentialsService.issueToken(any(), any(), any()))
         .thenThrow(OAuthException.invalidClient());
 
     assertThat(
@@ -126,6 +138,74 @@ class OAuthTokenControllerTest {
         .bodyJson()
         .extractingPath("$.error")
         .isEqualTo("invalid_request");
+    verifyNoInteractions(clientCredentialsService);
+  }
+
+  @Test
+  void signedAssertionIsPassedOn() {
+    when(clientCredentialsService.issueToken(
+            "client_credentials",
+            new ClientAuthentication.Assertion(null, "signed.jwt"),
+            "system/Questionnaire.r"))
+        .thenReturn(TOKEN);
+
+    assertThat(
+            mvc.post()
+                .uri("/oauth/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .content(
+                    "grant_type=client_credentials&scope=system%2FQuestionnaire.r"
+                        + "&client_assertion_type="
+                        + JWT_BEARER
+                        + "&client_assertion=signed.jwt"))
+        .hasStatusOk()
+        .hasHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+  }
+
+  @Test
+  void assertionWithASecretOrBasicCredentialsIsRejected() {
+    String assertion = "&client_assertion_type=" + JWT_BEARER + "&client_assertion=signed.jwt";
+    assertThat(
+            mvc.post()
+                .uri("/oauth/token")
+                .header(HttpHeaders.AUTHORIZATION, basic("kestrel-dtr-client", "s3cret"))
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .content("grant_type=client_credentials" + assertion))
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .extractingPath("$.error")
+        .isEqualTo("invalid_request");
+    assertThat(
+            mvc.post()
+                .uri("/oauth/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .content("grant_type=client_credentials&client_secret=s3cret" + assertion))
+        .hasStatus(HttpStatus.BAD_REQUEST);
+    verifyNoInteractions(clientCredentialsService);
+  }
+
+  @Test
+  void incompleteOrUnknownAssertionTypeIsRejected() {
+    assertThat(
+            mvc.post()
+                .uri("/oauth/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .content("grant_type=client_credentials&client_assertion=signed.jwt"))
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .extractingPath("$.error")
+        .isEqualTo("invalid_request");
+    assertThat(
+            mvc.post()
+                .uri("/oauth/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .content(
+                    "grant_type=client_credentials&client_assertion_type=not_an_assertion_type"
+                        + "&client_assertion=signed.jwt"))
+        .hasStatus(HttpStatus.UNAUTHORIZED)
+        .bodyJson()
+        .extractingPath("$.error")
+        .isEqualTo("invalid_client");
     verifyNoInteractions(clientCredentialsService);
   }
 

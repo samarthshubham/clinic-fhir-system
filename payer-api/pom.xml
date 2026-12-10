@@ -138,6 +138,7 @@
 				<configuration>
 					<environmentVariables>
 						<PAYER_JWT_SECRET>test-only-payer-jwt-secret-0123456789abcdef</PAYER_JWT_SECRET>
+						<PAYER_TOKEN_URL>http://localhost:9095/oauth/token</PAYER_TOKEN_URL>
 					</environmentVariables>
 				</configuration>
 			</plugin>

@@ -191,7 +191,7 @@ class PatientAccessInteropTest {
     var doc = get("/fhir/.well-known/smart-configuration", null);
     assertThat(doc.statusCode()).isEqualTo(200);
     var smart = mapper.readTree(doc.body());
-    assertThat(smart.path("token_endpoint").asText()).isEqualTo(base() + "/oauth/token");
+    assertThat(smart.path("token_endpoint").asText()).isEqualTo(TestAuth.TOKEN_URL.toString());
     assertThat(smart.path("scopes_supported").toString()).contains("patient/*.rs");
     var metadata =
         FHIR.newJsonParser()

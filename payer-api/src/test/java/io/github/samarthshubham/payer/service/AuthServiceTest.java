@@ -60,7 +60,8 @@ class AuthServiceTest {
             properties.refreshTokenTtl(),
             properties.clientTokenTtl(),
             List.of(),
-            properties.clients());
+            properties.clients(),
+            TestAuth.TOKEN_URL);
 
     assertThatThrownBy(() -> authService(withoutUsers).refresh(refreshToken))
         .isInstanceOf(BadCredentialsException.class)

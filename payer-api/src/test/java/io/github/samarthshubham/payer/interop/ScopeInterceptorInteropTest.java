@@ -30,7 +30,6 @@ import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.Reference;
-import org.hl7.fhir.r4.model.UriType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -176,14 +175,7 @@ class ScopeInterceptorInteropTest {
     CapabilityStatementRestSecurityComponent security = metadata.getRestFirstRep().getSecurity();
     assertThat(security.getServiceFirstRep().getCodingFirstRep().getCode())
         .isEqualTo("SMART-on-FHIR");
-    assertThat(
-            ((UriType)
-                    security
-                        .getExtensionByUrl(SmartCapabilityInterceptor.OAUTH_URIS)
-                        .getExtensionByUrl("token")
-                        .getValue())
-                .getValue())
-        .isEqualTo("http://localhost:" + port + "/oauth/token");
+    assertThat(security.getExtension()).isEmpty();
   }
 
   private IGenericClient clinicApi() {

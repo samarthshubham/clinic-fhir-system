@@ -116,7 +116,7 @@ def runs(kit):
                     {
                         "auth_type": "backend_services",
                         "use_discovery": True,
-                        "client_id": "clinic-api",
+                        "client_id": "kestrel-dtr-client",
                         "encryption_algorithm": "ES384",
                         "requested_scopes": "system/Questionnaire.r",
                     }

@@ -894,8 +894,8 @@ Labels: `payer` `davinci` `backend` · Size: S
 #### E9-S6 · Conform payer SMART discovery and capability metadata
 Labels: `payer` `davinci` `backend` · Size: M
 - **AC**
-  - [ ] The payer CapabilityStatement and `/.well-known/smart-configuration` describe only the implemented authorization endpoints and methods, including the required `authorize` slice of the SMART `oauth-uris` extension
-  - [ ] The DTR discovery group and base CapabilityStatement validation pass together
+  - [ ] The payer CapabilityStatement and `/.well-known/smart-configuration` describe only the implemented authorization endpoints and methods; the deprecated SMART `oauth-uris` extension is not published while no authorization endpoint exists
+  - [ ] Base CapabilityStatement validation passes in the DTR discovery group; operations are declared only by the stories that implement them
   - [ ] Registered asymmetric clients authenticate with a signed assertion at the token endpoint alongside the existing client-secret flow
   - [ ] The advertised token endpoint authentication methods match the implemented token endpoint
 - **Tests:** payer-api tests for discovery and the asymmetric client flow; ig-validate on the CapabilityStatement; the Inferno DTR discovery and SMART Backend Services groups
