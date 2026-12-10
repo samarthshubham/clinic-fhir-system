@@ -41,8 +41,9 @@ public final class CdsHooksRejectionAuditFilter extends OncePerRequestFilter {
     if (!HttpMethod.POST.matches(request.getMethod()) || !path.matches()) {
       return;
     }
+    String serviceId = CrdHook.byServiceId(path.group(1)).map(CrdHook::serviceId).orElse("unknown");
     audits.record(
-        new InteropAudit("cds-services/" + path.group(1), null, clientId(), status, List.of()));
+        new InteropAudit("cds-services/" + serviceId, null, clientId(), status, List.of()));
   }
 
   private static String clientId() {

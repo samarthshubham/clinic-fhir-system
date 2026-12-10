@@ -555,6 +555,13 @@ class CdsHooksInteropTest {
   }
 
   @Test
+  void rejectedCallToAnUnknownServiceIsAuditedAsUnknown() throws Exception {
+    assertOperationOutcome(post("/cds-services/made-up-service", goldenRequest(), null), 401);
+
+    assertRejectionAudited("HTTP 401", null, "cds-services/unknown");
+  }
+
+  @Test
   void hookCallWithoutCoverageReadScopeIs403() throws Exception {
     String token =
         tokenService.issueSystemToken(TestAuth.CLIENT_ID, List.of("system/Claim.c")).accessToken();
