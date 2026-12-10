@@ -99,7 +99,7 @@
           </div>
 
           <!-- Per-alert banners -->
-          @for (alert of alerts(); track alert.resourceId) {
+          @for (alert of alerts(); track alert.message) {
             <div class="pa-status-banner warn" style="margin-top: 8px">
               <div class="pa-status-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none">

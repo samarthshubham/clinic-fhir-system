@@ -174,6 +174,35 @@ describe('CpSnapshotPanelComponent', () => {
     expect(saved).toEqual([{ id: 'cov1' }]);
   });
 
+  it('should render every vital alert when none has a resource id', async () => {
+    const el: HTMLElement = (
+      await render({
+        ...snapshot,
+        alerts: [
+          {
+            severity: 'warning',
+            type: 'vital',
+            message: 'Heart rate 112 bpm — tachycardia',
+            resourceId: null,
+          },
+          {
+            severity: 'warning',
+            type: 'vital',
+            message: 'Temperature 38.4°C — fever',
+            resourceId: null,
+          },
+        ],
+      })
+    ).nativeElement;
+
+    expect(
+      Array.from(el.querySelectorAll('.alert-msg')).map((m) => m.textContent),
+    ).toEqual([
+      'Heart rate 112 bpm — tachycardia',
+      'Temperature 38.4°C — fever',
+    ]);
+  });
+
   it('should hide the alerts card when there are no alerts', async () => {
     const el: HTMLElement = (await render({ ...snapshot, alerts: [] }))
       .nativeElement;
