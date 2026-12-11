@@ -6,6 +6,7 @@ import json
 import os
 import secrets
 import time
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -176,6 +177,11 @@ def runs(kit):
             }
         case "pdex":
             member_match = fixture("pdex/member-match-in.json")
+            consent = next(i["resource"] for i in member_match["parameter"] if i["name"] == "Consent")
+            consent["provision"]["period"] = {
+                "start": (date.today() - timedelta(days=30)).isoformat(),
+                "end": (date.today() + timedelta(days=150)).isoformat(),
+            }
             yield "pdex_fhir_api_coverage-capability_statement", {"url": FHIR}
             yield "pdex_workflow_member_match", {
                 "url": FHIR,
