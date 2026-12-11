@@ -1354,6 +1354,46 @@ describe('clinic prior authorization', () => {
     expect(calls()).toHaveLength(2);
   });
 
+  it('discards a decided prior authorization with its Claim and PDex record', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(jsonResponse({ resourceType: 'Bundle' }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          resourceType: 'Bundle',
+          entry: [{ resource: { id: 'e1', preAuthRef: ['PA-1'] } }],
+        }),
+      )
+      .mockResolvedValue(new Response(null, { status: 200 }));
+
+    await apiClient.discardPriorAuthDecision({
+      resourceType: 'ClaimResponse',
+      request: { reference: 'Claim/c1' },
+      patient: { reference: 'Patient/m1' },
+    } as never);
+
+    const sent = calls()
+      .map(
+        ({ url, init }) =>
+          `${init?.method ?? 'GET'} ${decodeURIComponent(url)}`,
+      )
+      .filter((call) => call.startsWith('DELETE'));
+    expect(sent).toEqual([
+      `DELETE ${PAYER_HAPI}/Claim/c1?_cascade=delete`,
+      `DELETE ${PAYER_HAPI}/ExplanationOfBenefit/e1?_cascade=delete`,
+    ]);
+  });
+
+  it('refuses to discard a ClaimResponse without its Claim', async () => {
+    await expect(
+      apiClient.discardPriorAuthDecision({
+        resourceType: 'ClaimResponse',
+        patient: { reference: 'Patient/m1' },
+      } as never),
+    ).rejects.toThrow('missing its Claim');
+    expect(calls()).toHaveLength(0);
+  });
+
   it('reports a rejected FHIR search', async () => {
     fetchMock.mockResolvedValueOnce(textResponse('down', 500));
 

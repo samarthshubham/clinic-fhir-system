@@ -37,10 +37,11 @@ When(
     if (!identifier)
       throw new Error('PAS fixture is missing the Claim identifier');
     const existing = await apiClient.findPriorAuthDecision(identifier);
-    if (existing) {
+    if (existing && isPended(existing)) {
       this.pasDecision = existing;
       return;
     }
+    if (existing) await apiClient.discardPriorAuthDecision(existing);
 
     const created = `${daysAgo(age)}T00:00:00Z`;
     claim['created'] = created;
@@ -55,31 +56,35 @@ When(
   },
 );
 
+function isPended(decision: FhirResource | null) {
+  const response = decision as PasDecision | null;
+  return (
+    response?.resourceType === 'ClaimResponse' &&
+    response.item?.some((item) =>
+      item.adjudication.some((adjudication) =>
+        adjudication.extension?.some(
+          (action) =>
+            action.url === PAS + 'extension-reviewAction' &&
+            action.extension?.some(
+              (code) =>
+                code.url === PAS + 'extension-reviewActionCode' &&
+                code.valueCodeableConcept?.coding?.some(
+                  (coding) =>
+                    coding.system === 'https://codesystem.x12.org/005010/306' &&
+                    coding.code === 'A4',
+                ),
+            ),
+        ),
+      ),
+    )
+  );
+}
+
 Then(
   'the authorization response has a pended review action',
   function (this: SeedWorld) {
-    const decision = this.pasDecision as PasDecision | null;
-    const pended =
-      decision?.resourceType === 'ClaimResponse' &&
-      decision.item?.some((item) =>
-        item.adjudication.some((adjudication) =>
-          adjudication.extension?.some(
-            (action) =>
-              action.url === PAS + 'extension-reviewAction' &&
-              action.extension?.some(
-                (code) =>
-                  code.url === PAS + 'extension-reviewActionCode' &&
-                  code.valueCodeableConcept?.coding?.some(
-                    (coding) =>
-                      coding.system ===
-                        'https://codesystem.x12.org/005010/306' &&
-                      coding.code === 'A4',
-                  ),
-              ),
-          ),
-        ),
-      );
-    if (!pended) throw new Error('Expected a pended PAS ClaimResponse');
+    if (!isPended(this.pasDecision))
+      throw new Error('Expected a pended PAS ClaimResponse');
   },
 );
 
