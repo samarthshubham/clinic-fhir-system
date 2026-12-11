@@ -126,6 +126,7 @@ Data rules:
 | M7 | E7 Plan-Net + Formulary | public directory and drug lists |
 | M8 | E8 Conformance + docs | Inferno, the journey e2e, Postman, docs, dashboards |
 | M9 | E9 Conformance follow-ups | fixes for the conformance findings and cleanups after the roadmap stories |
+| M10 | E10 UI refresh | the payer app in the clinician style, clinician Today, Schedule and Orders pages, and patient app fixes |
 
 The critical path is M0 → M4. M5–M7 can then ship in any order. E8 stories run alongside the other epics, with S1 and S2 closing last.
 
