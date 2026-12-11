@@ -219,7 +219,9 @@ public class PublicPayerCatalog {
     var reference = parameter(parts[1], parts[2]);
     return reference != null
         && extensionCodes(reference, "target").contains(type)
-        && !extensionCodes(reference, "chain").isEmpty()
+        && (!extensionCodes(reference, "chain").isEmpty()
+            || includes(
+                catalog.get(type).getSearchRevInclude(), new String[] {parts[1] + ":" + parts[2]}))
         && isSearchParameter(parts[1], parts[3]);
   }
 
