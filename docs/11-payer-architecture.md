@@ -100,7 +100,7 @@ The `cdshooks` package serves [CRD 2.2.1](https://hl7.org/fhir/us/davinci-crd/ST
 
 | Method | Path | Auth | Returns |
 |---|---|---|---|
-| `GET` | `/cds-services` | public | discovery: `order-sign-crd`, `order-select-crd`, `appointment-book-crd`, `encounter-start-crd` and `order-dispatch-crd`, each with `davinci-crd.version: ["2.2"]`, one `davinci-crd.configuration-options` entry (`coverage-info`, boolean, default `true`) and the prefetch templates below. A request with `extension."davinci-crd.configuration"."coverage-info": false` gets empty `cards` and `systemActions`; unknown configuration keys are ignored |
+| `GET` | `/cds-services` | public | discovery: `order-sign-crd`, `order-select-crd`, `appointment-book-crd`, `encounter-start-crd` and `order-dispatch-crd`, each with `davinci-crd.version: ["2.2"]`, one `davinci-crd.configuration-options` entry (`coverage-info`, boolean, default `true`) and the prefetch templates below. A request with `extension."davinci-crd.configuration"."coverage-info": false` gets empty `cards` and no `systemActions` (CDS Hooks omits an empty array); unknown configuration keys are ignored |
 | `POST` | `/cds-services/order-sign-crd` | system token with `system/Coverage.r`, or a trusted CDS client JWT | cards + `systemActions` |
 | `POST` | `/cds-services/order-select-crd` | same | same, without documentation |
 | `POST` | `/cds-services/appointment-book-crd` | same | same as order-sign, for each `Appointment` in `context.appointments` (code: `serviceType[0]`) |

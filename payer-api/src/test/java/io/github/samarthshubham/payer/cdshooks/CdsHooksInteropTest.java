@@ -167,7 +167,7 @@ class CdsHooksInteropTest {
     JsonNode response = okJson(post("/cds-services/order-sign-crd", request, clinicApi()));
 
     assertThat(response.path("cards")).isEmpty();
-    assertThat(response.path("systemActions")).isEmpty();
+    assertThat(response.has("systemActions")).isFalse();
   }
 
   @Test
@@ -371,7 +371,7 @@ class CdsHooksInteropTest {
     JsonNode response = okJson(post("/cds-services/order-select-crd", request, clinicApi()));
 
     assertThat(response.path("cards")).isEmpty();
-    assertThat(response.path("systemActions")).isEmpty();
+    assertThat(response.has("systemActions")).isFalse();
   }
 
   @Test
