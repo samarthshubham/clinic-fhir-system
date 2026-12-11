@@ -161,6 +161,8 @@ Decision: keep the CRD assertion, including its id, on the PAS ServiceRequest be
 
 Terminology: the payer HAPI has no CPT, HCPCS, ICD-10-CM or X12 code systems, and PAS binds claim lines (`X12278RequestedServiceType`), diagnoses and the attachment report type as required. `terminology/codesystems/` holds a `fragment` CodeSystem for each, with only the demo codes. The Plan-Net specialty bindings use the NUCC provider taxonomy, which also gets a fragment (`nucc-provider-taxonomy.json`). `payer-terminology.feature` seeds them. A CodeableConcept in a required-bound element must use one code system: HAPI rejects a SNOMED + CPT pair even though the CPT code is in the value set. PAS claim lines carry one CPT, HCPCS or X12 code, and `coverage-rules.yaml` lists the corresponding PAS codes for the clinical orders (§6).
 
+The clinic sets `Claim.item.productOrService.text` to the order's display text beside the single code, so the queue, review claim lines, member history and My insurance show the service name. Claims stored without text fall back to the code.
+
 The emergency cardiac workup has a clinical SNOMED code in the chart and no procedure billing code. PAS binds both the claim line and the linked order to the requested service type value set. Both use the X12 service classification `1365#86` for emergency services. The shared rules use the order priority to apply the emergency exemption. [PAS requested service value set](https://hl7.org/fhir/us/davinci-pas/STU2.2/ValueSet-X12278RequestedServiceType.html), [X12 service type codes](https://x12.org/codes/service-type-codes).
 
 ### PAS: `Claim/$inquire`

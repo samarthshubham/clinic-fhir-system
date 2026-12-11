@@ -189,6 +189,20 @@ class MemberMapperTest {
   }
 
   @Test
+  void priorAuthServiceShowsTheTextBesideTheCode() {
+    Claim claim = new Claim();
+    claim.setId("pa3");
+    claim
+        .addItem()
+        .getProductOrService()
+        .setText("Cardiac stress test")
+        .addCoding()
+        .setCode("93015");
+
+    assertThat(mapper.toPriorAuth(claim, null).service()).isEqualTo("Cardiac stress test");
+  }
+
+  @Test
   void priorAuthServiceFallsBackToTheCode() {
     Claim claim = new Claim();
     claim.setId("pa2");

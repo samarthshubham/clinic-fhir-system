@@ -425,7 +425,7 @@ function reviewQueuedOrder(
 }
 
 When(
-  'the reviewer opens the queued order with code {string} for {string} and requests documents',
+  'the reviewer opens the queued order {string} for {string} and requests documents',
   (service: string, member: string) => {
     reviewQueuedOrder(service, member, 'request-documents');
   },
@@ -452,7 +452,7 @@ function decisionWebhookCount() {
 }
 
 When(
-  'the reviewer approves the queued order with code {string} for {string} with the visit note',
+  'the reviewer approves the queued order {string} for {string} with the visit note',
   (service: string, member: string) => {
     payerQueueAndDetails().then(({ inQueue, review }) => {
       expect(inQueue, 'request returned to the review queue').to.equal(true);

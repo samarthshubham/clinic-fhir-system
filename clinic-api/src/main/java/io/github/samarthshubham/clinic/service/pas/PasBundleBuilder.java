@@ -393,6 +393,14 @@ public class PasBundleBuilder {
     return response;
   }
 
+  private static CodeableConcept productOrService(ServiceRequest order, Coding service) {
+    CodeableConcept concept = new CodeableConcept(service.copy());
+    if (order.getCode().hasText()) {
+      concept.setText(order.getCode().getText());
+    }
+    return concept;
+  }
+
   private static Claim claim(
       String submission,
       DateTimeType submittedAt,
@@ -423,7 +431,7 @@ public class PasBundleBuilder {
             .setSequence(1)
             .addCareTeamSequence(1)
             .setCategory(new CodeableConcept(billing.category().copy()))
-            .setProductOrService(new CodeableConcept(service.copy()))
+            .setProductOrService(productOrService(order, service))
             .setLocation(concept(POS, billing.placeOfService(), null));
     item.addExtension(
         PAS + "extension-serviceItemRequestType",

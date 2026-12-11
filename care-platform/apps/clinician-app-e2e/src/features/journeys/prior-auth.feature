@@ -25,13 +25,13 @@ Feature: Prior authorization for an MRI
     And I close the order dialog
     And I submit prior authorization for "MRI lumbar spine without contrast" in place of service "11"
     Then the order "MRI lumbar spine without contrast" shows prior authorization "Pended"
-    When the reviewer opens the queued order with code "72148" for "mri-journey-member" and requests documents
+    When the reviewer opens the queued order "MRI lumbar spine without contrast" for "mri-journey-member" and requests documents
     Then the order "MRI lumbar spine without contrast" shows prior authorization "Documents requested"
     When I open the clinician inbox
     Then the test patient's Inbox entry says "Prior authorization documents requested"
     And the pending review is waiting on documents
     When I attach the visit note from the request
-    And the reviewer approves the queued order with code "72148" for "mri-journey-member" with the visit note
+    And the reviewer approves the queued order "MRI lumbar spine without contrast" for "mri-journey-member" with the visit note
     Then payer Provenance records the reviewer's approval
     And the clinician Inbox shows the approved authorization number for the test patient
     When the patient signs in to the patient app as "e2e-patient"
