@@ -1097,9 +1097,234 @@ Labels: `payer` `davinci` `backend` `frontend` · Size: M
   - [ ] Cypress scenario and docs
 
 
+### E10 · UI refresh
+
+The three apps get the approved desired screens: the payer app moves to the clinician app's look with the azure accent, the clinician app gets targeted fixes plus new Today, Schedule and Orders pages, and the patient app gets small fixes. Every story keeps what already works: existing routes, controls, states and tests stay, API changes are additive, and new features are built end to end with seed data. Care team messaging is a separate epic outside this roadmap.
+
+#### E10-S1 · Move the payer app to the clinician app's top bar and login
+Labels: `payer` `frontend` · Size: M
+- **AC**
+  - [ ] payer-app replaces the side navigation with a 48 px top bar built like the clinician `cp-topbar`: shield brand mark with "Praxis / Health Plan", nav links Queue (with the pended count), Members, Directory and Metrics, theme toggle, user name and title, and Sign out
+  - [ ] Pages sit on `--px-bg` in light and dark, cards use `--px-surface` with the `--px-border` border, and the accent stays Material azure
+  - [ ] The login page is a centred card with the brand, "Sign in", Username, Password and Sign in, plus the development-only quick login buttons Reviewer and Payer admin; the production build still has no quick login
+  - [ ] Every existing route, guard, the skip link, keyboard navigation and `aria-current` on the active nav link keep working
+- **Tests:** payer-app specs for the top bar (active link, pended count, theme toggle, sign out) and the login page; the payer-app Cypress login, queue, members and directory features pass unchanged
+- **Data:** none
+- **Refs:** docs/08-design-system.md; decision: the top bar is built in payer-app from the clinician `cp-topbar` structure, because `libs/ui` does not exist yet
+- **Tasks**
+  - [ ] Top bar shell and routes
+  - [ ] Page background and card tokens
+  - [ ] Login card
+  - [ ] Specs, Cypress and screenshots
+
+#### E10-S2 · Send the order's name on PAS claim lines
+Labels: `payer` `davinci` `pas` `backend` · Size: S
+- **AC**
+  - [ ] The clinic's `PasBundleBuilder` sets `Claim.item.productOrService.text` from the order's display text and keeps the coding unchanged
+  - [ ] For new submissions the payer queue, the review claim lines, the member prior authorization history and the patient's My insurance cards show the service name, for example "Cardiac stress test"
+  - [ ] Requests stored before the change still show their code through the existing fallback, with no migration
+  - [ ] Submitted PAS bundles still pass `ig-validate` and the payer's `$submit` validation
+- **Tests:** a `PasBundleBuilder` test for the item text; payer mapper tests for queue and member history with and without text; the cross-app prior authorization journey checks the service name in the payer queue
+- **Data:** the seed's rerun resubmits each demo prior authorization, so the demo shows names
+- **Refs:** [PAS 2.1.0 Claim profile](https://hl7.org/fhir/us/davinci-pas/STU2.1/StructureDefinition-profile-claim.html); the golden fixture `fixtures/davinci/pas/request-cardiac-stress-test.json` already carries the text
+- **Tasks**
+  - [ ] Item text in `PasBundleBuilder`
+  - [ ] Mapper tests on both sides
+  - [ ] Journey assertion
+
+#### E10-S3 · Restyle the payer review queue and metrics and add the decided list
+Labels: `payer` `frontend` `backend` · Size: M
+- **AC**
+  - [ ] The queue page shows a title row with "N pending · N past deadline" and filter pills Pended, Expedited and Decided; Pended is the default and Expedited filters the pended list
+  - [ ] Queue rows show the member (initials, name, member ID), the service name with "code system and code · PA reference" below it, the provider, the priority, the decision deadline (oldest first) and the time remaining with a Breached chip when past due; a row opens the review
+  - [ ] `GET /api/prior-auths?status=decided` returns approved and denied requests newest first with their outcome and decision time; `status=pended` behaves as before; queue items gain `serviceCode`, `providerName`, `outcome` and `decidedAt`
+  - [ ] Metrics shows the 7d, 30d and 90d periods as pills, four tiles (Approved, Denied, Pended as a percentage with "n of N", and Median decision time) with the value as the largest text, and the outcome mix bar with its legend
+  - [ ] Loading, empty and error states on both pages keep their current messages and retry buttons
+- **Tests:** payer-api tests for the decided list and the new queue fields; payer-app specs for the pills, Expedited filter, row content and metrics tiles; the payer-app Cypress queue feature covers the Decided pill
+- **Data:** the seed's approved request (Tony Stark) appears under Decided
+- **Refs:** docs/08-design-system.md
+- **Tasks**
+  - [ ] Decided list and new queue fields
+  - [ ] Queue page
+  - [ ] Metrics page
+  - [ ] Specs, Cypress and screenshots
+
+#### E10-S4 · Add the member header to the payer prior authorization review
+Labels: `payer` `frontend` `backend` · Size: M
+- **AC**
+  - [ ] `GET /api/prior-auths/{claimId}` adds `member` (payer Patient id, member ID, name, date of birth, plan name, coverage status), `decisionDeadline` and `breached`, with the existing fields unchanged
+  - [ ] The review page shows the back link, a member header card (initials, name linked to the member detail, member ID, date of birth, plan, coverage chip, PA reference, status chips) and the disposition with the deadline
+  - [ ] Below it, the claim lines and rules, questionnaire answers and attachments cards sit on the left and the Decision card on the right, with Approve, Deny, Pend and Request documents as a button group; Deny shows Reason code and Reason text
+  - [ ] Every existing decision rule, validation message, confirmation and the document request behaviour work as before
+- **Tests:** payer-api tests for the member and deadline fields (member found, member missing); payer-app specs for the header and each decision path; the payer-app Cypress queue feature opens a review and records a decision
+- **Data:** none beyond the seeded pended requests
+- **Refs:** NFR-SEC-6 (the review shows only data the payer already holds)
+- **Tasks**
+  - [ ] Member and deadline fields
+  - [ ] Header card and layout
+  - [ ] Specs, Cypress and screenshots
+
+#### E10-S5 · Restyle payer members, member detail and directory, and show the real prior authorization decision
+Labels: `payer` `frontend` `backend` · Size: M
+- **AC**
+  - [ ] Member search shows a search card (Name, Member ID, Search, Clear), the sortable table (Member ID, Name, Date of birth, Plan, Coverage chip), the paginator and an "N members" count
+  - [ ] Member detail shows the back link, a header (initials, name, member ID, gender, date of birth), a Coverage card (plan and type, payer, relationship, period, status chip) and the prior authorization history (Submitted, Service name with code, Status, Decision, Auth number)
+  - [ ] `PriorAuthSummary` gains `decision` from the PAS review action (A1 approved, A3 denied, A4 pended, otherwise null); the history shows it instead of `outcome`, which stays in the response unchanged
+  - [ ] The directory shows a title with "Published Plan-Net network", the search card (Specialty, City, Search), the result count and provider cards (name, specialty, organization, location and address, In network chip), keeping the empty state
+- **Tests:** a payer-api mapper test for each review action; payer-app specs for the three pages; the payer-app Cypress members and directory features pass with the new layout
+- **Data:** none
+- **Refs:** [PAS review action codes](https://hl7.org/fhir/us/davinci-pas/STU2.1/ValueSet-X12278ReviewDecisionReasonCode.html); decision: `outcome` keeps its FHIR meaning (processing complete), so the review decision is a new field
+- **Tasks**
+  - [ ] `decision` field
+  - [ ] Member search and detail
+  - [ ] Directory
+  - [ ] Specs, Cypress and screenshots
+
+#### E10-S6 · Remove the PDex prior authorization record a seed rerun leaves behind
+Labels: `payer` `pdex` `bug` · Size: S
+- **AC**
+  - [ ] When the seed replaces a member's prior authorization, it also deletes the PDex prior authorization ExplanationOfBenefit of the replaced request, found by its `preAuthRef`
+  - [ ] The seed deletes the member's prior authorization ExplanationOfBenefits whose `preAuthRef` matches no ClaimResponse, so stacks seeded before this fix are cleaned
+  - [ ] After two seed runs Priya Nair's My insurance shows one cardiac stress test request
+- **Tests:** seed-demo-data unit tests for the stale-record cleanup; running the seed twice leaves one prior authorization ExplanationOfBenefit per seeded request
+- **Data:** none
+- **Refs:** [PDex Prior Authorization profile](https://hl7.org/fhir/us/davinci-pdex/STU2.1/StructureDefinition-pdex-priorauthorization.html); cause: `PdexPriorAuthorization` links the ExplanationOfBenefit to the request only by identifier and `preAuthRef`, so the seed's `_cascade=delete` of the stale Claim misses it
+- **Tasks**
+  - [ ] Delete the replaced request's ExplanationOfBenefit
+  - [ ] Clean orphans
+  - [ ] Unit tests and a double seed run
+
+#### E10-S7 · Let goals say whether the target is a minimum or a maximum
+Labels: `backend` `frontend` · Size: M
+- **AC**
+  - [ ] `GoalRequest` and `GoalResponse` gain an optional `targetComparator` (`<`, `<=`, `>=`, `>`), stored in `Goal.target[0].detailQuantity.comparator`
+  - [ ] Goal progress is on track when the latest value meets the comparator; goals without one keep today's rule (value at or below the target)
+  - [ ] For `>=` and `>` goals the percentage is the latest value over the target, capped at 100; `<=` and unset goals keep today's calculation
+  - [ ] The dashboard care plan shows "latest → target" with the comparator and an On track or Off track chip; goals without a measure show no chip
+- **Tests:** `DashboardService` and `GoalMapper` tests for each comparator, the unset case and a missing measurement, written first for the SpO2 case that fails today; clinician-app care plan specs; the Cypress goals API feature with a `>=` goal
+- **Data:** the seed's "Maintain SpO2 above 95%" goal sets `>=`
+- **Refs:** [FHIR R4 Goal.target.detail](https://hl7.org/fhir/R4/goal-definitions.html#Goal.target.detail_x_)
+- **Tasks**
+  - [ ] Comparator in DTOs and mapper (test first)
+  - [ ] Progress rule
+  - [ ] Care plan chip
+  - [ ] Seed goal and docs
+
+#### E10-S8 · Show one prior authorization status per order on the clinician dashboard
+Labels: `payer` `frontend` · Size: M
+- **AC**
+  - [ ] An order with a tracked prior authorization shows one status chip (PA pended, PA overdue, Docs requested, Approved, Denied) where the CRD "PA needed" badge sits; the CRD cards stay available on the order
+  - [ ] Under the order the dashboard shows "Decision due" or "Decision was due" with the time, the authorization number when approved, the denial reason when denied, and the payer name
+  - [ ] "View request" opens a read-only dialog with the order's tracked request: status, authorization number, denial reason and decision due time, from the existing `GET /api/prior-auths`
+  - [ ] When any of the patient's requests is overdue, a one-line critical banner under the patient header reads "Prior authorization decision overdue: <order>, due <time>" with a View order link that scrolls to the order
+  - [ ] Open chart, + Note, Submit prior authorization, Complete documentation, Find in-network provider, the timeline and the trends keep working as today
+- **Tests:** clinician-app specs for each chip, the dialog and the banner; the clinician prior authorization Cypress feature asserts the overdue chip and banner
+- **Data:** the seeded overdue request for Priya Nair
+- **Refs:** E9-S18
+- **Tasks**
+  - [ ] Status chip and line
+  - [ ] View request dialog
+  - [ ] Overdue banner
+  - [ ] Specs, Cypress and screenshots
+
+#### E10-S9 · Show each patient's last encounter on the clinician patient list
+Labels: `backend` `frontend` · Size: S
+- **AC**
+  - [ ] `GET /api/patients` items gain `lastEncounterDate`, the latest `Encounter.period.start` date, found with one Encounter search for the page rather than one call per patient
+  - [ ] The patient list's Last encounter column shows the date, or "—" when the patient has none, and sorts by it
+- **Tests:** a `PatientService` test for patients with and without encounters and the single search; roster specs; the Cypress patients API and roster features
+- **Data:** seeded encounters
+- **Refs:** none
+- **Tasks**
+  - [ ] Field and search
+  - [ ] Roster column
+  - [ ] Tests and docs
+
+#### E10-S10 · Add the clinician Schedule page
+Labels: `backend` `frontend` · Size: L
+- **AC**
+  - [ ] `GET /api/appointments?from=&to=` (dates, optional `practitionerId`) lists appointments across patients sorted by start, each with patient name, MRN and the active coverage status; `?patientId=` keeps working
+  - [ ] `POST /api/appointments/{id}/status` moves booked to arrived, arrived to fulfilled, and booked to noshow or cancelled, and answers 422 for any other change (`appointment:write`)
+  - [ ] `/schedule` shows the week strip with a count per day, Mine and All clinicians pills, a "+ New appointment" dialog that uses the existing `POST /api/appointments`, and the day's table (time and length, patient link and MRN, reason, coverage chip, status chip, action)
+  - [ ] The row action is Check in for booked, Start visit for arrived (marks it fulfilled and opens the chart) and Open chart otherwise
+  - [ ] The Schedule nav link opens the page instead of the placeholder message, for every role with `appointment:read`
+- **Tests:** clinic-api tests for the range search, coverage status and each status change, plus `AuthorizationMatrixTest` rows; clinician-app specs; Cypress appointments API and a schedule UI feature
+- **Data:** the seed books one appointment today for each demo patient at fixed times and replaces it on a rerun
+- **Refs:** [FHIR R4 Appointment status](https://hl7.org/fhir/R4/valueset-appointmentstatus.html)
+- **Tasks**
+  - [ ] Range search and status change
+  - [ ] Schedule page and dialog
+  - [ ] Seed visits for today
+  - [ ] Tests, docs and screenshots
+
+#### E10-S11 · Add the clinician Orders worklist
+Labels: `payer` `backend` `frontend` · Size: L
+- **AC**
+  - [ ] `GET /api/orders/worklist?view=` (`needs-action`, `awaiting-payer`, `open`, `completed`) returns `{items, counts}` across patients from clinic data only (ServiceRequest with its CRD coverage, the linked QuestionnaireResponse and the stored prior authorization records), with no payer call (`clinical:read`)
+  - [ ] Each item has the order, patient, date, priority, coverage, documentation status (not needed, not started, in progress with the answered count, complete), prior authorization status with due time and overdue flag, and the next step
+  - [ ] `/orders` shows the view pills with counts and a table (Order with code, Patient, Ordered, Priority, Coverage, Documentation, Prior authorization, Next step)
+  - [ ] Next step buttons open the existing dialogs: Continue documentation, Submit prior authorization and Attach documents; View opens the patient's dashboard
+  - [ ] The Orders nav link opens the page instead of the placeholder message
+- **Tests:** clinic-api tests for each view rule and status, plus `AuthorizationMatrixTest` rows; clinician-app specs; a Cypress orders feature
+- **Data:** the seed adds open orders for Marcus Webb, Ramon Castillo and Robert Osei so every view has rows
+- **Refs:** decision: the stored QuestionnaireResponse does not hold the question total and this page must not fetch a payer package per row, so documentation shows the answered count only
+- **Tasks**
+  - [ ] Worklist endpoint
+  - [ ] Orders page
+  - [ ] Seed orders
+  - [ ] Tests, docs and screenshots
+
+#### E10-S12 · Add the clinician Today page
+Labels: `frontend` · Size: M
+- **AC**
+  - [ ] `/today` is the landing page after login and for `/`; the nav shows Today, Patients, Schedule, Orders and Inbox
+  - [ ] The header shows the date and "N visits · N items need you"
+  - [ ] The Schedule card lists today's visits from the E10-S10 endpoint with Seen and Next markers and a Full day link
+  - [ ] Needs your attention lists active alerts (High BP, Decision overdue, Document request, Prior authorization) and the needs-action orders from E10-S11, each with its action (Acknowledge, View order, Attach documents, Continue)
+  - [ ] The Next patient card shows the next booked or arrived visit: name, age, sex and plan, the latest blood pressure, the last encounter note and any pending prior authorization, with Open dashboard
+  - [ ] Front desk users see the Schedule card only
+- **Tests:** clinician-app specs for each card and the front desk view; a Cypress today feature
+- **Data:** the E10-S10 visits for today
+- **Refs:** depends on E10-S10 and E10-S11
+- **Tasks**
+  - [ ] Route and landing
+  - [ ] Cards
+  - [ ] Specs, Cypress and screenshots
+
+#### E10-S13 · Fix the patient home status, oxygen threshold and heart rate card
+Labels: `backend` `frontend` · Size: M
+- **AC**
+  - [ ] Home lists the patient's pending prior authorizations under the status ("1 thing in progress") with the service name and "Waiting for insurer approval", linking to My insurance; with nothing pending it reads as today
+  - [ ] Oxygen uses one threshold everywhere, the API's `spo2.ref.min` (95): the home status, the vitals band, the legend "Below 95%", the explanation text and the record-vitals warning
+  - [ ] The vitals subtitle names the selected period ("Last 7 days", "Last 30 days", "Last 90 days")
+  - [ ] `GET /api/patients/{id}/trends` accepts `hr` (LOINC 8867-4, `/min`), and the vitals page shows a Heart rate card with the latest value, "Resting, usually 60 to 100" and a line chart
+  - [ ] Blood pressure, oxygen and weight cards, the period selector and the four record-vitals steps keep working as today
+- **Tests:** a `TrendsService` test for `hr`; patient-app specs for the home list, the threshold and the heart rate card; the patient-app Cypress record-vitals feature with 94% oxygen
+- **Data:** seeded heart rate readings
+- **Refs:** `clinical.thresholds.spo2-warn`
+- **Tasks**
+  - [ ] Pending list on home
+  - [ ] One oxygen threshold
+  - [ ] Heart rate trend and card
+  - [ ] Specs, Cypress and screenshots
+
+#### E10-S14 · Restyle the patient's My insurance and fix the profile
+Labels: `payer` `frontend` · Size: S
+- **AC**
+  - [ ] My insurance uses the home card style: a coverage card (plan with an Active pill, payer, member ID, start, end or "Ongoing"), a prior authorization card per request (service name or "Prior authorization", status chip, status sentence, updated date, mono reference) and the claims cards
+  - [ ] The profile keeps one working Sign out row and drops the "Sign out · Coming soon" row
+- **Tests:** patient-app specs for the insurance cards and the profile; the patient-app Cypress insurance feature
+- **Data:** none
+- **Refs:** none
+- **Tasks**
+  - [ ] Insurance cards
+  - [ ] Profile row
+  - [ ] Specs, Cypress and screenshots
+
+
 ## 8. GitHub tracking
 
-Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-issues. Milestones M0–M9 match the epics. Issues copy the story text at creation time; if they drift, this file wins.
+Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-issues. Milestones M0–M10 match the epics. Issues copy the story text at creation time; if they drift, this file wins.
 
 | Epic | Issue | Stories (sub-issues) |
 |---|---|---|
@@ -1113,3 +1338,4 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
 | E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208 |
+| E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228 |
