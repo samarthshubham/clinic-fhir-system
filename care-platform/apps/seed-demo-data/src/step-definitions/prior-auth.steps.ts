@@ -107,6 +107,7 @@ interface ClinicRecord extends FhirResource {
 
 interface PayerClaim extends FhirResource {
   id: string;
+  patient?: { reference?: string };
   created?: string;
   extension?: { url: string; valueDateTime?: string }[];
 }
@@ -169,9 +170,15 @@ When(
       ...record,
       timestamp: submitted.toISOString(),
     });
-    for (const claim of (await apiClient.payerClaims(
-      claimId,
-    )) as PayerClaim[]) {
+    const payerClaims = (await apiClient.payerClaims(claimId)) as PayerClaim[];
+    const memberReference = payerClaims[0]?.patient?.reference;
+    if (memberReference) {
+      const removed =
+        await apiClient.deleteOrphanPriorAuthEobs(memberReference);
+      if (removed > 0)
+        this.log(`Removed ${removed} stale prior authorization record(s)`);
+    }
+    for (const claim of payerClaims) {
       await apiClient.replacePayerResource({
         ...claim,
         created: submitted.toISOString(),

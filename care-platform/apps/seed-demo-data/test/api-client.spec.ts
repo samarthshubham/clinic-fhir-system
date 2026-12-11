@@ -1299,6 +1299,61 @@ describe('clinic prior authorization', () => {
     );
   });
 
+  it('deletes prior authorization ExplanationOfBenefits whose preAuthRef matches no ClaimResponse', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          resourceType: 'Bundle',
+          entry: [{ resource: { id: 'cr1', preAuthRef: 'PA-2' } }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          resourceType: 'Bundle',
+          entry: [
+            { resource: { id: 'e1', preAuthRef: ['PA-1'] } },
+            { resource: { id: 'e2', preAuthRef: ['PA-2'] } },
+            { resource: { id: 'e3' } },
+          ],
+        }),
+      )
+      .mockResolvedValue(new Response(null, { status: 200 }));
+
+    expect(await apiClient.deleteOrphanPriorAuthEobs('Patient/m1')).toBe(1);
+
+    const sent = calls().map(
+      ({ url, init }) => `${init?.method ?? 'GET'} ${decodeURIComponent(url)}`,
+    );
+    expect(sent).toContain(
+      `GET ${PAYER_HAPI}/ClaimResponse?patient=Patient/m1&_count=200`,
+    );
+    expect(sent).toContain(
+      `GET ${PAYER_HAPI}/ExplanationOfBenefit?patient=Patient/m1&_profile=http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-priorauthorization&_count=200`,
+    );
+    expect(sent.filter((call) => call.startsWith('DELETE'))).toEqual([
+      `DELETE ${PAYER_HAPI}/ExplanationOfBenefit/e1?_cascade=delete`,
+    ]);
+  });
+
+  it('keeps every prior authorization ExplanationOfBenefit that has a ClaimResponse', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          resourceType: 'Bundle',
+          entry: [{ resource: { id: 'cr1', preAuthRef: 'PA-1' } }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          resourceType: 'Bundle',
+          entry: [{ resource: { id: 'e1', preAuthRef: ['PA-1'] } }],
+        }),
+      );
+
+    expect(await apiClient.deleteOrphanPriorAuthEobs('Patient/m1')).toBe(0);
+    expect(calls()).toHaveLength(2);
+  });
+
   it('reports a rejected FHIR search', async () => {
     fetchMock.mockResolvedValueOnce(textResponse('down', 500));
 
