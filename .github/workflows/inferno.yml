@@ -20,6 +20,7 @@ jobs:
       COMPOSE_PROJECT_NAME: clinic-inferno-ci
       HAPI_PAYER_REINDEX_EXISTING: "false"
       PAYER_TOKEN_URL: http://host.docker.internal:9095/oauth/token
+      CRD_SERVICE_BASE_URL: http://host.docker.internal:9095
       CYPRESS_INSTALL_BINARY: "0"
       NX_DAEMON: "false"
     steps:

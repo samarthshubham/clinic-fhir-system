@@ -12,6 +12,11 @@ payer:
       northwind-mutual:
         payer-identifier-system: http://northwind-mutual.example/fhir/identifier/payer-id
         payer-identifier: NWM01
+  crd:
+    service-base-url: ${CRD_SERVICE_BASE_URL:http://localhost:9095}
+    trusted-clients:
+      - issuer: http://localhost:4567/custom/crd_server_v221
+        jwks-uri: http://localhost:4567/custom/crd_server_v221/jwks.json
   pas:
     decision-webhook-url: ${PAS_DECISION_WEBHOOK_URL:http://host.docker.internal:9090/api/alerts/prior-auth-subscription}
     decision-webhook-secret: ${PAS_DECISION_WEBHOOK_SECRET:dev-only-pas-decision-webhook-secret}

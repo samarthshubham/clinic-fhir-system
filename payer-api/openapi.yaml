@@ -299,9 +299,10 @@ paths:
       tags: [CRD]
       summary: Evaluate coverage requirements for a hook
       description:
-        Requires a payer system bearer granting Coverage read. Use the prefetch keys advertised for the selected
-        hook. A hook may provide FHIR authorization for allow-listed prefetch fallback reads.
-      security: [{ SystemBearer: [] }]
+        Requires a payer system bearer granting Coverage read, or a CDS Hooks client JWT from a trusted CDS client.
+        Use the prefetch keys advertised for the selected hook. A hook may provide FHIR authorization for
+        allow-listed prefetch fallback reads.
+      security: [{ SystemBearer: [] }, { CdsClientJwt: [] }]
       requestBody:
         required: true
         content:
@@ -1062,6 +1063,13 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Payer member token for the matched Patient from the trusted Praxis member grant.
+    CdsClientJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description:
+        CDS Hooks 2.0 client JWT signed with ES384 or RS384 by a CDS client registered in payer.crd.trusted-clients.
+        aud is the called service URL under payer.crd.service-base-url; keys come from the registered JWKS URL.
     ClientBasic:
       type: http
       scheme: basic
@@ -1399,7 +1407,7 @@ components:
         extension:
           type: object
           description:
-            "`davinci-crd.configuration` may set `coverage-info` to false, which returns empty cards and systemActions. Unknown
+            "`davinci-crd.configuration` may set `coverage-info` to false, which returns empty cards and no systemActions. Unknown
             keys are ignored."
           additionalProperties: true
     CdsResponse:

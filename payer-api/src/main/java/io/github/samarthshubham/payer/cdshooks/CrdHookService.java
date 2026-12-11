@@ -139,7 +139,6 @@ public class CrdHookService {
     if (!request.coverageInfoEnabled()) {
       ObjectNode suppressed = objectMapper.createObjectNode();
       suppressed.putArray("cards");
-      suppressed.putArray("systemActions");
       return suppressed;
     }
     LocalDate today = LocalDate.now(clock);
@@ -185,6 +184,9 @@ public class CrdHookService {
                     : CardSubject.ORDER;
           };
       cards.add(card(decision, subject, request.hookInstance(), targetReference, today));
+    }
+    if (systemActions.isEmpty()) {
+      response.remove("systemActions");
     }
     return response;
   }

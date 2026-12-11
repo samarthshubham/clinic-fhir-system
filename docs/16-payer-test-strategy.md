@@ -65,7 +65,6 @@ The [Inferno runbook](../infra/inferno/README.md) identifies which official suit
 
 | IG | Gap | Issue |
 |---|---|---|
-| CRD | Hook calls authenticate using the payer-issued SMART token. The CRD kit signs hook requests with its own client key and requires an explicitly trusted JWKS registration. | [#179](https://github.com/samarthshubham/clinic-fhir-system/issues/179) |
 | CRD | The discovery suite rejects the configuration options on primary hooks. | [#180](https://github.com/samarthshubham/clinic-fhir-system/issues/180) |
 | SMART | Not a goal: the Backend Services group's `well_known_capabilities_stu2` test expects SMART App Launch (`authorization_endpoint`, the `authorization_code` grant and `S256`). payer-api implements Backend Services only, and SMART 2.2 requires `authorization_endpoint` only with the launch capabilities. | [#181](https://github.com/samarthshubham/clinic-fhir-system/issues/181) |
 | DTR | The payer declares only the DTR operations it implements. `Questionnaire/$next-question` (adaptive forms) and `ValueSet/$expand` are not implemented, so the DTR discovery group still reports them missing; roadmap story E9-S13 adds them. | [#210](https://github.com/samarthshubham/clinic-fhir-system/issues/210) |

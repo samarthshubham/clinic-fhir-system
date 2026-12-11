@@ -70,6 +70,8 @@ class MemberMatchServiceTest {
               List.of(
                   new CrdProperties.PayerIdentifier(
                       "http://praxishealthplan.example/fhir/identifier/payer-id", "PHP01")),
+              List.of(),
+              null,
               List.of()),
           audits,
           Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneOffset.UTC));

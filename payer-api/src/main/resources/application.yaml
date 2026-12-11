@@ -34,6 +34,8 @@ payer:
       - system: http://praxishealthplan.example/fhir/identifier/payer-id
         value: PHP01
     prefetch-fhir-servers: []
+    service-base-url: ${CRD_SERVICE_BASE_URL:}
+    trusted-clients: []
   implementation-guides:
     - url: http://hl7.org/fhir/us/core/ImplementationGuide/hl7.fhir.us.core
       version: 7.0.0

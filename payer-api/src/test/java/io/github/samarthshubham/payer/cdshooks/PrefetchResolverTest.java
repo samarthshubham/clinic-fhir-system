@@ -21,7 +21,8 @@ class PrefetchResolverTest {
   private final PrefetchResolver resolver =
       new PrefetchResolver(
           FhirContext.forR4Cached(),
-          new CrdProperties("Praxis Health Plan", List.of(), List.of(ALLOWED + "/")));
+          new CrdProperties(
+              "Praxis Health Plan", List.of(), List.of(ALLOWED + "/"), null, List.of()));
 
   @Test
   void prefetchedResourcesAreUsedAsSent() throws Exception {

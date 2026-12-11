@@ -1,14 +1,17 @@
 package io.github.samarthshubham.payer.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.samarthshubham.payer.cdshooks.CdsClientAuthentication;
 import io.github.samarthshubham.payer.cdshooks.CdsHooksRejectionAuditFilter;
 import io.github.samarthshubham.payer.interop.FhirSecurityErrorHandler;
 import io.github.samarthshubham.payer.security.JsonSecurityErrorHandler;
+import io.github.samarthshubham.payer.security.SignedJwtVerifier;
 import io.github.samarthshubham.payer.security.SmartPermission;
 import io.github.samarthshubham.payer.security.SystemScopeAuthorization;
 import io.github.samarthshubham.payer.service.AuditEventService;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -17,6 +20,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -27,7 +32,9 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
@@ -36,7 +43,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@Import(JwtConfig.class)
+@Import({JwtConfig.class, ClockConfig.class, SignedJwtVerifier.class})
+@EnableConfigurationProperties(CrdProperties.class)
 public class SecurityConfig {
 
   @Bean
@@ -106,23 +114,38 @@ public class SecurityConfig {
       HttpSecurity http,
       ObjectProvider<AuditEventService> audits,
       FhirSecurityErrorHandler errorHandler,
-      JwtAuthenticationConverter jwtAuthenticationConverter)
+      JwtDecoder jwtDecoder,
+      JwtAuthenticationConverter jwtAuthenticationConverter,
+      CrdProperties crdProperties,
+      SignedJwtVerifier signedJwtVerifier)
       throws Exception {
     audits.ifAvailable(
         service ->
             http.addFilterBefore(
                 new CdsHooksRejectionAuditFilter(service), BearerTokenAuthenticationFilter.class));
-    statelessBearer(
+    JwtAuthenticationProvider payerTokens = new JwtAuthenticationProvider(jwtDecoder);
+    payerTokens.setJwtAuthenticationConverter(jwtAuthenticationConverter);
+    CdsClientAuthentication cdsClients =
+        new CdsClientAuthentication(
+            crdProperties, signedJwtVerifier, new ProviderManager(payerTokens));
+    stateless(
             http.securityMatcher(
-                PathPatternRequestMatcher.withDefaults().matcher("/cds-services/**")),
-            jwtAuthenticationConverter,
-            errorHandler)
+                PathPatternRequestMatcher.withDefaults().matcher("/cds-services/**")))
+        .oauth2ResourceServer(
+            resourceServer ->
+                resourceServer
+                    .authenticationManagerResolver(cdsClients)
+                    .authenticationEntryPoint(errorHandler))
         .authorizeHttpRequests(
             auth ->
                 auth.requestMatchers(HttpMethod.GET, "/cds-services")
                     .permitAll()
                     .requestMatchers(HttpMethod.POST, "/cds-services/*")
-                    .access(SystemScopeAuthorization.requires("Coverage", SmartPermission.READ))
+                    .access(
+                        AuthorizationManagers.anyOf(
+                            SystemScopeAuthorization.requires("Coverage", SmartPermission.READ),
+                            AuthorityAuthorizationManager.hasAuthority(
+                                CdsClientAuthentication.TRUSTED_CDS_CLIENT)))
                     .anyRequest()
                     .denyAll())
         .exceptionHandling(
@@ -166,16 +189,20 @@ public class SecurityConfig {
       JwtAuthenticationConverter jwtAuthenticationConverter,
       AuthenticationEntryPoint entryPoint)
       throws Exception {
-    return http.csrf(AbstractHttpConfigurer::disable)
-        .httpBasic(AbstractHttpConfigurer::disable)
-        .formLogin(AbstractHttpConfigurer::disable)
-        .logout(AbstractHttpConfigurer::disable)
-        .sessionManagement(
-            session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+    return stateless(http)
         .oauth2ResourceServer(
             resourceServer ->
                 resourceServer
                     .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
                     .authenticationEntryPoint(entryPoint));
+  }
+
+  private static HttpSecurity stateless(HttpSecurity http) throws Exception {
+    return http.csrf(AbstractHttpConfigurer::disable)
+        .httpBasic(AbstractHttpConfigurer::disable)
+        .formLogin(AbstractHttpConfigurer::disable)
+        .logout(AbstractHttpConfigurer::disable)
+        .sessionManagement(
+            session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
   }
 }
