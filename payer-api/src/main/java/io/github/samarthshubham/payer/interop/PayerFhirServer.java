@@ -12,6 +12,7 @@ public class PayerFhirServer extends RestfulServer {
   public PayerFhirServer(
       FhirContext fhirContext,
       List<String> implementationGuides,
+      List<String> instantiates,
       List<IResourceProvider> resourceProviders,
       List<OperationScope> operationScopes,
       PublicPayerCatalog directory,
@@ -23,7 +24,8 @@ public class PayerFhirServer extends RestfulServer {
         Stream.of(resourceProviders, directory.providers(), patientAccess.providers())
             .flatMap(List::stream)
             .toList());
-    registerInterceptor(new ImplementationGuideCapabilityInterceptor(implementationGuides));
+    registerInterceptor(
+        new ImplementationGuideCapabilityInterceptor(implementationGuides, instantiates));
     registerInterceptor(new SmartCapabilityInterceptor());
     registerInterceptor(directory);
     registerInterceptor(patientAccess);

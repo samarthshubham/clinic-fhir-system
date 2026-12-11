@@ -13,9 +13,12 @@ import org.hl7.fhir.r4.model.CapabilityStatement;
 public class ImplementationGuideCapabilityInterceptor {
 
   private final List<String> implementationGuides;
+  private final List<String> instantiates;
 
-  public ImplementationGuideCapabilityInterceptor(List<String> implementationGuides) {
+  public ImplementationGuideCapabilityInterceptor(
+      List<String> implementationGuides, List<String> instantiates) {
     this.implementationGuides = List.copyOf(implementationGuides);
+    this.instantiates = List.copyOf(instantiates);
   }
 
   @Hook(Pointcut.SERVER_CAPABILITY_STATEMENT_GENERATED)
@@ -23,6 +26,7 @@ public class ImplementationGuideCapabilityInterceptor {
     CapabilityStatement statement = (CapabilityStatement) capabilityStatement;
     statement.setImplementationGuide(
         implementationGuides.stream().map(CanonicalType::new).toList());
+    statement.setInstantiates(instantiates.stream().map(CanonicalType::new).toList());
     statement.getRest().stream()
         .flatMap(rest -> rest.getResource().stream())
         .filter(resource -> "Group".equals(resource.getType()))

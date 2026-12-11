@@ -14,8 +14,11 @@ class ImplementationGuideCapabilityInterceptorTest {
   private static final String CRD =
       "http://hl7.org/fhir/us/davinci-crd/ImplementationGuide/hl7.fhir.us.davinci-crd|2.2.1";
 
+  private static final String FORMULARY_SERVER =
+      "http://hl7.org/fhir/us/davinci-drug-formulary/CapabilityStatement/usdf-server";
+
   private final ImplementationGuideCapabilityInterceptor interceptor =
-      new ImplementationGuideCapabilityInterceptor(List.of(PAS, CRD));
+      new ImplementationGuideCapabilityInterceptor(List.of(PAS, CRD), List.of(FORMULARY_SERVER));
 
   @Test
   void listsTheConfiguredImplementationGuides() {
@@ -24,6 +27,19 @@ class ImplementationGuideCapabilityInterceptorTest {
     interceptor.listImplementationGuides(capabilityStatement);
 
     assertThat(canonicals(capabilityStatement)).containsExactly(PAS, CRD);
+  }
+
+  @Test
+  void declaresTheServerCapabilityStatementItInstantiates() {
+    CapabilityStatement capabilityStatement = new CapabilityStatement();
+    capabilityStatement.addInstantiates("http://example.org/CapabilityStatement/other");
+
+    interceptor.listImplementationGuides(capabilityStatement);
+    interceptor.listImplementationGuides(capabilityStatement);
+
+    assertThat(capabilityStatement.getInstantiates())
+        .extracting(CanonicalType::getValue)
+        .containsExactly(FORMULARY_SERVER);
   }
 
   @Test

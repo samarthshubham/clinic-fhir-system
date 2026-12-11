@@ -74,7 +74,31 @@ The [Inferno runbook](../infra/inferno/README.md) identifies which official suit
 | PDex | The official payer suite runs the HRex member match as the `northwind-mutual` partner. The runner sets the consent period around the run date, and the golden fixture's consent runs to 2036. Bulk `Group/$multi-member-match` is not on the roadmap. | [#207](https://github.com/samarthshubham/clinic-fhir-system/issues/207) |
 | PDex | Member-scoped Patient search and read pass. Provenance reverse inclusion and synthetic must-support coverage need work. | [#183](https://github.com/samarthshubham/clinic-fhir-system/issues/183) |
 | Plan-Net | Several chained directory searches and seeded must-support examples need verification against Plan-Net 1.2.0. The 1.1.0 suite also reports profile validation failures. | [#186](https://github.com/samarthshubham/clinic-fhir-system/issues/186) |
-| Formulary | Payer metadata needs the server canonical in `CapabilityStatement.instantiates`. The 2.0.1 kit found older-profile validation and example coverage gaps. | [#185](https://github.com/samarthshubham/clinic-fhir-system/issues/185) |
+| Formulary | `CapabilityStatement.instantiates` now declares the server canonical, so the capability group passes. The remaining differences between the 2.0.1 kit and the 2.1.0 profiles are in [Formulary 2.0.1 kit against 2.1.0](#formulary-201-kit-against-210). | [#185](https://github.com/samarthshubham/clinic-fhir-system/issues/185) |
 | TLS | The conformance environment serves the payer over HTTP. A trusted HTTPS endpoint is needed for the kit's transport tests. | [#184](https://github.com/samarthshubham/clinic-fhir-system/issues/184) |
 
 The released PDex, Plan-Net and Drug Formulary suites test earlier versions than the project's declared versions. Keep the native validator on PDex 2.2.0, Plan-Net 1.2.0 and Drug Formulary 2.1.0. Inferno uses HTTP for the internal synthetic environment, so TLS results describe that environment.
+
+### Formulary 2.0.1 kit against 2.1.0
+
+The kit (0.13.3) tests Drug Formulary 2.0.1. The payer validates and publishes 2.1.0, and the pins stay unchanged. The first run found `CapabilityStatement.instantiates` missing, one PayerInsurancePlan without drug coverage and one FormularyItem tier code unknown to 2.0.1. After the fixes below, the six automated groups report:
+
+| Group | Passed | Not passed |
+|---|---|---|
+| Capability statement | 5 | `standalone_auth_tls`: the conformance stack serves HTTP ([#184](https://github.com/samarthshubham/clinic-fhir-system/issues/184)) |
+| PayerInsurancePlan | 15 | none |
+| Formulary | 10 | 3 skipped: the kit finds no `coverage-type`, `formulary-coverage` or `coverage-area` values on the Formulary resources to search with |
+| FormularyItem (Basic) | 14 | `validation_test`: the drug tier `non-preferred`, see below |
+| FormularyDrug (MedicationKnowledge) | 9 | none |
+| Location | 7 | 2 skipped: no `address-city` or `address-postalcode` values on the Location examples |
+
+Differences between the 2.0.1 kit and the 2.1.0 profiles, from the package differentials:
+
+| Profile | Difference in 2.1.0 | Effect on the payer |
+|---|---|---|
+| CapabilityStatement | The version stays 2.0.1, with the same supported profiles and search parameters | `instantiates` uses the unversioned `usdf-server` canonical, which the kit and the guide's conformance expectations accept. The kit's instantiate test passes. |
+| PayerInsurancePlan | `plan:drug-plan.identifier` becomes Must Support, and `cost:coinsurance.value` and `cost:copay.value` have a minimum of 1 | The seeded Gold PPO drug plan carries an identifier, a copay and a coinsurance cost. |
+| PayerInsurancePlan examples | The kit validates every InsurancePlan the search returns as a PayerInsurancePlan, so Silver HMO failed on the required `drug-coverage` and `drug-plan` slices | Silver HMO now declares the profile, a drug plan and a drug coverage that references the published formulary. Gold PPO also gains the pharmacy and formulary contacts and a specialty tier coinsurance cost. |
+| DrugTierCS | 2.1.0 adds `preferred` and `non-preferred`; 2.0.1 has neither | Seeded FormularyItems use `non-preferred`, which is valid in 2.1.0, so the 2.0.1 kit reports one FormularyItem as invalid. No product change. |
+| Formulary, FormularyDrug | No differential change | Kit results apply as they are. |
+| InsurancePlanLocation | `address` is no longer Must Support and `meta.lastUpdated` is dropped from the differential | The Location results are unaffected. |

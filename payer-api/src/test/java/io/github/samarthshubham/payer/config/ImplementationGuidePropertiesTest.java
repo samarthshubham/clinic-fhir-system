@@ -15,7 +15,8 @@ class ImplementationGuidePropertiesTest {
             List.of(
                 new ImplementationGuide(
                     "http://hl7.org/fhir/us/davinci-pas/ImplementationGuide/hl7.fhir.us.davinci-pas",
-                    "2.2.1")));
+                    "2.2.1")),
+            List.of());
 
     assertThat(properties.canonicals())
         .containsExactly(
@@ -24,6 +25,7 @@ class ImplementationGuidePropertiesTest {
 
   @Test
   void missingListMeansNoImplementationGuides() {
-    assertThat(new ImplementationGuideProperties(null).canonicals()).isEmpty();
+    assertThat(new ImplementationGuideProperties(null, null).canonicals()).isEmpty();
+    assertThat(new ImplementationGuideProperties(null, null).instantiates()).isEmpty();
   }
 }

@@ -34,6 +34,7 @@ public class RestfulServerConfig {
             new PayerFhirServer(
                 fhirContext,
                 implementationGuides.canonicals(),
+                implementationGuides.instantiates(),
                 resourceProviders.orderedStream().toList(),
                 operationScopes.orderedStream().toList(),
                 directory,

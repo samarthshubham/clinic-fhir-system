@@ -32,6 +32,46 @@
       "reference": "Location/state-of-illinois"
     }
   ],
+  "contact": [
+    {
+      "purpose": {
+        "coding": [
+          {
+            "system": "http://terminology.hl7.org/CodeSystem/contactentity-type",
+            "code": "PATINF"
+          }
+        ]
+      },
+      "name": {
+        "text": "Praxis Pharmacy Member Services"
+      },
+      "telecom": [
+        {
+          "system": "phone",
+          "value": "+1 (312) 555-0147"
+        }
+      ]
+    },
+    {
+      "purpose": {
+        "coding": [
+          {
+            "system": "http://hl7.org/fhir/us/davinci-drug-formulary/CodeSystem/usdf-PlanContactTypeCS-TEMPORARY-TRIAL-USE",
+            "code": "FORMULARY"
+          }
+        ]
+      },
+      "name": {
+        "text": "Praxis Gold PPO Drug Formulary"
+      },
+      "telecom": [
+        {
+          "system": "url",
+          "value": "https://praxishealthplan.example/formulary/gold-ppo"
+        }
+      ]
+    }
+  ],
   "network": [
     {
       "reference": "Organization/praxis-standard-network"
@@ -108,8 +148,51 @@
                   }
                 }
               ]
+            },
+            {
+              "type": {
+                "coding": [
+                  {
+                    "system": "http://hl7.org/fhir/us/davinci-drug-formulary/CodeSystem/usdf-DrugTierCS-TEMPORARY-TRIAL-USE",
+                    "code": "specialty"
+                  }
+                ]
+              },
+              "cost": [
+                {
+                  "type": {
+                    "coding": [
+                      {
+                        "system": "http://hl7.org/fhir/us/davinci-drug-formulary/CodeSystem/usdf-BenefitCostTypeCS-TEMPORARY-TRIAL-USE",
+                        "code": "coinsurance"
+                      }
+                    ]
+                  },
+                  "qualifiers": [
+                    {
+                      "coding": [
+                        {
+                          "system": "http://hl7.org/fhir/us/davinci-drug-formulary/CodeSystem/usdf-CostShareOptionCS-TEMPORARY-TRIAL-USE",
+                          "code": "after-deductible"
+                        }
+                      ]
+                    }
+                  ],
+                  "value": {
+                    "value": 20,
+                    "system": "http://unitsofmeasure.org",
+                    "code": "%"
+                  }
+                }
+              ]
             }
           ]
+        }
+      ],
+      "identifier": [
+        {
+          "system": "http://praxishealthplan.example/fhir/identifier/drug-plan",
+          "value": "PGP-RX-2026-117"
         }
       ]
     }
