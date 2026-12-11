@@ -437,6 +437,17 @@ class ApiClient {
     return responseEntry?.resource ?? null;
   }
 
+  async discardPriorAuthDecision(decision: FhirResource): Promise<void> {
+    const { request, patient } = decision as FhirResource & {
+      request?: { reference?: string };
+      patient?: { reference?: string };
+    };
+    if (!request?.reference?.startsWith('Claim/') || !patient?.reference)
+      throw new Error('PAS ClaimResponse is missing its Claim or patient');
+    await this.deleteWithReferences('payer', request.reference);
+    await this.deleteOrphanPriorAuthEobs(patient.reference);
+  }
+
   async submitPriorAuth(
     token: string,
     bundle: FhirResource,

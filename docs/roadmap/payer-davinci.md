@@ -1322,6 +1322,20 @@ Labels: `payer` `frontend` · Size: S
   - [ ] Profile row
   - [ ] Specs, Cypress and screenshots
 
+#### E10-S15 · Restore Tony Stark's pended prior authorization when the seed reruns after a decision
+Labels: `payer` `bug` · Size: S
+- **AC**
+  - [ ] When the seed finds Tony Stark's cardiac stress test Claim already decided, it deletes the Claim, its ClaimResponse and the PDex prior authorization ExplanationOfBenefit, then submits the PAS fixture again so the request is pended
+  - [ ] An undecided request is left as it is
+  - [ ] Two seed runs in a row pass with the same counts, also after the request was decided in the payer app
+- **Tests:** seed-demo-data unit tests for discarding a decided prior authorization and for a ClaimResponse without its Claim; two seed runs, and a third after deciding the request
+- **Data:** none
+- **Refs:** [PAS ClaimResponse review action](https://hl7.org/fhir/us/davinci-pas/STU2/StructureDefinition-profile-claimresponse.html); same cleanup as E10-S6, which replaces Priya Nair's request
+- **Tasks**
+  - [ ] Replace a decided request
+  - [ ] Unit tests
+  - [ ] Seed twice and again after a decision
+
 
 ## 8. GitHub tracking
 
@@ -1339,4 +1353,4 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
 | E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208 |
-| E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228 |
+| E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |
