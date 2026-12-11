@@ -184,6 +184,26 @@ class PasBundleBuilderTest {
   }
 
   @Test
+  void claimItemCarriesTheOrderNameBesideTheUnchangedCoding() {
+    var input = mri();
+    input.order().getCode().setText("MRI lumbar spine without contrast");
+
+    var productOrService = claim(build(input)).getItemFirstRep().getProductOrService();
+
+    assertThat(productOrService.getText()).isEqualTo("MRI lumbar spine without contrast");
+    assertThat(productOrService.getCodingFirstRep().getCode()).isEqualTo("72148");
+    assertThat(productOrService.getCoding()).hasSize(1);
+  }
+
+  @Test
+  void claimItemHasNoTextWhenTheOrderHasNone() {
+    var input = mri();
+    input.order().getCode().setText(null);
+
+    assertThat(claim(build(input)).getItemFirstRep().getProductOrService().hasText()).isFalse();
+  }
+
+  @Test
   void usesExplicitPasBillingCodeForAClinicallyCodedOrder() {
     var input = mri();
     input

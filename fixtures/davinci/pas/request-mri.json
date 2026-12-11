@@ -148,7 +148,8 @@
                   "system": "http://www.ama-assn.org/go/cpt",
                   "code": "72148"
                 }
-              ]
+              ],
+              "text": "MRI lumbar spine without contrast"
             },
             "locationCodeableConcept": {
               "coding": [

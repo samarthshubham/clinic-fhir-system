@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 
 class PriorAuthQueueServiceTest {
 
+  private static final String CPT = "http://www.ama-assn.org/go/cpt";
   private static final Instant NOW = Instant.parse("2026-11-27T10:00:00Z");
   private final FhirClientStub fhir = new FhirClientStub();
   private final PriorAuthQueueService service =
@@ -73,6 +74,19 @@ class PriorAuthQueueServiceTest {
               assertThat(item.secondsRemaining()).isEqualTo(172_800);
               assertThat(item.breached()).isFalse();
             });
+  }
+
+  @Test
+  void aClaimStoredWithoutItemTextShowsItsCode() {
+    Claim claim = claim("1", "normal", "2026-11-26T10:00:00Z");
+    claim
+        .getItemFirstRep()
+        .setProductOrService(new CodeableConcept(new Coding(CPT, "93015", null)));
+    fhir.givenSearchResult(Claim.class, bundleOf(claim, decision("1", NOW, "A4"), patient()));
+
+    assertThat(service.pended().items())
+        .singleElement()
+        .satisfies(item -> assertThat(item.service()).isEqualTo("93015"));
   }
 
   @Test
