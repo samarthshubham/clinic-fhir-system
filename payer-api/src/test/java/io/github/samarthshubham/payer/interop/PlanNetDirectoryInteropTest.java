@@ -201,6 +201,36 @@ class PlanNetDirectoryInteropTest {
   @ParameterizedTest
   @ValueSource(
       strings = {
+        "/InsurancePlan?owned-by:Organization.name=Praxis",
+        "/InsurancePlan?administered-by.name=Praxis",
+        "/OrganizationAffiliation?primary-organization.name=Praxis",
+        "/OrganizationAffiliation?participating-organization:Organization.name=Praxis",
+        "/OrganizationAffiliation?network.name=Praxis",
+        "/Location?_has:InsurancePlan:coverage-area:name=Praxis",
+        "/Location?_has:InsurancePlan:coverage-area:plan-type=gold"
+      })
+  void forwardsSupportedChainedAndReverseChainedSearches(String path) throws Exception {
+    when(payerHapi.search().byUrl(anyString()).returnBundle(Bundle.class).execute())
+        .thenReturn(new Bundle().setType(Bundle.BundleType.SEARCHSET));
+
+    assertThat(get(path.replace(":", "%3A"))).extracting(HttpResponse::statusCode).isEqualTo(200);
+
+    var urls = ArgumentCaptor.forClass(String.class);
+    verify(payerHapi.search(), org.mockito.Mockito.atLeastOnce()).byUrl(urls.capture());
+    String query = path.substring(path.indexOf('?') + 1);
+    assertThat(URLDecoder.decode(urls.getValue(), StandardCharsets.UTF_8)).contains(query);
+  }
+
+  @Test
+  void rejectsReverseChainThroughUndeclaredParameter() throws Exception {
+    assertThat(get("/Location?_has:InsurancePlan:coverage-area:bogus=1").statusCode())
+        .isEqualTo(400);
+    verifyNoInteractions(payerHapi);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
         "_include=*",
         "_revinclude=Patient:general-practitioner",
         "_profile=private",
