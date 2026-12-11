@@ -2,7 +2,7 @@ x-inferno: &inferno
   image: clinic-inferno:1.6.0
   build: .
   environment:
-    INFERNO_HOST: http://inferno:4567
+    INFERNO_HOST: http://localhost:4567
     REDIS_URL: redis://redis:6379/0
     FHIR_RESOURCE_VALIDATOR_URL: http://hl7-validator:3500
     FHIRPATH_URL: http://fhirpath:6789
@@ -44,6 +44,8 @@ services:
   worker:
     <<: *inferno
     command: [bundle, exec, sidekiq, -r, ./worker.rb, -c, "1"]
+    network_mode: service:inferno
+    extra_hosts: []
     depends_on:
       inferno:
         condition: service_started

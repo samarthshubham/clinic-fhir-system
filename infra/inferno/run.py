@@ -102,13 +102,30 @@ def runs(kit):
         case "crd":
             inputs = {"base_url": PAYER, "encryption_method": "ES384", "authentication_required": "no"}
             yield "crd_v221_server_discovery_group", inputs
-            yield "crd_v221_server_order_sign", {
-                **inputs,
-                "mock_ehr_bundle": '{"resourceType":"Bundle","type":"collection"}',
-                "manual_continuation": "no",
-                "order_sign_service_ids": "order-sign-crd",
-                "order_sign_request_bodies": json.dumps([fixture("crd/order-sign-request.json")]),
+            # Inferno signs each hook call as its trusted CDS client and sets fhirServer and the access token.
+            fhir_authorization = {
+                "token_type": "Bearer",
+                "scope": "user/Patient.rs user/Coverage.rs user/ServiceRequest.rs",
+                "subject": "praxis-health-plan-crd",
             }
+            hooks = [
+                ("order_sign", "ES384"),
+                ("order_sign", "RS384"),
+                ("appointment_book", "ES384"),
+                ("encounter_start", "ES384"),
+                ("order_dispatch", "ES384"),
+            ]
+            for hook, algorithm in hooks:
+                name = hook.replace("_", "-")
+                body = {**fixture(f"crd/{name}-request.json"), "fhirAuthorization": fhir_authorization}
+                yield f"crd_v221_server_{hook}", {
+                    **inputs,
+                    "encryption_method": algorithm,
+                    "mock_ehr_bundle": '{"resourceType":"Bundle","type":"collection"}',
+                    "manual_continuation": "no",
+                    f"{hook}_service_ids": f"{name}-crd",
+                    f"{hook}_request_bodies": json.dumps([body]),
+                }
         case "dtr":
             yield "dtr_payer_v220_discovery", {"url": FHIR}
             yield "dtr_payer_v220_backend_services", {

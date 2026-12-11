@@ -8,9 +8,10 @@ How payer-api decides who is calling and what they may do. The decision is [ADR 
 |---|---|---|---|
 | Payer staff (payer-app) | `POST /api/auth/login`, `POST /api/auth/refresh` | `roles` (`UM_REVIEWER`, `PAYER_ADMIN`) | `/api/**` JSON endpoints |
 | Systems (clinic-api, another payer) | `POST /oauth/token`, `grant_type=client_credentials` | `scope` with SMART v2 system scopes, `client_id` | `/fhir/**` interop, `POST /cds-services/*` CRD hooks |
+| Trusted CDS clients (an EHR) | its own signed JWT, one per hook call | `iss`, the service URL as `aud`, `exp`, `jti` | `POST /cds-services/*` CRD hooks only |
 | Members (through clinic-api) | `POST /oauth/token`, payer-specific member grant | `scope=patient/*.rs`, `patient` claim | `/fhir/**` interop, own compartment only |
 
-All three are HS256 JWTs signed with `payer.auth.jwt-secret` (env `PAYER_JWT_SECRET`, at least 32 bytes), issuer `payer-api`, `token_type=access`. Staff refresh tokens have `token_type=refresh` and are rejected as bearer tokens, as in clinic-api.
+Staff, system and member tokens are HS256 JWTs signed with `payer.auth.jwt-secret` (env `PAYER_JWT_SECRET`, at least 32 bytes), issuer `payer-api`, `token_type=access`. Staff refresh tokens have `token_type=refresh` and are rejected as bearer tokens, as in clinic-api.
 
 ## 2. Staff: roles → permissions
 
@@ -119,8 +120,14 @@ the payer rechecks the consent at every poll and download.
 `/cds-services/**` has its own filter chain, with the same `OperationOutcome` errors as `/fhir/**` (`FhirSecurityErrorHandler`):
 
 - `GET /cds-services` (discovery) is public.
-- `POST /cds-services/{id}` needs a system token whose scopes grant `Coverage` read (`system/Coverage.r`, or `system/*.r`). No token gets 401; a staff token, a member token or a system token without that scope gets 403 (`SystemScopeAuthorization`).
-- CDS Hooks' own JWT client authentication is not used: callers get the bearer token from `/oauth/token` like every other system.
+- `POST /cds-services/{id}` accepts either of two bearers (`CdsClientAuthentication` picks the route by the token's `iss`):
+  - a payer system token whose scopes grant `Coverage` read (`system/Coverage.r`, or `system/*.r`). A staff token, a member token or a system token without that scope gets 403 (`SystemScopeAuthorization`);
+  - a [CDS Hooks client JWT](https://cds-hooks.hl7.org/2.0/#trusting-cds-clients) from a client registered in `payer.crd.trusted-clients` with its `issuer` and `jwks-uri`. `SignedJwtVerifier` checks it like a client assertion: ES384 or RS384 only (never `none` or a symmetric algorithm), a `kid` that matches exactly one key from the registered JWKS URL, a valid signature, `aud` exactly the called service URL under `payer.crd.service-base-url` (env `CRD_SERVICE_BASE_URL`, never the request's `Host`), `exp` in the future and at most 5 minutes ahead, and a `jti` not used before by that issuer. `sub` is not checked; CDS Hooks 2.0 does not define it.
+- Keys come only from the registered `jwks-uri`, fetched on each call. A `jku` header that differs from it is rejected, and `jku` or `x5u` URLs in a token are never fetched.
+- No token or an invalid one gets 401 with `WWW-Authenticate: Bearer error="invalid_token"`; the rejection reason is logged with the registered issuer, not returned. A trusted client JWT authenticates only on `/cds-services/**`: the `/fhir/**` and `/api/**` chains accept payer tokens only.
+- Accepted calls are audited with the client's issuer as the agent.
+
+Decision: trusted clients and the audience base URL are configuration, not a registration endpoint, because CDS Hooks 2.0 leaves client registration out of band and asks services to allow-list `iss` and `jku`.
 
 ## 6. Configuration and secrets
 
@@ -131,6 +138,8 @@ the payer rechecks the consent at every poll and download.
 | `payer.auth.users` | none | `reviewer` / `Reviewer#2026` (`UM_REVIEWER`), `payeradmin` / `PayerAdmin#2026` (`PAYER_ADMIN`) |
 | `payer.auth.clients` | none | `clinic-api` / `dev-only-clinic-api-client-secret` with `system/Claim.c`, `system/Claim.r`, `system/Coverage.r` (CRD hooks), `system/Questionnaire.r`; member grant enabled; the hash can be replaced with `PAYER_CLINIC_API_CLIENT_SECRET_HASH`. `northwind-mutual` / `dev-only-northwind-mutual-client-secret` with `system/Patient.r` and the PDex read scopes. `kestrel-dtr-client` with `system/Questionnaire.r` and the public ES384 and RS384 keys of the Inferno SMART test kit, so the DTR kit's Backend Services group can sign in |
 | `payer.payer-to-payer.clients` | none | `northwind-mutual` → Northwind Mutual's payer identifier `NWM01` |
+| `payer.crd.service-base-url` | `${CRD_SERVICE_BASE_URL:}`; required once a trusted CDS client is registered | `http://localhost:9095`; the Inferno runbook sets `http://host.docker.internal:9095`, the URL the kit calls |
+| `payer.crd.trusted-clients` | none | the Inferno CRD kit: issuer `http://localhost:4567/custom/crd_server_v221`, JWKS `http://localhost:4567/custom/crd_server_v221/jwks.json` |
 
 `/actuator/health`, `/actuator/info` and `/actuator/prometheus` are public, like clinic-api. Nothing logs tokens, secrets or member data (NFR-SEC-6).
 
@@ -144,6 +153,7 @@ the payer rechecks the consent at every poll and download.
 | `SignedJwtVerifierTest`, `SmartBackendServicesInteropTest` | assertion checks (key, `kid`, `jku`, `typ`, `alg`, `iss`/`sub`, exact `aud`, `exp`, `jti` replay); over real HTTP: discovery lists only implemented methods, ES384 and RS384 assertions get tokens, replays get 401 |
 | `ScopeInterceptorInteropTest` | over real HTTP: a wrong scope gets 403, member A reading member B gets 403, 401s are `OperationOutcome`s, metadata advertises SMART |
 | `CdsHooksInteropTest` | public discovery; hook calls without a token (401), without `system/Coverage.r` or with a member token (403), as `OperationOutcome`s |
+| `TrustedCdsClientInteropTest`, `CrdPropertiesTest` | over real HTTP: ES384 and RS384 client JWTs and the SMART token both get the golden order-sign response; 401 for another key, HS256, another service's or the request host's `aud`, a past, missing or distant `exp`, a replayed or missing `jti`, an unregistered issuer and a foreign `jku` (never fetched); the client JWT opens neither `/fhir` nor `/api`; registration checks |
 | `AuthorizationMatrixTest` | every JSON endpoint and interop operation × anonymous, both staff roles, clinic-api, a system reader and two members |
 | `QuestionnairePackageInteropTest` | `$questionnaire-package` and `$log-questionnaire-errors` over real HTTP: the golden package for clinic-api, a context-only request, 422 for an unknown member, 400s for bad input, 403 for a member token |
 | `PayerToPayerInteropTest`, `MemberMatchServiceTest` | `Patient/$member-match` over real HTTP: the golden match for the registered partner, 422 without consent or with a consent that cannot be complied with, 403 for clinic-api and member tokens; the export holds only consented members and drops restricted resources under a `#regular` consent |

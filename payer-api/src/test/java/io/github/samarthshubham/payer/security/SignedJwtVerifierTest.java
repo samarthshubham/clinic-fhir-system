@@ -109,6 +109,21 @@ class SignedJwtVerifierTest {
   }
 
   @Test
+  void aTrustWithoutSubjectChecksTheIssuerButNotSub() {
+    Trust issuerOnly = new Trust(CLIENT_ID, null, TOKEN_URL, inlineKeys.registeredKeys(), null);
+
+    assertThat(verifier.verify(sign(EC_KEY, valid().subject(null).build()), issuerOnly).getIssuer())
+        .isEqualTo(CLIENT_ID);
+    assertThat(
+            verifier
+                .verify(sign(EC_KEY, valid().subject("ehr-user").build()), issuerOnly)
+                .getSubject())
+        .isEqualTo("ehr-user");
+    assertRejected(
+        sign(EC_KEY, valid().issuer("someone-else").subject(null).build()), issuerOnly, "iss");
+  }
+
+  @Test
   void headerMustUseASupportedAlgorithmAndTheRegisteredKeyIdAndUrl() {
     assertRejected(sign(EC_KEY, valid().build(), header -> header.type(null)), "typ");
     assertRejected(

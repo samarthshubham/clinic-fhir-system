@@ -31,9 +31,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 /**
- * Verifies one-time JWTs signed with a registered asymmetric key (SMART client assertions). Keys
- * come only from the registered JWK Set or the registered JWKS URL, and each {@code jti} is
- * accepted once per issuer until its {@code exp}.
+ * Verifies one-time JWTs signed with a registered asymmetric key (SMART client assertions and CDS
+ * Hooks client JWTs). Keys come only from the registered JWK Set or the registered JWKS URL, and
+ * each {@code jti} is accepted once per issuer until its {@code exp}. A {@link Trust} without a
+ * subject leaves {@code sub} unchecked.
  */
 @Component
 public class SignedJwtVerifier {
@@ -161,7 +162,7 @@ public class SignedJwtVerifier {
 
   private void checkClaims(JWTClaimsSet claims, Trust trust) {
     if (!Objects.equals(trust.issuer(), claims.getIssuer())
-        || !Objects.equals(trust.subject(), claims.getSubject())) {
+        || (trust.subject() != null && !trust.subject().equals(claims.getSubject()))) {
       throw new InvalidSignedJwtException("iss or sub is not the registered client");
     }
     if (claims.getAudience() == null || !claims.getAudience().contains(trust.audience())) {
