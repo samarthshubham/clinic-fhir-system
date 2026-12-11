@@ -58,6 +58,14 @@ class FhirMetadataInteropTest {
   }
 
   @Test
+  void metadataInstantiatesTheUsDrugFormularyServer() {
+    assertThat(fetchMetadata().getInstantiates())
+        .extracting(CanonicalType::getValue)
+        .containsExactly(
+            "http://hl7.org/fhir/us/davinci-drug-formulary/CapabilityStatement/usdf-server");
+  }
+
+  @Test
   void repeatedMetadataCallsDoNotDuplicateImplementationGuides() {
     fetchMetadata();
 

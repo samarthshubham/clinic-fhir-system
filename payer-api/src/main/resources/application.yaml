@@ -59,6 +59,8 @@ payer:
       version: 2.1.0
     - url: http://hl7.org/fhir/us/davinci-atr/ImplementationGuide/hl7.fhir.us.davinci-atr
       version: 2.1.0
+  instantiates:
+    - http://hl7.org/fhir/us/davinci-drug-formulary/CapabilityStatement/usdf-server
 
 logging:
   level:
