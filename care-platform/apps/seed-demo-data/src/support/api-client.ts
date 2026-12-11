@@ -22,6 +22,9 @@ export const SEED_CLINIC = {
   phone: '5550100100',
 };
 
+const PDEX_PRIOR_AUTHORIZATION =
+  'http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-priorauthorization';
+
 export interface CreatedResource {
   id: string;
 }
@@ -1028,6 +1031,39 @@ class ApiClient {
       identifier: `http://praxis.clinic/fhir/identifier/claim|${claimId}`,
     });
     return this.fhirResources(`${PAYER_FHIR}/Claim?${query}`);
+  }
+
+  async deleteOrphanPriorAuthEobs(patientReference: string): Promise<number> {
+    const [responses, eobs] = await Promise.all([
+      this.fhirResources(
+        `${PAYER_FHIR}/ClaimResponse?${new URLSearchParams({ patient: patientReference, _count: '200' })}`,
+      ),
+      this.fhirResources(
+        `${PAYER_FHIR}/ExplanationOfBenefit?${new URLSearchParams({
+          patient: patientReference,
+          _profile: PDEX_PRIOR_AUTHORIZATION,
+          _count: '200',
+        })}`,
+      ),
+    ]);
+    const decided = new Set(
+      responses.map(
+        (response) =>
+          (response as FhirResource & { preAuthRef?: string }).preAuthRef,
+      ),
+    );
+    const orphans = eobs.filter((eob) => {
+      const refs =
+        (eob as FhirResource & { preAuthRef?: string[] }).preAuthRef ?? [];
+      return refs.length > 0 && !refs.some((ref) => decided.has(ref));
+    });
+    for (const eob of orphans) {
+      await this.deleteWithReferences(
+        'payer',
+        `ExplanationOfBenefit/${(eob as FhirResource & { id: string }).id}`,
+      );
+    }
+    return orphans.length;
   }
 
   private async fhirResources(url: string): Promise<FhirResource[]> {
