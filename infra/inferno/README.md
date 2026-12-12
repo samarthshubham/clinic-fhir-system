@@ -39,14 +39,14 @@ The nightly selection exercises these official groups with the repository's synt
 | ----------------- | ----------------------------------------------------------------------------------- |
 | CRD               | Discovery, and the order-sign (ES384 and RS384), appointment-book, encounter-start and order-dispatch hooks |
 | DTR               | Payer and SMART discovery, Questionnaire operations and `$log-questionnaire-errors` |
-| PAS               | Approval, denial and pending scenarios, plus request error handling                 |
+| PAS               | Approval and denial scenarios, subscription setup and the pended scenario with a reviewer decision, plus request error handling |
 | PDex              | Capability statement, `$member-match` and Patient search/read with a member token   |
 | Plan-Net          | Server suite with seeded directory fixture IDs                                      |
 | US Drug Formulary | Six automated server groups, from capability discovery through Location tests       |
 
 Open the UI for additional scenario inputs and groups requiring a tester or an external client, including Formulary's visual inspection and attestation. The [test strategy](../../docs/16-payer-test-strategy.md#4-known-conformance-gaps) records guide editions, outcomes and follow-up issues.
 
-The scheduled PAS Pending scenario reports an incomplete result when the kit reaches its wait for a reviewer decision and callback. To exercise the callback interaction, set up the subscription in the PAS suite and complete a reviewer decision while the kit is waiting.
+The PAS pended scenario runs the Subscription Setup group and then the pended use case in one Inferno session, as the `kestrel-pas-client` development client (set `PAYER_PAS_CLIENT_SECRET` if the dev stack uses a different secret). Each run submits the pended request under a new Claim and Bundle identifier. While the kit waits for the notification, the runner signs in as the `reviewer` user (`PAYER_REVIEWER_PASSWORD` overrides the dev password), approves the one new pended request through `POST /api/prior-auths/{claimId}/decision`, and the payer notifies the registered endpoint at `http://localhost:4567/`, which resumes the kit.
 
 Stop Inferno after checking its reports:
 

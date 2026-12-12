@@ -40,14 +40,14 @@
         },
         "use": "preauthorization",
         "patient": {
-          "reference": "Patient/ramon-castillo"
+          "reference": "http://praxis.clinic/fhir/Patient/ramon-castillo"
         },
         "created": "2026-08-20T10:15:00-05:00",
         "insurer": {
-          "reference": "Organization/praxis-health-plan"
+          "reference": "http://praxishealthplan.example/fhir/Organization/praxis-health-plan"
         },
         "provider": {
-          "reference": "Organization/praxis-clinic"
+          "reference": "http://praxis.clinic/fhir/Organization/praxis-clinic"
         },
         "priority": {
           "coding": [
@@ -67,7 +67,7 @@
             ],
             "sequence": 1,
             "provider": {
-              "reference": "PractitionerRole/aisha-patel-praxis-clinic"
+              "reference": "http://praxis.clinic/fhir/PractitionerRole/aisha-patel-praxis-clinic"
             }
           }
         ],
@@ -90,7 +90,7 @@
             "sequence": 1,
             "focal": true,
             "coverage": {
-              "reference": "Coverage/coverage-ramon-castillo"
+              "reference": "http://praxis.clinic/fhir/Coverage/coverage-ramon-castillo"
             }
           }
         ],
@@ -124,7 +124,7 @@
               {
                 "url": "http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-requestedService",
                 "valueReference": {
-                  "reference": "ServiceRequest/cgm-ramon-castillo"
+                  "reference": "http://praxis.clinic/fhir/ServiceRequest/cgm-ramon-castillo"
                 }
               }
             ],
@@ -192,7 +192,7 @@
               ]
             },
             "valueReference": {
-              "reference": "QuestionnaireResponse/cgm-ramon-castillo-dtr"
+              "reference": "http://praxis.clinic/fhir/QuestionnaireResponse/cgm-ramon-castillo-dtr"
             }
           }
         ]
@@ -296,7 +296,7 @@
         "status": "active",
         "subscriberId": "PHP-10002",
         "beneficiary": {
-          "reference": "Patient/ramon-castillo"
+          "reference": "http://praxis.clinic/fhir/Patient/ramon-castillo"
         },
         "relationship": {
           "coding": [
@@ -312,7 +312,7 @@
         },
         "payor": [
           {
-            "reference": "Organization/praxis-health-plan"
+            "reference": "http://praxishealthplan.example/fhir/Organization/praxis-health-plan"
           }
         ]
       }
@@ -379,7 +379,7 @@
           "unit": "each"
         },
         "subject": {
-          "reference": "Patient/ramon-castillo"
+          "reference": "http://praxis.clinic/fhir/Patient/ramon-castillo"
         }
       }
     },
@@ -394,10 +394,10 @@
           ]
         },
         "practitioner": {
-          "reference": "Practitioner/aisha-patel"
+          "reference": "http://praxis.clinic/fhir/Practitioner/aisha-patel"
         },
         "organization": {
-          "reference": "Organization/praxis-clinic"
+          "reference": "http://praxis.clinic/fhir/Organization/praxis-clinic"
         },
         "telecom": [
           {
@@ -449,7 +449,7 @@
         "status": "completed",
         "authored": "2026-08-20T10:10:00-05:00",
         "author": {
-          "reference": "PractitionerRole/aisha-patel-praxis-clinic"
+          "reference": "http://praxis.clinic/fhir/PractitionerRole/aisha-patel-praxis-clinic"
         },
         "item": [
           {
@@ -531,7 +531,7 @@
         ],
         "id": "cgm-ramon-castillo-dtr",
         "subject": {
-          "reference": "Patient/ramon-castillo"
+          "reference": "http://praxis.clinic/fhir/Patient/ramon-castillo"
         }
       }
     }

@@ -40,14 +40,14 @@
         },
         "use": "preauthorization",
         "patient": {
-          "reference": "Patient/gerald-horton"
+          "reference": "http://praxis.clinic/fhir/Patient/gerald-horton"
         },
         "created": "2026-08-20T10:15:00-05:00",
         "insurer": {
           "reference": "http://praxishealthplan.example/fhir/Organization/praxis-health-plan"
         },
         "provider": {
-          "reference": "Organization/praxis-clinic"
+          "reference": "http://praxis.clinic/fhir/Organization/praxis-clinic"
         },
         "priority": {
           "coding": [
@@ -62,7 +62,7 @@
             "sequence": 1,
             "focal": true,
             "coverage": {
-              "reference": "Coverage/coverage-gerald-horton"
+              "reference": "http://praxis.clinic/fhir/Coverage/coverage-gerald-horton"
             }
           }
         ],
@@ -174,7 +174,7 @@
         "status": "active",
         "subscriberId": "PHP-10003",
         "beneficiary": {
-          "reference": "Patient/gerald-horton"
+          "reference": "http://praxis.clinic/fhir/Patient/gerald-horton"
         },
         "relationship": {
           "coding": [
