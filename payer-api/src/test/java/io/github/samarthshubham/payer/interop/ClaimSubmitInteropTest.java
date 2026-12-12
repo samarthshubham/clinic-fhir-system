@@ -5,6 +5,10 @@ import static io.github.samarthshubham.payer.support.GoldenFhir.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ca.uhn.fhir.context.FhirContext;
@@ -17,8 +21,10 @@ import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceVersionConflictException;
 import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import io.github.samarthshubham.payer.service.ClaimSubmitService;
+import io.github.samarthshubham.payer.service.PasSubscriptionService;
 import io.github.samarthshubham.payer.service.TokenService;
 import io.github.samarthshubham.payer.support.FhirClientStub;
+import io.github.samarthshubham.payer.support.PasBundleRules;
 import io.github.samarthshubham.payer.support.TestAuth;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
@@ -59,6 +65,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.bean.override.convention.TestBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ClaimSubmitInteropTest {
@@ -72,6 +79,7 @@ class ClaimSubmitInteropTest {
 
   @LocalServerPort private int port;
 
+  @MockitoBean private PasSubscriptionService subscriptions;
   @Autowired private TokenService tokenService;
   @Autowired private MeterRegistry registry;
 
@@ -111,6 +119,55 @@ class ClaimSubmitInteropTest {
     assertThat(payerHapi.lastSearchCriteria(Coverage.class))
         .contains(
             "identifier=http://praxishealthplan.example/fhir/identifier/member-id|" + memberId);
+  }
+
+  @Test
+  void aPendedSubmissionKeepsItsResponseForLaterNotifications() {
+    givenActiveMember("member-gerald");
+
+    Bundle answer = submit("request-polysomnography.json");
+
+    verify(subscriptions).keepResponseContext(anyString(), any(Bundle.class));
+    assertThat(resource(answer, ClaimResponse.class).getDisposition()).contains("Pended");
+  }
+
+  @Test
+  void aDecidedSubmissionKeepsNothing() {
+    givenActiveMember("member-ramon");
+
+    submit("request-cgm.json");
+
+    verify(subscriptions, never()).keepResponseContext(anyString(), any(Bundle.class));
+  }
+
+  @Test
+  void aFailureKeepingThePendedResponseDoesNotFailTheSubmission() {
+    givenActiveMember("member-gerald");
+    org.mockito.Mockito.doThrow(new IllegalStateException("store down"))
+        .when(subscriptions)
+        .keepResponseContext(anyString(), any(Bundle.class));
+
+    Bundle answer = submit("request-polysomnography.json");
+
+    assertThat(resource(answer, ClaimResponse.class).getDisposition()).contains("Pended");
+  }
+
+  @Test
+  void relativeRequestReferencesComeBackAsTheBundledEntryUrls() {
+    givenActiveMember("member-ramon");
+    Bundle request = fixture(Bundle.class, "pas/request-cgm.json");
+    Claim claim = resource(request, Claim.class);
+    claim.getPatient().setReference("Patient/ramon-castillo");
+    claim.getInsurer().setReference("Organization/praxis-health-plan");
+    claim.getProvider().setReference("Organization/praxis-clinic");
+
+    Bundle answer = submit(request);
+
+    assertThat(PasBundleRules.invalidFullUrls(answer)).isEmpty();
+    assertThat(PasBundleRules.referencesWithoutExactlyOneEntry(answer, false)).isEmpty();
+    ClaimResponse response = resource(answer, ClaimResponse.class);
+    assertThat(response.getInsurer().getReference())
+        .isEqualTo("http://praxishealthplan.example/fhir/Organization/praxis-health-plan");
   }
 
   @ParameterizedTest
@@ -310,7 +367,7 @@ class ClaimSubmitInteropTest {
     assertThat(orderer.getIdentifier().getSystem())
         .isEqualTo("http://praxis.clinic/fhir/identifier/practitioner-role");
     assertThat(orderer.getIdentifier().getValue())
-        .isEqualTo("2aee35b2-a615-337b-a6d2-8dd9ba6b5c21");
+        .isEqualTo("2aee35b2-a615-437b-a6d2-8dd9ba6b5c21");
     assertThat(
             ((DateTimeType)
                     claim.getExtensionByUrl(ClaimSubmitService.DECISION_DEADLINE).getValue())

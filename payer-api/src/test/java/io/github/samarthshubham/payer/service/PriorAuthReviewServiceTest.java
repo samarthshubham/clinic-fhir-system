@@ -6,7 +6,11 @@ import static io.github.samarthshubham.payer.service.ClaimSubmitService.X12_REVI
 import static io.github.samarthshubham.payer.support.FhirClientStub.bundleOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ca.uhn.fhir.context.FhirContext;
@@ -49,6 +53,7 @@ class PriorAuthReviewServiceTest {
   private final Clock fixed = Clock.fixed(NOW, ZoneOffset.UTC);
   private final CoverageRuleService rules = mock(CoverageRuleService.class);
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+  private final PasSubscriptionService subscriptions = mock(PasSubscriptionService.class);
   private final PriorAuthReviewService service =
       new PriorAuthReviewService(
           fhir.client(),
@@ -58,7 +63,8 @@ class PriorAuthReviewServiceTest {
           new PriorAuthAdjudicator(rules),
           new SlaClock(fixed),
           new PriorAuthDecisionMetrics(FHIR, registry),
-          mock(CdexRequestService.class));
+          mock(CdexRequestService.class),
+          subscriptions);
 
   private Claim claim;
   private ClaimResponse response;
@@ -171,6 +177,8 @@ class PriorAuthReviewServiceTest {
             ? new PriorAuthDecisionRequest(decision, "criteria", "Missing clinical rationale")
             : new PriorAuthDecisionRequest(decision, null, null);
     assertThat(service.decide("claim-1", request, "reviewer").pended()).isEqualTo(pended);
+    verify(subscriptions, times(pended ? 0 : 1))
+        .decisionMade(any(Claim.class), any(ClaimResponse.class));
     String outcome =
         switch (decision) {
           case APPROVE -> "approved";
@@ -214,6 +222,20 @@ class PriorAuthReviewServiceTest {
                     .isEqualTo("criteria");
               }
             });
+  }
+
+  @Test
+  void aFailureNotifyingSubscribersDoesNotUndoTheDecision() {
+    doThrow(new IllegalStateException("endpoint down"))
+        .when(subscriptions)
+        .decisionMade(any(Claim.class), any(ClaimResponse.class));
+
+    PriorAuthReviewResponse decided =
+        service.decide(
+            "claim-1", new PriorAuthDecisionRequest(Decision.APPROVE, null, null), "reviewer");
+
+    assertThat(decided.pended()).isFalse();
+    assertThat(fhir.transactions()).hasSize(1);
   }
 
   @Test

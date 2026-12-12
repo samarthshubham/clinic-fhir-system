@@ -40,7 +40,7 @@
         "reference": "http://praxis.clinic/fhir/Organization/praxis-clinic"
       },
       "request": {
-        "reference": "urn:uuid:ee9b1f23-08cd-3947-ab0b-ec591234f135"
+        "reference": "urn:uuid:ee9b1f23-08cd-4947-ab0b-ec591234f135"
       },
       "outcome": "complete",
       "disposition": "Denied: Under 6 weeks of conservative therapy. Lumbar spine MRI needs at least 6 weeks of documented conservative therapy.",

@@ -95,6 +95,7 @@ payer-api/          Payer Spring Boot service (Maven, port 9095), client of the 
     interop/        PayerFhirServer (HAPI RestfulServer at /fhir), ImplementationGuideCapabilityInterceptor,
                     QuestionnairePackageProvider (DTR Questionnaire/$questionnaire-package with CRD assertion context ids, $log-questionnaire-errors; system tokens only),
                     ClaimSubmitProvider (PAS Claim/$submit, system/Claim.c, system tokens only; docs/11 §3 "PAS"),
+                    PasSubscriptionProvider (PAS topic-based Subscription CRUD for registered clients, system/Subscription.crud; notifications on approve or deny; docs/11 §3 "PAS subscriptions"),
                     ProviderAccessProvider (PDex/ATR Group and asynchronous HAPI bulk export, registered provider clients),
                     PayerToPayerProvider (HRex Patient/$member-match with consent, consented Patient/$export; registered partner payers),
                     ScopeInterceptor (SMART scopes + member compartment); auth per docs/15-payer-auth.md

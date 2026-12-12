@@ -37,10 +37,14 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.StringType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class PriorAuthReviewService {
+
+  private static final Logger log = LoggerFactory.getLogger(PriorAuthReviewService.class);
 
   private static final String AUTO_VERSION_REFERENCE =
       "http://hapifhir.io/fhir/StructureDefinition/auto-version-references-at-path";
@@ -53,6 +57,7 @@ public class PriorAuthReviewService {
   private final SlaClock clock;
   private final PriorAuthDecisionMetrics decisionMetrics;
   private final CdexRequestService documentRequests;
+  private final PasSubscriptionService subscriptions;
 
   public PriorAuthReviewService(
       IGenericClient fhirClient,
@@ -62,7 +67,8 @@ public class PriorAuthReviewService {
       PriorAuthAdjudicator adjudicator,
       SlaClock clock,
       PriorAuthDecisionMetrics decisionMetrics,
-      CdexRequestService documentRequests) {
+      CdexRequestService documentRequests,
+      PasSubscriptionService subscriptions) {
     this.fhirClient = fhirClient;
     this.fhirContext = fhirContext;
     this.inquiry = inquiry;
@@ -71,6 +77,7 @@ public class PriorAuthReviewService {
     this.clock = clock;
     this.decisionMetrics = decisionMetrics;
     this.documentRequests = documentRequests;
+    this.subscriptions = subscriptions;
   }
 
   public PriorAuthReviewResponse review(String claimId) {
@@ -117,7 +124,18 @@ public class PriorAuthReviewService {
     PriorAuthReviewResponse result = toResponse(review.claim(), updated);
     store(review.claim(), updated, provenance(updated, request, reviewer, now), version);
     decisionMetrics.record(updated);
+    if (request.decision() != PriorAuthDecisionRequest.Decision.PEND) {
+      notifySubscribers(review.claim(), updated);
+    }
     return result;
+  }
+
+  private void notifySubscribers(Claim claim, ClaimResponse decision) {
+    try {
+      subscriptions.decisionMade(claim, decision);
+    } catch (RuntimeException e) {
+      log.warn("PAS subscribers were not notified: {}", e.getClass().getSimpleName());
+    }
   }
 
   private Review loadReview(String claimId) {

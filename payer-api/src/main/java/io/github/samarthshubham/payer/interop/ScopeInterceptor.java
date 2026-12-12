@@ -80,7 +80,8 @@ public class ScopeInterceptor extends AuthorizationInterceptor {
     for (SmartPermission permission : scope.permissions()) {
       IAuthRuleBuilderAppliesTo<IAuthRuleBuilderRuleOpClassifier> rule =
           switch (permission) {
-            case CREATE -> rules.allow().create();
+            case CREATE ->
+                operation == RestOperationTypeEnum.CREATE ? rules.allow().create() : null;
             case READ -> SEARCHES.contains(operation) ? null : rules.allow().read();
             case SEARCH -> SEARCHES.contains(operation) ? rules.allow().read() : null;
             case UPDATE -> UPDATES.contains(operation) ? rules.allow().write() : null;
