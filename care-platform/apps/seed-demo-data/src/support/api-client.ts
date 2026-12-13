@@ -759,10 +759,12 @@ class ApiClient {
         ],
         birthDate: patient.birthDate,
         gender: patient.gender,
-        telecom: (patient.telecom ?? []).map((contact) => ({
-          use: 'home',
-          ...contact,
-        })),
+        ...(patient.telecom && {
+          telecom: patient.telecom.map((contact) => ({
+            use: 'home',
+            ...contact,
+          })),
+        }),
         address: [
           {
             use: 'home',
