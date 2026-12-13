@@ -68,10 +68,5 @@
         }
       ]
     }
-  ],
-  "endpoint": [
-    {
-      "reference": "Endpoint/praxis-clinic-directory"
-    }
   ]
 }
