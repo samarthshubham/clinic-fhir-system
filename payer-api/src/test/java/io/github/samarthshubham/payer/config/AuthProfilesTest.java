@@ -21,6 +21,10 @@ class AuthProfilesTest {
   @EnableConfigurationProperties({AuthProperties.class, ProviderAccessProperties.class})
   static class AuthPropertiesOnly {}
 
+  @Configuration
+  @EnableConfigurationProperties(PasSubscriptionProperties.class)
+  static class PasSubscriptionPropertiesOnly {}
+
   private final ApplicationContextRunner runner =
       new ApplicationContextRunner()
           .withInitializer(new ConfigDataApplicationContextInitializer())
@@ -67,6 +71,40 @@ class AuthProfilesTest {
                       new ProviderAccessProperties.Registration(
                           "praxis-clinic", "praxis-clinic-attribution"));
             });
+  }
+
+  @Test
+  void devProfileRegistersAPasClientThatManagesItsOwnSubscriptions() {
+    runner
+        .withPropertyValues("spring.profiles.active=dev")
+        .withUserConfiguration(PasSubscriptionPropertiesOnly.class)
+        .run(
+            context -> {
+              assertThat(
+                      context
+                          .getBean(AuthProperties.class)
+                          .findClient("kestrel-pas-client")
+                          .orElseThrow()
+                          .scopes())
+                  .containsExactly("system/Claim.c", "system/Claim.r", "system/Subscription.crud");
+              PasSubscriptionProperties.Registration registration =
+                  context
+                      .getBean(PasSubscriptionProperties.class)
+                      .registration("kestrel-pas-client")
+                      .orElseThrow();
+              assertThat(registration.filterValue())
+                  .isEqualTo("http://hl7.org/fhir/sid/us-npi|1987654328");
+              assertThat(registration.endpointPrefixes()).containsExactly("http://localhost:4567/");
+            });
+  }
+
+  @Test
+  void baseConfigurationRegistersNoPasSubscriptionClients() {
+    runner
+        .withUserConfiguration(PasSubscriptionPropertiesOnly.class)
+        .run(
+            context ->
+                assertThat(context.getBean(PasSubscriptionProperties.class).clients()).isEmpty());
   }
 
   @Test

@@ -1,6 +1,7 @@
 package io.github.samarthshubham.payer.security;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -22,7 +23,9 @@ public record SmartScope(Context context, String resourceType, Set<SmartPermissi
   }
 
   public SmartScope {
-    permissions = Set.copyOf(permissions);
+    EnumSet<SmartPermission> ordered = EnumSet.noneOf(SmartPermission.class);
+    ordered.addAll(permissions);
+    permissions = Collections.unmodifiableSet(ordered);
   }
 
   public static Optional<SmartScope> parse(String scope) {

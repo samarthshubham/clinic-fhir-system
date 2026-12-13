@@ -94,7 +94,7 @@ public class ClaimSubmitProvider implements IResourceProvider {
     response.setStatus(200);
   }
 
-  private static String clientId() {
+  static String clientId() {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
     return authentication != null && authentication.getPrincipal() instanceof Jwt jwt
         ? jwt.getClaimAsString(JwtConfig.CLIENT_ID_CLAIM)

@@ -73,6 +73,46 @@ class PasBundleBuilderTest {
   }
 
   @Test
+  void generatedFullUrlsAreVersionFourUuidsAndEveryReferenceResolvesToAnEntry() {
+    var input = mri();
+    var withDocument =
+        new PasBundleBuilder.Request(
+            input.order(),
+            input.patient(),
+            input.coverage(),
+            input.practitioner(),
+            input.requestor(),
+            input.insurer(),
+            input.response(),
+            input.documentationAuthors(),
+            List.of(new PasClinicalDocuments.Content("Visit note", "Walking tolerance improved.")));
+
+    Bundle bundle = build(withDocument);
+
+    List<String> fullUrls =
+        bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getFullUrl).toList();
+    assertThat(fullUrls).doesNotHaveDuplicates();
+    assertThat(fullUrls.stream().filter(url -> url.startsWith("urn:uuid:")))
+        .hasSizeGreaterThanOrEqualTo(3)
+        .allMatch(
+            url ->
+                url.matches(
+                    "urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"));
+    List<String> unresolved =
+        bundle.getEntry().stream()
+            .flatMap(
+                entry ->
+                    FHIR
+                        .newTerser()
+                        .getAllPopulatedChildElementsOfType(entry.getResource(), Reference.class)
+                        .stream())
+            .map(Reference::getReference)
+            .filter(reference -> reference != null && !fullUrls.contains(reference))
+            .toList();
+    assertThat(unresolved).isEmpty();
+  }
+
+  @Test
   void unsolicitedAttachmentsMatchTheGoldenPasBundle() {
     var input = mri();
     var withDocuments =

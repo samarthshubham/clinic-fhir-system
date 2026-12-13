@@ -4,6 +4,7 @@
 import argparse
 import json
 import os
+import re
 import secrets
 import time
 from datetime import date, timedelta
@@ -50,7 +51,12 @@ def fixture(path):
 CLIENTS = {
     "clinic-api": ("CLINIC_PAYER_CLIENT_SECRET", "dev-only-clinic-api-client-secret"),
     "northwind-mutual": ("PAYER_PARTNER_CLIENT_SECRET", "dev-only-northwind-mutual-client-secret"),
+    "kestrel-pas-client": ("PAYER_PAS_CLIENT_SECRET", "dev-only-kestrel-pas-client-secret"),
 }
+
+PENDED_GROUP = "pas_server_v221_pended_use_case"
+SUBSCRIPTION_SETUP_GROUP = "pas_server_v221_subscription_setup"
+PAS_SESSION = "pas-pended"
 
 
 def payer_token(client="clinic-api", **grant):
@@ -65,6 +71,34 @@ def payer_token(client="clinic-api", **grant):
 def credentials(scope, client="clinic-api"):
     token = payer_token(client, grant_type="client_credentials", scope=scope)
     return json.dumps({"access_token": token["access_token"]})
+
+
+def pended_queue_ids():
+    login = request(
+        f"{LOCAL_PAYER}/api/auth/login",
+        {"username": "reviewer", "password": os.getenv("PAYER_REVIEWER_PASSWORD", "Reviewer#2026")},
+    )
+    queue = request(f"{LOCAL_PAYER}/api/prior-auths?status=pended", token=login["accessToken"])
+    return login["accessToken"], {item["claimId"] for item in queue["items"]}
+
+
+def approve_new_pended_request(known):
+    token, current = pended_queue_ids()
+    submitted = current - known
+    if len(submitted) != 1:
+        raise LookupError("Expected exactly one new pended request to decide")
+    claim_id = submitted.pop()
+    request(f"{LOCAL_PAYER}/api/prior-auths/{claim_id}/decision", {"decision": "APPROVE"}, token=token)
+
+
+def unique_pended_request():
+    bundle = fixture("pas/request-polysomnography.json")
+    suffix = secrets.token_hex(4).upper()
+    bundle["identifier"]["value"] = f"PX-PA-{suffix}"
+    for entry in bundle["entry"]:
+        if entry["resource"]["resourceType"] == "Claim":
+            entry["resource"]["identifier"][0]["value"] = f"PX-PA-{suffix}"
+    return bundle
 
 
 def crd_documentation_context():
@@ -177,17 +211,26 @@ def runs(kit):
                 "backend_services_smart_auth_info": credentials("system/Questionnaire.r"),
             }
         case "pas":
-            for verdict, path in (
-                ("approval", "request-cgm.json"),
-                ("denial", "request-mri.json"),
-                ("pended", "request-polysomnography.json"),
-            ):
+            for verdict, path in (("approval", "request-cgm.json"), ("denial", "request-mri.json")):
                 yield f"pas_server_v221_{verdict}_use_case", {
                     "server_endpoint": FHIR,
                     "smart_credentials": credentials("system/Claim.c system/Claim.r"),
                     "access_token": secrets.token_urlsafe(24),
                     f"{verdict}_pa_submit_request_payload": json.dumps(fixture(f"pas/{path}")),
                 }
+            pas_client = credentials(
+                "system/Claim.c system/Claim.r system/Subscription.crud", "kestrel-pas-client"
+            )
+            notification_token = secrets.token_urlsafe(24)
+            shared = {"server_endpoint": FHIR, "smart_credentials": pas_client, "access_token": notification_token}
+            yield SUBSCRIPTION_SETUP_GROUP, {
+                **shared,
+                "subscription_resource": json.dumps(fixture("pas/subscription-pended.json")),
+            }, PAS_SESSION
+            yield PENDED_GROUP, {
+                **shared,
+                "pended_pa_submit_request_payload": json.dumps(unique_pended_request()),
+            }, PAS_SESSION
             yield "pas_v221_error_group", {
                 "server_endpoint": FHIR,
                 "smart_credentials": credentials("system/Claim.c system/Claim.r"),
@@ -262,7 +305,18 @@ def groups(tree):
         yield from groups(group)
 
 
-def run_case(suite, group, inputs, deadline):
+def resume_after_handshake(run_url):
+    waiting = next((row for row in request(f"{run_url}/results") if row["result"] == "wait"), None)
+    if waiting is None or not any(item.get("direction") == "incoming" for item in waiting.get("requests", [])):
+        return False
+    resume_url = re.search(r"\((http://localhost:4567/\S+/resume_pass\?token=[^)]+)\)", waiting["result_message"])
+    if resume_url is None:
+        raise LookupError("The handshake wait has no resume link")
+    with urlopen(resume_url.group(1).replace("localhost", "127.0.0.1", 1), timeout=30):
+        return True
+
+
+def run_case(suite, group, inputs, deadline, sessions, session_key=None):
     tree = request(f"{API}/test_suites/{suite}")
     target = {"test_suite_id": suite}
     if group:
@@ -270,7 +324,10 @@ def run_case(suite, group, inputs, deadline):
         if selected is None:
             raise LookupError(f"Test group {group} is missing from suite {suite}")
         target = {"test_group_id": selected["id"]}
-    session = request(f"{API}/test_sessions", {"test_suite_id": suite})
+    if session_key is None or session_key not in sessions:
+        sessions[session_key] = request(f"{API}/test_sessions", {"test_suite_id": suite})
+    session = sessions[session_key]
+    known = pended_queue_ids()[1] if group == PENDED_GROUP else None
     run = request(
         f"{API}/test_runs",
         {
@@ -281,12 +338,16 @@ def run_case(suite, group, inputs, deadline):
     )
     run_url = f"{API}/test_runs/{run['id']}"
     end = time.monotonic() + deadline
-    terminal_statuses = {"done"}
-    if group == "pas_server_v221_pended_use_case":
-        terminal_statuses.add("waiting")
-    while run["status"] not in terminal_statuses and time.monotonic() < end:
+    decided = False
+    resumed = False
+    while run["status"] != "done" and time.monotonic() < end:
         time.sleep(3)
         run = request(run_url)
+        if known is not None and not decided and run["status"] == "waiting":
+            approve_new_pended_request(known)
+            decided = True
+        if group == SUBSCRIPTION_SETUP_GROUP and not resumed and run["status"] == "waiting":
+            resumed = resume_after_handshake(run_url)
     if run["status"] != "done":
         request(run_url, method="DELETE")
     results = request(f"{run_url}/results")
@@ -331,9 +392,10 @@ def main():
         suite = SUITES[kit]
         records = []
         try:
-            for group, inputs in runs(kit):
+            sessions = {}
+            for group, inputs, *session_key in runs(kit):
                 try:
-                    records.append(run_case(suite, group, inputs, args.timeout))
+                    records.append(run_case(suite, group, inputs, args.timeout, sessions, *session_key))
                 except (OSError, LookupError, RuntimeError, ValueError) as error:
                     records.append({"group": group, "status": type(error).__name__, "passed": False})
         except (OSError, LookupError, RuntimeError, ValueError) as error:

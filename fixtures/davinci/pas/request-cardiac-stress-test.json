@@ -40,14 +40,14 @@
         },
         "use": "preauthorization",
         "patient": {
-          "reference": "Patient/tony-stark"
+          "reference": "http://praxis.clinic/fhir/Patient/tony-stark"
         },
         "created": "2026-08-20T10:15:00-05:00",
         "insurer": {
-          "reference": "Organization/praxis-health-plan"
+          "reference": "http://praxishealthplan.example/fhir/Organization/praxis-health-plan"
         },
         "provider": {
-          "reference": "Organization/praxis-clinic"
+          "reference": "http://praxis.clinic/fhir/Organization/praxis-clinic"
         },
         "priority": {
           "coding": [
@@ -67,7 +67,7 @@
             ],
             "sequence": 1,
             "provider": {
-              "reference": "PractitionerRole/aisha-patel-praxis-clinic"
+              "reference": "http://praxis.clinic/fhir/PractitionerRole/aisha-patel-praxis-clinic"
             }
           }
         ],
@@ -76,7 +76,7 @@
             "sequence": 1,
             "focal": true,
             "coverage": {
-              "reference": "Coverage/coverage-tony-stark"
+              "reference": "http://praxis.clinic/fhir/Coverage/coverage-tony-stark"
             }
           }
         ],
@@ -110,7 +110,7 @@
               {
                 "url": "http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-requestedService",
                 "valueReference": {
-                  "reference": "ServiceRequest/cardiac-stress-test-tony-stark"
+                  "reference": "http://praxis.clinic/fhir/ServiceRequest/cardiac-stress-test-tony-stark"
                 }
               }
             ],
@@ -246,7 +246,7 @@
         "status": "active",
         "subscriberId": "PHP-10006",
         "beneficiary": {
-          "reference": "Patient/tony-stark"
+          "reference": "http://praxis.clinic/fhir/Patient/tony-stark"
         },
         "relationship": {
           "coding": [
@@ -262,7 +262,7 @@
         },
         "payor": [
           {
-            "reference": "Organization/praxis-health-plan"
+            "reference": "http://praxishealthplan.example/fhir/Organization/praxis-health-plan"
           }
         ]
       }
@@ -329,7 +329,7 @@
           "unit": "study"
         },
         "subject": {
-          "reference": "Patient/tony-stark"
+          "reference": "http://praxis.clinic/fhir/Patient/tony-stark"
         }
       }
     },
@@ -344,10 +344,10 @@
           ]
         },
         "practitioner": {
-          "reference": "Practitioner/aisha-patel"
+          "reference": "http://praxis.clinic/fhir/Practitioner/aisha-patel"
         },
         "organization": {
-          "reference": "Organization/praxis-clinic"
+          "reference": "http://praxis.clinic/fhir/Organization/praxis-clinic"
         },
         "telecom": [
           {

@@ -22,12 +22,14 @@ payer HAPI on port 8081.
 Import `payer-local.postman_environment.json` and the collections. Select the
 environment and set its local `clientSecret` value to the clinic API
 development client secret, and `partnerClientSecret` to the Northwind Mutual
-development client secret. Use the Collection Runner to send requests in
+development client secret, and `pasClientSecret` to the `kestrel-pas-client`
+development client secret (PAS subscription requests). Use the Collection Runner to send requests in
 order. Each authenticated collection requests its own short-lived credential.
 Keep issued credentials out of environment and collection exports.
 
 With Newman, supply the configured development client secrets in
-`POSTMAN_DEV_CLIENT_SECRET` and `POSTMAN_PARTNER_CLIENT_SECRET` and run from
+`POSTMAN_DEV_CLIENT_SECRET`, `POSTMAN_PARTNER_CLIENT_SECRET` and
+`POSTMAN_PAS_CLIENT_SECRET` and run from
 this directory.
 
 ```bash
@@ -35,6 +37,7 @@ for collection in *.postman_collection.json; do
   npx --yes newman@6.2.3 run "$collection" -e payer-local.postman_environment.json \
     --env-var "clientSecret=${POSTMAN_DEV_CLIENT_SECRET:?Set the development client secret}" \
     --env-var "partnerClientSecret=${POSTMAN_PARTNER_CLIENT_SECRET:?Set the partner client secret}" \
+    --env-var "pasClientSecret=${POSTMAN_PAS_CLIENT_SECRET:?Set the PAS client secret}" \
     --timeout-request 120000 --reporter-cli-no-console || exit 1
 done
 ```

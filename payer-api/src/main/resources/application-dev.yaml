@@ -17,6 +17,13 @@ payer:
     trusted-clients:
       - issuer: http://localhost:4567/custom/crd_server_v221
         jwks-uri: http://localhost:4567/custom/crd_server_v221/jwks.json
+  pas-subscriptions:
+    clients:
+      kestrel-pas-client:
+        organization-identifier-system: http://hl7.org/fhir/sid/us-npi
+        organization-identifier: "1987654328"
+        endpoint-prefixes:
+          - http://localhost:4567/
   pas:
     decision-webhook-url: ${PAS_DECISION_WEBHOOK_URL:http://host.docker.internal:9090/api/alerts/prior-auth-subscription}
     decision-webhook-secret: ${PAS_DECISION_WEBHOOK_SECRET:dev-only-pas-decision-webhook-secret}
@@ -57,6 +64,12 @@ payer:
           - system/Observation.r
           - system/MedicationDispense.r
           - system/ExplanationOfBenefit.r
+      - client-id: kestrel-pas-client
+        client-secret-hash: ${PAYER_KESTREL_PAS_CLIENT_SECRET_HASH:$2a$10$sIKYldspVqobV55GSdNm.Oc.UUqfUyZqNGvB0a34thv5OoIJcr/EW}
+        scopes:
+          - system/Claim.c
+          - system/Claim.r
+          - system/Subscription.crud
       - client-id: northwind-mutual
         client-secret-hash: ${PAYER_NORTHWIND_MUTUAL_CLIENT_SECRET_HASH:$2a$10$QSgvxvg3hlzabONyf.A/Y.h5W57V2lapwvDWTWbXU5uykYBZJUPjG}
         scopes:

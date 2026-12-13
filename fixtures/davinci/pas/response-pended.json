@@ -30,14 +30,14 @@
       },
       "use": "preauthorization",
       "patient": {
-        "reference": "Patient/gerald-horton"
+        "reference": "http://praxis.clinic/fhir/Patient/gerald-horton"
       },
       "created": "2026-08-20T15:15:05+00:00",
       "insurer": {
-        "reference": "Organization/praxis-health-plan"
+        "reference": "http://praxishealthplan.example/fhir/Organization/praxis-health-plan"
       },
       "requestor": {
-        "reference": "Organization/praxis-clinic"
+        "reference": "http://praxis.clinic/fhir/Organization/praxis-clinic"
       },
       "request": {
         "reference": "Claim/pa-polysomnography-gerald-horton"

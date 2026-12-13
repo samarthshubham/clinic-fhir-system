@@ -518,9 +518,10 @@ public class PasBundleBuilder {
   }
 
   private static String generatedId(String baseUrl, String type, String key) {
-    return UUID.nameUUIDFromBytes(
-            (baseUrl + "/" + type + "/" + key).getBytes(StandardCharsets.UTF_8))
-        .toString();
+    UUID named =
+        UUID.nameUUIDFromBytes((baseUrl + "/" + type + "/" + key).getBytes(StandardCharsets.UTF_8));
+    long versionFour = (named.getMostSignificantBits() & ~0xF000L) | 0x4000L;
+    return new UUID(versionFour, named.getLeastSignificantBits()).toString();
   }
 
   private static CodeableConcept concept(String system, String code, String display) {

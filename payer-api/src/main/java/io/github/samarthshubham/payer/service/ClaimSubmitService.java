@@ -44,11 +44,15 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.StringType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriUtils;
 
 @Service
 public class ClaimSubmitService {
+
+  private static final Logger log = LoggerFactory.getLogger(ClaimSubmitService.class);
 
   public static final String INTERACTION = "Claim/$submit";
   public static final String PAS_REQUEST_BUNDLE =
@@ -81,6 +85,7 @@ public class ClaimSubmitService {
   private final AuditEventService auditEventService;
   private final Clock clock;
   private final PriorAuthDecisionMetrics decisionMetrics;
+  private final PasSubscriptionService subscriptions;
 
   public ClaimSubmitService(
       IGenericClient fhirClient,
@@ -90,7 +95,8 @@ public class ClaimSubmitService {
       SlaClock slaClock,
       AuditEventService auditEventService,
       Clock clock,
-      PriorAuthDecisionMetrics decisionMetrics) {
+      PriorAuthDecisionMetrics decisionMetrics,
+      PasSubscriptionService subscriptions) {
     this.fhirClient = fhirClient;
     this.fhirContext = fhirContext;
     this.memberCoverageService = memberCoverageService;
@@ -99,6 +105,7 @@ public class ClaimSubmitService {
     this.auditEventService = auditEventService;
     this.clock = clock;
     this.decisionMetrics = decisionMetrics;
+    this.subscriptions = subscriptions;
   }
 
   public Bundle submit(Bundle bundle, String clientId) {
@@ -111,7 +118,9 @@ public class ClaimSubmitService {
       requestId = identifier.getValue();
       PasBundleValidation.requireValid(fhirClient, fhirContext, bundle, PAS_REQUEST_BUNDLE);
       ClaimResponse decided = firstDecision(request, identifier, clientId, payerReferences);
-      return responseBundle(request, decided);
+      Bundle response = responseBundle(request, decided);
+      keepPendedResponse(decided, response);
+      return response;
     } catch (BaseServerResponseException e) {
       status = e.getStatusCode();
       throw e;
@@ -122,6 +131,24 @@ public class ClaimSubmitService {
       auditEventService.record(
           new AuditEventService.InteropAudit(
               INTERACTION, requestId, clientId, status, payerReferences));
+    }
+  }
+
+  private void keepPendedResponse(ClaimResponse decided, Bundle response) {
+    boolean pended =
+        decided.getItem().stream()
+            .flatMap(item -> item.getAdjudication().stream())
+            .anyMatch(PriorAuthQueueService::hasPendingAction);
+    if (!pended) {
+      return;
+    }
+    try {
+      subscriptions.keepResponseContext(
+          decided.getRequest().getReferenceElement().getIdPart(), response);
+    } catch (RuntimeException e) {
+      log.warn(
+          "The pended PAS response was not kept for notifications: {}",
+          e.getClass().getSimpleName());
     }
   }
 
@@ -494,9 +521,9 @@ public class ClaimSubmitService {
     ClaimResponse response = decided.copy();
     response.setMeta(new Meta().setProfile(decided.getMeta().getProfile()));
     response.setId(decided.getIdElement().getIdPart());
-    response.setPatient(claim.getPatient().copy());
-    response.setInsurer(claim.getInsurer().copy());
-    response.setRequestor(claim.getProvider().copy());
+    response.setPatient(bundledReference(request, claim.getPatient()));
+    response.setInsurer(bundledReference(request, claim.getInsurer()));
+    response.setRequestor(bundledReference(request, claim.getProvider()));
     response.setRequest(new Reference(submittedReference(request.claimEntry())));
 
     Bundle bundle = new Bundle();
@@ -529,6 +556,15 @@ public class ClaimSubmitService {
               });
     }
     return bundle;
+  }
+
+  private static Reference bundledReference(PasRequest request, Reference source) {
+    Reference wire = source.copy();
+    request
+        .entry(source)
+        .filter(Bundle.BundleEntryComponent::hasFullUrl)
+        .ifPresent(entry -> wire.setReference(entry.getFullUrl()));
+    return wire;
   }
 
   static void applyReviewAction(

@@ -469,6 +469,80 @@ paths:
       externalDocs:
         description: PAS inquiry
         url: https://hl7.org/fhir/us/davinci-pas/en/specification.html#prior-authorization-inquiries
+  /fhir/Subscription:
+    post:
+      tags: [Prior authorization]
+      summary: Register a PAS subscription
+      description:
+        Requires a system token with system/Subscription.crud from a client registered under payer.pas-subscriptions.
+        Accepts the PAS subscription topic, the rest-hook channel and full-resource content. The backport
+        filter-criteria extension must be org-identifier=system|value of the client's own organization, and the endpoint
+        must sit under a prefix registered for the client. The response is requested; the payer posts a handshake
+        notification after it, and the status becomes active or error. Active subscriptions of the submitting client
+        receive the updated PAS response Bundle when a reviewer approves or denies a pended request.
+      security: [{ SystemBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema: { $ref: "#/components/schemas/Subscription" }
+      responses:
+        "201":
+          description: Subscription created
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "422": { $ref: "#/components/responses/FhirInvalid" }
+      externalDocs:
+        description: PAS subscription
+        url: https://hl7.org/fhir/us/davinci-pas/2.2.1/en/specification.html#subscription
+  /fhir/Subscription/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Prior authorization]
+      summary: Read the client's own PAS subscription
+      security: [{ SystemBearer: [] }]
+      responses:
+        "200":
+          description: Subscription
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+    put:
+      tags: [Prior authorization]
+      summary: Replace the client's own PAS subscription
+      description: Restarts the handshake, or stops notifications when the status is off.
+      security: [{ SystemBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema: { $ref: "#/components/schemas/Subscription" }
+      responses:
+        "200":
+          description: Subscription replaced
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+        "422": { $ref: "#/components/responses/FhirInvalid" }
+    delete:
+      tags: [Prior authorization]
+      summary: Delete the client's own PAS subscription
+      security: [{ SystemBearer: [] }]
+      responses:
+        "200": { description: Subscription deleted }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
   /fhir/Claim/$submit-attachment:
     post:
       tags: [CDex]
@@ -1446,6 +1520,12 @@ components:
         resourceType: { type: string, enum: [Group] }
         member:
           { type: array, items: { type: object, additionalProperties: true } }
+    Subscription:
+      type: object
+      required: [resourceType]
+      properties:
+        resourceType: { type: string, enum: [Subscription] }
+      additionalProperties: true
     Parameters:
       type: object
       required: [resourceType]

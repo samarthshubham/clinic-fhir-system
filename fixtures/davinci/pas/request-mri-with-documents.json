@@ -10,7 +10,7 @@
   "type": "collection",
   "timestamp": "2026-08-20T10:15:00-05:00",
   "entry": [ {
-    "fullUrl": "urn:uuid:ee9b1f23-08cd-3947-ab0b-ec591234f135",
+    "fullUrl": "urn:uuid:ee9b1f23-08cd-4947-ab0b-ec591234f135",
     "resource": {
       "resourceType": "Claim",
       "meta": {
@@ -51,7 +51,7 @@
         } ],
         "sequence": 1,
         "provider": {
-          "reference": "urn:uuid:2aee35b2-a615-337b-a6d2-8dd9ba6b5c21"
+          "reference": "urn:uuid:2aee35b2-a615-437b-a6d2-8dd9ba6b5c21"
         }
       } ],
       "supportingInfo": [ {
@@ -98,7 +98,7 @@
           } ]
         },
         "valueReference": {
-          "reference": "urn:uuid:385d0684-16ef-3a6f-8cf3-8602c8c17331"
+          "reference": "urn:uuid:385d0684-16ef-4a6f-8cf3-8602c8c17331"
         }
       }, {
         "extension": [ {
@@ -121,7 +121,7 @@
           } ]
         },
         "valueReference": {
-          "reference": "urn:uuid:6afc141d-4d96-3e65-80e0-1ac6e6fd5a91"
+          "reference": "urn:uuid:6afc141d-4d96-4e65-80e0-1ac6e6fd5a91"
         }
       } ],
       "diagnosis": [ {
@@ -360,7 +360,7 @@
       }
     }
   }, {
-    "fullUrl": "urn:uuid:2aee35b2-a615-337b-a6d2-8dd9ba6b5c21",
+    "fullUrl": "urn:uuid:2aee35b2-a615-437b-a6d2-8dd9ba6b5c21",
     "resource": {
       "resourceType": "PractitionerRole",
       "meta": {
@@ -368,7 +368,7 @@
       },
       "identifier": [ {
         "system": "http://praxis.clinic/fhir/identifier/practitioner-role",
-        "value": "2aee35b2-a615-337b-a6d2-8dd9ba6b5c21"
+        "value": "2aee35b2-a615-437b-a6d2-8dd9ba6b5c21"
       } ],
       "practitioner": {
         "reference": "http://praxis.clinic/fhir/Practitioner/aisha-patel"
@@ -572,7 +572,7 @@
       } ]
     }
   }, {
-    "fullUrl": "urn:uuid:385d0684-16ef-3a6f-8cf3-8602c8c17331",
+    "fullUrl": "urn:uuid:385d0684-16ef-4a6f-8cf3-8602c8c17331",
     "resource": {
       "resourceType": "DocumentReference",
       "meta": {
@@ -605,7 +605,7 @@
       } ]
     }
   }, {
-    "fullUrl": "urn:uuid:6afc141d-4d96-3e65-80e0-1ac6e6fd5a91",
+    "fullUrl": "urn:uuid:6afc141d-4d96-4e65-80e0-1ac6e6fd5a91",
     "resource": {
       "resourceType": "DocumentReference",
       "meta": {
