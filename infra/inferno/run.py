@@ -4,6 +4,7 @@
 import argparse
 import json
 import os
+import re
 import secrets
 import time
 from datetime import date, timedelta
@@ -54,6 +55,7 @@ CLIENTS = {
 }
 
 PENDED_GROUP = "pas_server_v221_pended_use_case"
+SUBSCRIPTION_SETUP_GROUP = "pas_server_v221_subscription_setup"
 PAS_SESSION = "pas-pended"
 
 
@@ -221,7 +223,7 @@ def runs(kit):
             )
             notification_token = secrets.token_urlsafe(24)
             shared = {"server_endpoint": FHIR, "smart_credentials": pas_client, "access_token": notification_token}
-            yield "pas_server_v221_subscription_setup", {
+            yield SUBSCRIPTION_SETUP_GROUP, {
                 **shared,
                 "subscription_resource": json.dumps(fixture("pas/subscription-pended.json")),
             }, PAS_SESSION
@@ -303,6 +305,17 @@ def groups(tree):
         yield from groups(group)
 
 
+def resume_after_handshake(run_url):
+    waiting = next((row for row in request(f"{run_url}/results") if row["result"] == "wait"), None)
+    if waiting is None or not any(item.get("direction") == "incoming" for item in waiting.get("requests", [])):
+        return False
+    resume_url = re.search(r"\((http://localhost:4567/\S+/resume_pass\?token=[^)]+)\)", waiting["result_message"])
+    if resume_url is None:
+        raise LookupError("The handshake wait has no resume link")
+    with urlopen(resume_url.group(1).replace("localhost", "127.0.0.1", 1), timeout=30):
+        return True
+
+
 def run_case(suite, group, inputs, deadline, sessions, session_key=None):
     tree = request(f"{API}/test_suites/{suite}")
     target = {"test_suite_id": suite}
@@ -326,12 +339,15 @@ def run_case(suite, group, inputs, deadline, sessions, session_key=None):
     run_url = f"{API}/test_runs/{run['id']}"
     end = time.monotonic() + deadline
     decided = False
+    resumed = False
     while run["status"] != "done" and time.monotonic() < end:
         time.sleep(3)
         run = request(run_url)
         if known is not None and not decided and run["status"] == "waiting":
             approve_new_pended_request(known)
             decided = True
+        if group == SUBSCRIPTION_SETUP_GROUP and not resumed and run["status"] == "waiting":
+            resumed = resume_after_handshake(run_url)
     if run["status"] != "done":
         request(run_url, method="DELETE")
     results = request(f"{run_url}/results")
