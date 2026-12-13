@@ -88,7 +88,12 @@
           }
         ],
         "text": "PPO"
-      }
+      },
+      "coverageArea": [
+        {
+          "reference": "Location/state-of-illinois"
+        }
+      ]
     },
     {
       "type": {
@@ -200,7 +205,18 @@
   "identifier": [
     {
       "system": "http://praxishealthplan.example/fhir/identifier/insurance-plan",
-      "value": "praxis-gold-ppo"
+      "value": "praxis-gold-ppo",
+      "type": {
+        "coding": [
+          {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "XX"
+          }
+        ]
+      },
+      "assigner": {
+        "reference": "Organization/praxis-health-plan"
+      }
     }
   ],
   "coverage": [
@@ -234,6 +250,14 @@
           }
         }
       ]
+    }
+  ],
+  "alias": [
+    "Gold PPO"
+  ],
+  "endpoint": [
+    {
+      "reference": "Endpoint/praxis-clinic-directory"
     }
   ]
 }

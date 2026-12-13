@@ -47,3 +47,17 @@ Then(
     }
   },
 );
+
+Then(
+  'the public directory returns these insurance plans:',
+  async function (this: SeedWorld, dataTable: DataTable) {
+    for (const { query, plan } of dataTable.hashes()) {
+      const { id } = await apiClient.findInsurancePlan(plan);
+      const matches = await apiClient.publicFhirIds('InsurancePlan', query);
+      if (!matches.includes(id)) {
+        throw new Error(`InsurancePlan?${query} did not return ${plan}`);
+      }
+      this.log(`InsurancePlan/${id} (${plan}) is in the public directory`);
+    }
+  },
+);

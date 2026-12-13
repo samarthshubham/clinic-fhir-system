@@ -9,7 +9,15 @@
   "identifier": [
     {
       "system": "http://hl7.org/fhir/sid/us-npi",
-      "value": "1234567893"
+      "value": "1234567893",
+      "type": {
+        "coding": [
+          {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "NPI"
+          }
+        ]
+      }
     }
   ],
   "active": true,
@@ -57,6 +65,16 @@
       },
       "issuer": {
         "display": "State of Illinois"
+      },
+      "identifier": [
+        {
+          "system": "http://praxis.clinic/fhir/identifier/state-license",
+          "value": "036-142917"
+        }
+      ],
+      "period": {
+        "start": "2018-07-01",
+        "end": "2027-07-31"
       }
     },
     {
@@ -95,6 +113,63 @@
       "issuer": {
         "display": "American Board of Internal Medicine"
       }
+    }
+  ],
+  "telecom": [
+    {
+      "system": "phone",
+      "value": "+1 (217) 555-0143",
+      "use": "work"
+    }
+  ],
+  "address": [
+    {
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/StructureDefinition/geolocation",
+          "extension": [
+            {
+              "url": "latitude",
+              "valueDecimal": 39.7817
+            },
+            {
+              "url": "longitude",
+              "valueDecimal": -89.6501
+            }
+          ]
+        }
+      ],
+      "use": "work",
+      "line": [
+        "400 Example Avenue"
+      ],
+      "city": "Springfield",
+      "state": "IL",
+      "postalCode": "62701",
+      "country": "US"
+    }
+  ],
+  "communication": [
+    {
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/us/davinci-pdex-plan-net/StructureDefinition/communication-proficiency",
+          "valueCodeableConcept": {
+            "coding": [
+              {
+                "system": "http://hl7.org/fhir/us/davinci-pdex-plan-net/CodeSystem/LanguageProficiencyCS",
+                "code": "30"
+              }
+            ]
+          }
+        }
+      ],
+      "coding": [
+        {
+          "system": "urn:ietf:bcp:47",
+          "code": "hi"
+        }
+      ]
     }
   ]
 }

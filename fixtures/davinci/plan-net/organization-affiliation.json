@@ -52,5 +52,31 @@
     {
       "reference": "Endpoint/praxis-clinic-directory"
     }
+  ],
+  "identifier": [
+    {
+      "type": {
+        "coding": [
+          {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "PRN"
+          }
+        ]
+      },
+      "system": "http://praxishealthplan.example/fhir/identifier/affiliation",
+      "value": "PHP-AFF-0143"
+    }
+  ],
+  "period": {
+    "start": "2026-01-01",
+    "end": "2027-12-31"
+  },
+  "telecom": [
+    {
+      "system": "phone",
+      "value": "+1 (217) 555-0143",
+      "use": "work",
+      "rank": 1
+    }
   ]
 }

@@ -28,5 +28,45 @@
   "name": "Praxis Standard Network",
   "partOf": {
     "reference": "Organization/praxis-health-plan"
-  }
+  },
+  "identifier": [
+    {
+      "type": {
+        "coding": [
+          {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "XX"
+          }
+        ]
+      },
+      "system": "http://praxishealthplan.example/fhir/identifier/network",
+      "value": "PHP-NET-STD"
+    }
+  ],
+  "address": [
+    {
+      "use": "work",
+      "line": [
+        "200 Example Plaza"
+      ],
+      "city": "Springfield",
+      "state": "IL",
+      "postalCode": "62701",
+      "country": "US"
+    }
+  ],
+  "contact": [
+    {
+      "name": {
+        "text": "Praxis network services"
+      },
+      "telecom": [
+        {
+          "system": "phone",
+          "value": "+1 (217) 555-0118",
+          "use": "work"
+        }
+      ]
+    }
+  ]
 }

@@ -45,5 +45,145 @@
     {
       "reference": "Endpoint/praxis-clinic-directory"
     }
-  ]
+  ],
+  "extension": [
+    {
+      "url": "http://hl7.org/fhir/us/davinci-pdex-plan-net/StructureDefinition/newpatients",
+      "extension": [
+        {
+          "url": "acceptingPatients",
+          "valueCodeableConcept": {
+            "coding": [
+              {
+                "system": "http://hl7.org/fhir/us/davinci-pdex-plan-net/CodeSystem/AcceptingPatientsCS",
+                "code": "newpt"
+              }
+            ]
+          }
+        },
+        {
+          "url": "fromNetwork",
+          "valueReference": {
+            "reference": "Organization/praxis-standard-network"
+          }
+        }
+      ]
+    },
+    {
+      "url": "http://hl7.org/fhir/us/davinci-pdex-plan-net/StructureDefinition/delivery-method",
+      "extension": [
+        {
+          "url": "type",
+          "valueCodeableConcept": {
+            "coding": [
+              {
+                "system": "http://hl7.org/fhir/us/davinci-pdex-plan-net/CodeSystem/DeliveryMethodCS",
+                "code": "physical"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "identifier": [
+    {
+      "type": {
+        "coding": [
+          {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "PRN"
+          }
+        ]
+      },
+      "system": "http://praxis.clinic/fhir/identifier/healthcare-service",
+      "value": "PX-SVC-PC"
+    }
+  ],
+  "type": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/service-type",
+          "code": "124",
+          "display": "General Practice"
+        }
+      ]
+    }
+  ],
+  "comment": "Adult primary care visits, annual checkups and follow-up of chronic conditions.",
+  "telecom": [
+    {
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/us/davinci-pdex-plan-net/StructureDefinition/contactpoint-availabletime",
+          "extension": [
+            {
+              "url": "daysOfWeek",
+              "valueCode": "mon"
+            },
+            {
+              "url": "daysOfWeek",
+              "valueCode": "tue"
+            },
+            {
+              "url": "daysOfWeek",
+              "valueCode": "wed"
+            },
+            {
+              "url": "daysOfWeek",
+              "valueCode": "thu"
+            },
+            {
+              "url": "daysOfWeek",
+              "valueCode": "fri"
+            },
+            {
+              "url": "availableStartTime",
+              "valueTime": "08:00:00"
+            },
+            {
+              "url": "availableEndTime",
+              "valueTime": "17:00:00"
+            }
+          ]
+        },
+        {
+          "url": "http://hl7.org/fhir/us/davinci-pdex-plan-net/StructureDefinition/via-intermediary",
+          "valueReference": {
+            "reference": "Organization/praxis-health-plan"
+          }
+        }
+      ],
+      "system": "phone",
+      "value": "+1 (217) 555-0143",
+      "use": "work",
+      "rank": 1
+    }
+  ],
+  "appointmentRequired": true,
+  "availableTime": [
+    {
+      "daysOfWeek": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "allDay": false,
+      "availableStartTime": "08:00:00",
+      "availableEndTime": "17:00:00"
+    }
+  ],
+  "notAvailable": [
+    {
+      "description": "Closed for New Year's Day",
+      "during": {
+        "start": "2027-01-01",
+        "end": "2027-01-01"
+      }
+    }
+  ],
+  "availabilityExceptions": "Closed on federal holidays."
 }
