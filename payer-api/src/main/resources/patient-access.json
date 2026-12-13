@@ -124,6 +124,9 @@
       "given": "string",
       "identifier": "token",
       "name": "string"
-    }
+    },
+    "revIncludes": [
+      "Provenance:target"
+    ]
   }
 }

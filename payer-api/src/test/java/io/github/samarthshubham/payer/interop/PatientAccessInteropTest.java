@@ -34,8 +34,10 @@ import org.hl7.fhir.r4.model.ExplanationOfBenefit;
 import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -172,6 +174,77 @@ class PatientAccessInteropTest {
     assertThat(FHIR.newJsonParser().parseResource(Bundle.class, second.body()).getLink("previous"))
         .isNotNull();
     verify(store.search(), times(2)).byUrl(contains("patient=Patient%2F" + MEMBER));
+  }
+
+  @Test
+  void revIncludesOnlyProvenanceWhoseTargetsTheMemberMayRead() throws Exception {
+    var ownCoverage = new Coverage().setBeneficiary(new Reference("Patient/" + MEMBER));
+    ownCoverage.setId("Coverage/own-coverage");
+    var otherCoverage = new Coverage().setBeneficiary(new Reference("Patient/" + OTHER));
+    otherCoverage.setId("Coverage/other-coverage");
+    when(store.read().resource("Coverage").withId("own-coverage").execute())
+        .thenReturn(ownCoverage);
+    when(store.read().resource("Coverage").withId("other-coverage").execute())
+        .thenReturn(otherCoverage);
+    var bundle = new Bundle().setType(Bundle.BundleType.SEARCHSET).setTotal(1);
+    bundle.addEntry().setResource(new Patient().setId("Patient/" + MEMBER));
+    for (var provenance :
+        List.of(
+            provenance("member-only", "Patient/" + MEMBER),
+            provenance("member-and-own-coverage", "Patient/" + MEMBER, "Coverage/own-coverage"),
+            provenance("member-and-other-coverage", "Patient/" + MEMBER, "Coverage/other-coverage"),
+            provenance("other-member", "Patient/" + OTHER))) {
+      bundle.addEntry().setResource(provenance).getSearch().setMode(Bundle.SearchEntryMode.INCLUDE);
+    }
+    when(store
+            .search()
+            .byUrl(contains("_revinclude=Provenance%3Atarget"))
+            .returnBundle(Bundle.class)
+            .execute())
+        .thenReturn(bundle);
+
+    var response = get("/fhir/Patient?_revinclude=Provenance:target", member(MEMBER));
+
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    var entries = FHIR.newJsonParser().parseResource(Bundle.class, response.body()).getEntry();
+    assertThat(entries)
+        .filteredOn(entry -> entry.getSearch().getMode() == Bundle.SearchEntryMode.MATCH)
+        .extracting(entry -> entry.getResource().getIdElement().getIdPart())
+        .containsExactly(MEMBER);
+    assertThat(entries)
+        .filteredOn(entry -> entry.getSearch().getMode() == Bundle.SearchEntryMode.INCLUDE)
+        .extracting(entry -> entry.getResource().getIdElement().getIdPart())
+        .containsExactly("member-only", "member-and-own-coverage");
+  }
+
+  @Test
+  void refusesOtherReverseInclusions() throws Exception {
+    assertThat(get("/fhir/Patient?_revinclude=Provenance:agent", member(MEMBER)).statusCode())
+        .isEqualTo(400);
+    assertThat(get("/fhir/Coverage?_revinclude=Provenance:target", member(MEMBER)).statusCode())
+        .isEqualTo(400);
+  }
+
+  @Test
+  void declaresTheProvenanceReverseInclusionOnPatient() throws Exception {
+    var metadata =
+        FHIR.newJsonParser()
+            .parseResource(CapabilityStatement.class, get("/fhir/metadata", null).body());
+    assertThat(metadata.getRestFirstRep().getResource())
+        .filteredOn(resource -> resource.getType().equals("Patient"))
+        .singleElement()
+        .satisfies(
+            patient ->
+                assertThat(patient.getSearchRevInclude())
+                    .extracting(StringType::getValue)
+                    .containsExactly("Provenance:target"));
+  }
+
+  private static Provenance provenance(String id, String... targets) {
+    var provenance = new Provenance();
+    provenance.setId("Provenance/" + id);
+    for (String target : targets) provenance.addTarget(new Reference(target));
+    return provenance;
   }
 
   @Test
