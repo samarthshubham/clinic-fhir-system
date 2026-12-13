@@ -93,8 +93,8 @@ The kit (0.13.4) tests Plan-Net 1.1.0. The payer validates and publishes 1.2.0. 
 | Practitioner | 14 | `qualification.issuer` reference resolution skipped |
 | HealthcareService | 30 | 1 forward chain; 2 skips from the kit's earlier-results rule |
 | Location | 27 | 3 forward chains; 1 skip from the kit's earlier-results rule |
-| Network | 19 | 2 forward chains; Must Support skip for `telecom` |
-| Organization | 23 | 2 forward chains; 5 skips from the kit's earlier-results rule; Must Support skip for `address.text` |
+| Network | 19 | 2 forward chains; Must Support skip for `telecom` and `endpoint` |
+| Organization | 23 | 2 forward chains; 5 skips from the kit's earlier-results rule; Must Support skip for `address.text` and `endpoint` |
 
 Why the rest does not pass:
 
@@ -105,6 +105,7 @@ Why the rest does not pass:
 | 1.2.0 sets `plannet-Network` `telecom` to 0..0; 1.1.0 lists it as Must Support. | The Network has a contact with a phone number instead, and the payer HAPI rejects a Network telecom. |
 | 1.2.0 slices the qualification sub-extensions directly under `PractitionerRole.extension`; the 1.1.0 kit expects them inside `extension:qualification`. | The seeded role carries the complete qualification extension. |
 | The kit searches `Organization?address` with `address.text`, which the HAPI address search does not index. | Organizations omit `address.text`, so the address and address-chain searches pass. |
+| The directory Endpoint names Praxis Clinic as its managing organization, so an Organization or Network `endpoint` back to it would form a reference cycle that the payer HAPI rejects when the directory loads into an empty server. | The Organizations and the Network carry no `endpoint`; Locations, services, roles, the affiliation and the plan do. |
 | `Practitioner.qualification.issuer` is a display, not a resolvable reference. | Unchanged: the issuers are licensing bodies outside the directory. |
 
 ### Formulary 2.0.1 kit against 2.1.0
