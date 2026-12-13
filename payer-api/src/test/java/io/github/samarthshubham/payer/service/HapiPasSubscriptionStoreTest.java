@@ -1,6 +1,5 @@
 package io.github.samarthshubham.payer.service;
 
-import static io.github.samarthshubham.payer.service.HapiPasSubscriptionStore.CONTEXT_TAG;
 import static io.github.samarthshubham.payer.service.HapiPasSubscriptionStore.SUBSCRIPTION_TAG;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,11 +9,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ca.uhn.fhir.context.FhirContext;
-import ca.uhn.fhir.rest.api.MethodOutcome;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.ICreateTyped;
 import ca.uhn.fhir.rest.gclient.ICriterion;
+import ca.uhn.fhir.rest.gclient.ITransactionTyped;
 import ca.uhn.fhir.rest.gclient.IUpdateTyped;
+import ca.uhn.fhir.rest.server.exceptions.ResourceGoneException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
@@ -22,7 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.hl7.fhir.r4.model.Binary;
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.IdType;
 import org.hl7.fhir.r4.model.Subscription;
 import org.junit.jupiter.api.Test;
 
@@ -35,16 +33,23 @@ class HapiPasSubscriptionStoreTest {
       new HapiPasSubscriptionStore(client, FHIR, new ObjectMapper());
   private final List<Binary> created = new ArrayList<>();
   private final List<Binary> updated = new ArrayList<>();
-  private final ICreateTyped createTyped = mock(ICreateTyped.class, RETURNS_DEEP_STUBS);
+  private final List<Bundle.BundleEntryRequestComponent> transactionRequests = new ArrayList<>();
   private final IUpdateTyped updateTyped = mock(IUpdateTyped.class, RETURNS_DEEP_STUBS);
 
+  @SuppressWarnings("unchecked")
   private void captureWrites(String assignedId) {
-    when(createTyped.execute()).thenReturn(new MethodOutcome(new IdType(assignedId)));
-    when(client.create().resource(any(Binary.class)))
+    ITransactionTyped<Bundle> transactionTyped = mock(ITransactionTyped.class);
+    Bundle transactionResponse = new Bundle().setType(Bundle.BundleType.TRANSACTIONRESPONSE);
+    transactionResponse.addEntry().getResponse().setStatus("201 Created").setLocation(assignedId);
+    when(transactionTyped.execute()).thenReturn(transactionResponse);
+    when(client.transaction().withBundle(any(Bundle.class)))
         .thenAnswer(
             call -> {
-              created.add(call.getArgument(0));
-              return createTyped;
+              Bundle.BundleEntryComponent entry = call.<Bundle>getArgument(0).getEntryFirstRep();
+              transactionRequests.add(entry.getRequest());
+              (entry.getRequest().getMethod() == Bundle.HTTPVerb.POST ? created : updated)
+                  .add((Binary) entry.getResource());
+              return transactionTyped;
             });
     when(client.update().resource(any(Binary.class)))
         .thenAnswer(
@@ -78,6 +83,7 @@ class HapiPasSubscriptionStoreTest {
     assertThat(stored.id()).isEqualTo("42");
     assertThat(stored.owner()).isEqualTo("kestrel-pas-client");
     assertThat(stored.subscription().getIdPart()).isEqualTo("42");
+    assertThat(transactionRequests.getFirst().getUrl()).isEqualTo("Binary");
     Binary binary = created.getFirst();
     assertThat(binary.getMeta().getTag(SUBSCRIPTION_TAG, "registered")).isNotNull();
     assertThat(binary.getContentType()).isEqualTo("application/octet-stream");
@@ -97,7 +103,9 @@ class HapiPasSubscriptionStoreTest {
 
     PasSubscriptionStore.Stored found = store.find("7").orElseThrow();
 
-    assertThat(saved.getIdElement().getIdPart()).isEqualTo("7");
+    assertThat(transactionRequests.getLast().getMethod()).isEqualTo(Bundle.HTTPVerb.PUT);
+    assertThat(transactionRequests.getLast().getUrl()).isEqualTo("Binary/7");
+    assertThat(saved.getMeta().getTag(SUBSCRIPTION_TAG, "registered")).isNotNull();
     assertThat(found.owner()).isEqualTo("kestrel-pas-client");
     assertThat(found.events()).isEqualTo(3);
     assertThat(found.subscription().getIdPart()).isEqualTo("7");
@@ -144,28 +152,32 @@ class HapiPasSubscriptionStoreTest {
   }
 
   @Test
-  void keepsAndFindsTheResponseContextByClaimId() {
+  void keepsTheResponseContextAtAnIdDerivedFromTheClaimId() {
     captureWrites("Binary/5");
     Bundle response = new Bundle().setType(Bundle.BundleType.COLLECTION);
     response.setId("kept-response");
 
     store.saveResponseContext("claim-1", response);
 
-    Binary binary = created.getFirst();
-    assertThat(binary.getMeta().getTag(CONTEXT_TAG, "claim-1")).isNotNull();
-    verify(createTyped).conditionalByUrl("Binary?_tag=" + CONTEXT_TAG + "|claim-1");
-    Bundle page = new Bundle();
-    page.addEntry().setResource(binary);
-    searchReturns(page);
+    assertThat(created).isEmpty();
+    Binary binary = updated.getFirst();
+    assertThat(binary.getIdElement().getIdPart()).isEqualTo("pas-context-claim-1");
+    assertThat(binary.getContentType()).isEqualTo("application/octet-stream");
+    when(client.read().resource(Binary.class).withId("pas-context-claim-1").execute())
+        .thenReturn(binary);
 
     assertThat(store.findResponseContext("claim-1").orElseThrow().getIdPart())
         .isEqualTo("kept-response");
   }
 
   @Test
-  void noContextIsFoundForAnUnknownClaim() {
-    searchReturns(new Bundle());
+  void noContextIsFoundForAnUnknownOrDeletedClaim() {
+    when(client.read().resource(Binary.class).withId("pas-context-claim-404").execute())
+        .thenThrow(new ResourceNotFoundException("missing"));
+    when(client.read().resource(Binary.class).withId("pas-context-claim-410").execute())
+        .thenThrow(new ResourceGoneException("deleted"));
 
     assertThat(store.findResponseContext("claim-404")).isEmpty();
+    assertThat(store.findResponseContext("claim-410")).isEmpty();
   }
 }

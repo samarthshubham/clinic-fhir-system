@@ -3,6 +3,7 @@ package io.github.samarthshubham.payer.service;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.TokenClientParam;
+import ca.uhn.fhir.rest.server.exceptions.ResourceGoneException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import org.hl7.fhir.r4.model.Binary;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.IdType;
 import org.hl7.fhir.r4.model.Subscription;
 import org.springframework.stereotype.Component;
 
@@ -22,8 +24,6 @@ public class HapiPasSubscriptionStore implements PasSubscriptionStore {
 
   static final String SUBSCRIPTION_TAG =
       QuestionnairePackageService.PAYER_BASE + "/CodeSystem/pas-subscription";
-  static final String CONTEXT_TAG =
-      QuestionnairePackageService.PAYER_BASE + "/CodeSystem/pas-response-context";
 
   // The HAPI client sends a Binary as a raw body, so a JSON content type makes the server parse it
   // as a FHIR resource.
@@ -45,14 +45,7 @@ public class HapiPasSubscriptionStore implements PasSubscriptionStore {
   @Override
   public Stored create(String owner, Subscription subscription) {
     Binary binary = subscriptionBinary(new Stored(null, owner, 0, subscription));
-    String id =
-        fhirClient
-            .create()
-            .resource(binary)
-            .execute()
-            .getId()
-            .toUnqualifiedVersionless()
-            .getIdPart();
+    String id = writeTagged(binary, Bundle.HTTPVerb.POST, "Binary");
     subscription.setId(id);
     return new Stored(id, owner, 0, subscription);
   }
@@ -72,7 +65,7 @@ public class HapiPasSubscriptionStore implements PasSubscriptionStore {
   public void save(Stored stored) {
     Binary binary = subscriptionBinary(stored);
     binary.setId(stored.id());
-    fhirClient.update().resource(binary).execute();
+    writeTagged(binary, Bundle.HTTPVerb.PUT, "Binary/" + stored.id());
   }
 
   @Override
@@ -95,20 +88,33 @@ public class HapiPasSubscriptionStore implements PasSubscriptionStore {
 
   @Override
   public Optional<Bundle> findResponseContext(String claimId) {
-    return PageMapper.resources(taggedBinaries(CONTEXT_TAG, claimId), Binary.class).stream()
-        .findFirst()
-        .map(binary -> fhirContext.newJsonParser().parseResource(Bundle.class, text(binary)));
+    try {
+      Binary binary =
+          fhirClient.read().resource(Binary.class).withId(responseContextId(claimId)).execute();
+      return Optional.of(fhirContext.newJsonParser().parseResource(Bundle.class, text(binary)));
+    } catch (ResourceNotFoundException | ResourceGoneException e) {
+      return Optional.empty();
+    }
   }
 
   @Override
   public void saveResponseContext(String claimId, Bundle response) {
     Binary binary = binary(fhirContext.newJsonParser().encodeResourceToString(response));
-    binary.getMeta().addTag(CONTEXT_TAG, claimId, null);
-    fhirClient
-        .create()
-        .resource(binary)
-        .conditionalByUrl("Binary?_tag=" + CONTEXT_TAG + "|" + claimId)
-        .execute();
+    binary.setId(responseContextId(claimId));
+    fhirClient.update().resource(binary).execute();
+  }
+
+  private static String responseContextId(String claimId) {
+    return "pas-context-" + claimId;
+  }
+
+  // The HAPI client sends a Binary on its own as a raw body, which drops meta.tag; inside a
+  // transaction it is sent as a FHIR resource and keeps the tag that all() searches on.
+  private String writeTagged(Binary binary, Bundle.HTTPVerb method, String url) {
+    Bundle transaction = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+    transaction.addEntry().setResource(binary).getRequest().setMethod(method).setUrl(url);
+    Bundle response = fhirClient.transaction().withBundle(transaction).execute();
+    return new IdType(response.getEntryFirstRep().getResponse().getLocation()).getIdPart();
   }
 
   private Bundle taggedBinaries(String system, String code) {
