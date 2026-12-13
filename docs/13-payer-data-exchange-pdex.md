@@ -24,6 +24,10 @@ Direct reads outside the authenticated compartment receive a FHIR
 `OperationOutcome`. Searches apply the authenticated member compartment.
 Seeded claim history uses CARIN profiles, and published prior authorizations
 use the PDex prior authorization ExplanationOfBenefit profile.
+`GET /fhir/Patient?_revinclude=Provenance:target` adds the Provenance whose
+targets the member may read. A Provenance that also names another member's
+record is left out. The seed records an enrollment Provenance for each
+member's Patient and Coverage.
 
 ## Provider Access and clinic import
 

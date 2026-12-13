@@ -31,6 +31,7 @@ import org.hl7.fhir.r4.model.IdType;
 import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 
@@ -72,6 +73,9 @@ public class PatientAccessProvider implements IResourceProvider {
           switch (entry.getKey()) {
             case "_count", "_offset" ->
                 entry.getValue().length == 1 && entry.getValue()[0].matches("[0-9]{1,9}");
+            case "_revinclude" ->
+                Arrays.stream(entry.getValue())
+                    .allMatch(specification.allowedRevIncludes()::contains);
             default -> specification.parameters().containsKey(entry.getKey());
           };
       if (!valid) throw new InvalidRequestException("Unsupported member search parameter");
@@ -91,6 +95,18 @@ public class PatientAccessProvider implements IResourceProvider {
     result.addLink().setRelation("self").setUrl(PublicPayerResourceProvider.searchUrl(base, query));
     for (var entry : source.getEntry()) {
       Resource r = entry.getResource();
+      if (entry.getSearch().getMode() == Bundle.SearchEntryMode.INCLUDE) {
+        if (r instanceof Provenance provenance && provenanceVisible(provenance, member)) {
+          result
+              .addEntry()
+              .setFullUrl(
+                  request.getFhirServerBase() + "/Provenance/" + r.getIdElement().getIdPart())
+              .setResource(r)
+              .getSearch()
+              .setMode(Bundle.SearchEntryMode.INCLUDE);
+        }
+        continue;
+      }
       requireMember(r, member);
       result
           .addEntry()
@@ -134,10 +150,19 @@ public class PatientAccessProvider implements IResourceProvider {
   }
 
   private void requireMember(Resource resource, String member) {
-    if (!type.isInstance(resource)) throw forbidden();
+    if (!type.isInstance(resource) || !belongsTo(resource, member)) throw forbidden();
+    if (resource instanceof ExplanationOfBenefit
+        && resource.getMeta().getProfile().stream()
+            .filter(CanonicalType::hasValue)
+            .map(CanonicalType::getValueAsString)
+            .noneMatch(profile -> specification.indexedProfiles().anyMatch(profile::equals))) {
+      throw new ResourceNotFoundException("Member benefit not found");
+    }
+  }
+
+  private boolean belongsTo(Resource resource, String member) {
     if (resource instanceof Patient patient) {
-      if (!member.equals(patient.getIdElement().getIdPart())) throw forbidden();
-      return;
+      return member.equals(patient.getIdElement().getIdPart());
     }
     Reference reference =
         switch (resource) {
@@ -147,19 +172,39 @@ public class PatientAccessProvider implements IResourceProvider {
           case Encounter r -> r.getSubject();
           case Observation r -> r.getSubject();
           case MedicationDispense r -> r.getSubject();
-          default -> throw forbidden();
+          default -> null;
         };
+    if (reference == null) return false;
     var id = reference.getReferenceElement();
-    if (!"Patient".equals(id.getResourceType())
-        || !member.equals(id.getIdPart())
-        || (id.hasBaseUrl() && !id.getBaseUrl().equals(store.getServerBase()))) throw forbidden();
-    if (resource instanceof ExplanationOfBenefit
-        && resource.getMeta().getProfile().stream()
-            .filter(CanonicalType::hasValue)
-            .map(CanonicalType::getValueAsString)
-            .noneMatch(profile -> specification.indexedProfiles().anyMatch(profile::equals))) {
-      throw new ResourceNotFoundException("Member benefit not found");
+    return "Patient".equals(id.getResourceType())
+        && member.equals(id.getIdPart())
+        && (!id.hasBaseUrl() || id.getBaseUrl().equals(store.getServerBase()));
+  }
+
+  private boolean provenanceVisible(Provenance provenance, String member) {
+    return provenance.hasTarget()
+        && provenance.getTarget().stream().allMatch(target -> targetVisible(target, member));
+  }
+
+  private boolean targetVisible(Reference target, String member) {
+    var id = target.getReferenceElement();
+    if (!id.hasResourceType()
+        || !id.hasIdPart()
+        || (id.hasBaseUrl() && !id.getBaseUrl().equals(store.getServerBase()))) return false;
+    if ("Patient".equals(id.getResourceType())) return member.equals(id.getIdPart());
+    try {
+      Resource resource =
+          (Resource) store.read().resource(id.getResourceType()).withId(id.getIdPart()).execute();
+      return belongsTo(resource, member);
+    } catch (BaseServerResponseException e) {
+      return false;
     }
+  }
+
+  private static long matches(Bundle bundle) {
+    return bundle.getEntry().stream()
+        .filter(entry -> entry.getSearch().getMode() == Bundle.SearchEntryMode.MATCH)
+        .count();
   }
 
   private static ForbiddenOperationException forbidden() {

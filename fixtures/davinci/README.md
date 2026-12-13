@@ -46,6 +46,7 @@ Each file starts from an example in the published IG package (all CC0-1.0) and i
 | `pdex/member-match-in.json` | `Parameters/payer-multi-member-match-in` (one member), Northwind Mutual's HRex member match request for Ramon Castillo | hl7.fhir.us.davinci-pdex#2.2.0, hl7.fhir.us.davinci-hrex#1.2.0 |
 | `pdex/member-match-in-no-consent.json` | The same request without its Consent. payer-api answers 422 | hl7.fhir.us.davinci-hrex#1.2.0 |
 | `pdex/member-match-out.json` | `Parameters/member-match-out`; payer-api's answer to `member-match-in.json` | hl7.fhir.us.davinci-hrex#1.2.0 |
+| `pdex/enrollment-provenance.json` | `Provenance/enrollment-php-10003`, the enrollment Provenance the seed records for each member Patient and Coverage; returned by a member `Patient?_revinclude=Provenance:target` search | hl7.fhir.us.core#7.0.0 |
 | `plan-net/organization-payer.json` | `Organization/Acme` | hl7.fhir.us.davinci-pdex-plan-net#1.2.0 |
 | `plan-net/insurance-plan.json` | `InsurancePlan/AcmeQHPGold` extended to the PayerInsurancePlan profile with a drug benefit and formulary reference | hl7.fhir.us.davinci-pdex-plan-net#1.2.0, hl7.fhir.us.davinci-drug-formulary#2.1.0 |
 | `plan-net/practitioner.json` | `Practitioner/JoeSmith` | hl7.fhir.us.davinci-pdex-plan-net#1.2.0 |

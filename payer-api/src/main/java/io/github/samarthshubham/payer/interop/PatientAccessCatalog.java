@@ -30,7 +30,14 @@ import org.springframework.stereotype.Component;
 public class PatientAccessCatalog {
 
   record Specification(
-      List<String> profiles, Map<String, String> parameters, String profileVersion) {
+      List<String> profiles,
+      Map<String, String> parameters,
+      String profileVersion,
+      List<String> revIncludes) {
+
+    List<String> allowedRevIncludes() {
+      return revIncludes == null ? List.of() : revIncludes;
+    }
 
     Stream<String> profileForms(String profile) {
       return profileVersion != null && profiles.contains(profile)
@@ -95,6 +102,7 @@ public class PatientAccessCatalog {
       var spec = specifications.get(resource.getType());
       if (spec != null) {
         spec.profiles().forEach(resource::addSupportedProfile);
+        spec.allowedRevIncludes().forEach(resource::addSearchRevInclude);
         resource.getSearchParam().clear();
         spec.parameters()
             .forEach(

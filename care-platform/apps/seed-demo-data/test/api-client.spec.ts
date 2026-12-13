@@ -527,7 +527,7 @@ describe('payer HAPI conditional creates', () => {
     });
   });
 
-  it('creates the member patient from the provider demographics under the member id', async () => {
+  it('creates or updates the member patient from the provider demographics under the member id', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'm1' }));
 
     await apiClient.ensureMemberPatient('PHP-10001', {
@@ -538,11 +538,11 @@ describe('payer HAPI conditional creates', () => {
       telecom: [{ system: 'phone', value: '5551002002' }],
     });
 
-    const { url, headers, body } = sent();
-    expect(url).toBe(`${PAYER_HAPI}/Patient`);
-    expect(headers['If-None-Exist']).toBe(
-      ifNoneExist(MEMBER_ID_SYSTEM, 'PHP-10001'),
+    const { url, body } = sent();
+    expect(url).toBe(
+      `${PAYER_HAPI}/Patient?${ifNoneExist(MEMBER_ID_SYSTEM, 'PHP-10001')}`,
     );
+    expect(calls()[0].init?.method).toBe('PUT');
     expect(body).toEqual({
       resourceType: 'Patient',
       meta: { profile: [`${US_CORE}/us-core-patient`] },
@@ -562,10 +562,57 @@ describe('payer HAPI conditional creates', () => {
         },
       ],
       active: true,
-      name: [{ family: 'Nair', given: ['Priya'] }],
+      extension: [
+        {
+          url: `${US_CORE}/us-core-race`,
+          extension: [{ url: 'text', valueString: 'Asked but no answer' }],
+        },
+        {
+          url: `${US_CORE}/us-core-ethnicity`,
+          extension: [{ url: 'text', valueString: 'Asked but no answer' }],
+        },
+        { url: `${US_CORE}/us-core-birthsex`, valueCode: 'F' },
+      ],
+      name: [
+        { use: 'official', family: 'Nair', given: ['Priya'] },
+        {
+          use: 'old',
+          family: 'Nair',
+          given: ['Priya'],
+          period: { end: '2019-12-31' },
+        },
+      ],
       birthDate: '1992-07-28',
       gender: 'female',
-      telecom: [{ system: 'phone', value: '5551002002' }],
+      telecom: [{ use: 'home', system: 'phone', value: '5551002002' }],
+      address: [
+        {
+          use: 'home',
+          line: ['101 Lincoln Street'],
+          city: 'Springfield',
+          state: 'IL',
+          postalCode: '62701',
+          period: { start: '2020-01-01' },
+        },
+        {
+          use: 'old',
+          line: ['201 Monroe Street'],
+          city: 'Springfield',
+          state: 'IL',
+          postalCode: '62704',
+          period: { start: '2015-01-01', end: '2019-12-31' },
+        },
+      ],
+      communication: [
+        {
+          language: {
+            coding: [
+              { system: 'urn:ietf:bcp:47', code: 'en', display: 'English' },
+            ],
+          },
+          preferred: true,
+        },
+      ],
     });
   });
 
@@ -640,7 +687,7 @@ describe('payer HAPI conditional creates', () => {
     await expect(
       apiClient.ensureMemberPatient('PHP-10001', { id: 'p1' }),
     ).rejects.toThrow(
-      `POST ${PAYER_HAPI}/Patient failed [422]: ${'z'.repeat(300)}`,
+      `PUT ${PAYER_HAPI}/Patient?${ifNoneExist(MEMBER_ID_SYSTEM, 'PHP-10001')} failed [422]: ${'z'.repeat(300)}`,
     );
   });
 });
