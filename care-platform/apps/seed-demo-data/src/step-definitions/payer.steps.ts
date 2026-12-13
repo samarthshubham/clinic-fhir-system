@@ -105,6 +105,34 @@ Then(
       periodStart: coverage.periodStart,
       periodEnd: ended ? daysAgo(Number(ended)) : undefined,
     });
+    await apiClient.putPayerResource({
+      resourceType: 'Provenance',
+      id: `enrollment-${coverage.memberId.toLowerCase()}`,
+      meta: {
+        profile: [
+          'http://hl7.org/fhir/us/core/StructureDefinition/us-core-provenance',
+        ],
+      },
+      target: [
+        { reference: `Patient/${member.id}` },
+        { reference: `Coverage/${result.id}` },
+      ],
+      recorded: `${coverage.periodStart}T00:00:00Z`,
+      agent: [
+        {
+          type: {
+            coding: [
+              {
+                system:
+                  'http://terminology.hl7.org/CodeSystem/provenance-participant-type',
+                code: 'author',
+              },
+            ],
+          },
+          who: { reference: `Organization/${organizationId}` },
+        },
+      ],
+    });
     this.log(
       `Member ${member.id} with payer coverage ${result.id} (${coverage.memberId}, ${row['status']})`,
     );
