@@ -78,6 +78,8 @@ The [Inferno runbook](../infra/inferno/README.md) identifies which official suit
 
 The released PDex, Plan-Net and Drug Formulary suites test earlier versions than the project's declared versions. Keep the native validator on PDex 2.2.0, Plan-Net 1.2.0 and Drug Formulary 2.1.0. Inferno uses HTTP for the internal synthetic environment, so TLS results describe that environment.
 
+The PDex Payer Server Patient group (US Core 3.1.1) passes all 11 tests, including the `_revinclude=Provenance:target` search and the must-support test, after the seed added enrollment Provenance and the member Patient must-support elements (13 Dec 2026; before: 10 passed, 1 skipped, with the reverse inclusion answering 400).
+
 ### Plan-Net 1.1.0 kit against 1.2.0
 
 The kit (0.13.4) tests Plan-Net 1.1.0. The payer validates and publishes 1.2.0. The seed adds the relationships and Must Support examples the kit looks for: telecom with available times and an intermediary, accepting-patients and qualification extensions, hours, holidays, identifiers with types, geolocation and a GeoJSON state boundary. The suite now reports 219 passed, 22 failed and 12 skipped (it was 198, 24 and 31):
