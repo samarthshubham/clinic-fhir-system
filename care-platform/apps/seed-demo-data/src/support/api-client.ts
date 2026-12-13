@@ -172,12 +172,19 @@ export interface InsurancePlan {
   period?: CoveragePeriod;
 }
 
+function declinedDemographic(profile: string) {
+  return {
+    url: `${US_CORE}/${profile}`,
+    extension: [{ url: 'text', valueString: 'Asked but no answer' }],
+  };
+}
+
 export interface ProviderPatient {
   id: string;
-  name?: Array<{ family?: string; given?: string[] }>;
+  name?: Array<{ family?: string; given?: string[]; use?: string }>;
   birthDate?: string;
   gender?: string;
-  telecom?: Array<{ system?: string; value?: string }>;
+  telecom?: Array<{ system?: string; value?: string; use?: string }>;
 }
 
 export interface MemberCoverageFields {
@@ -728,19 +735,88 @@ class ApiClient {
     patient: ProviderPatient,
   ): Promise<CreatedResource> {
     const identifier = memberIdentifier(memberId);
-    return this.ensurePayerResource(
+    return this.upsertPayerResource(
       {
         resourceType: 'Patient',
         meta: { profile: [`${US_CORE}/us-core-patient`] },
         identifier: [identifier],
         active: true,
-        name: patient.name,
+        extension: [
+          declinedDemographic('us-core-race'),
+          declinedDemographic('us-core-ethnicity'),
+          {
+            url: `${US_CORE}/us-core-birthsex`,
+            valueCode: patient.gender === 'female' ? 'F' : 'M',
+          },
+        ],
+        name: [
+          ...(patient.name ?? []).map((name) => ({ use: 'official', ...name })),
+          ...(patient.name ?? []).slice(0, 1).map((name) => ({
+            ...name,
+            use: 'old',
+            period: { end: '2019-12-31' },
+          })),
+        ],
         birthDate: patient.birthDate,
         gender: patient.gender,
-        ...(patient.telecom && { telecom: patient.telecom }),
+        telecom: (patient.telecom ?? []).map((contact) => ({
+          use: 'home',
+          ...contact,
+        })),
+        address: [
+          {
+            use: 'home',
+            line: [`${100 + Number(memberId.slice(-3))} Lincoln Street`],
+            city: 'Springfield',
+            state: 'IL',
+            postalCode: '62701',
+            period: { start: '2020-01-01' },
+          },
+          {
+            use: 'old',
+            line: [`${200 + Number(memberId.slice(-3))} Monroe Street`],
+            city: 'Springfield',
+            state: 'IL',
+            postalCode: '62704',
+            period: { start: '2015-01-01', end: '2019-12-31' },
+          },
+        ],
+        communication: [
+          {
+            language: {
+              coding: [
+                { system: 'urn:ietf:bcp:47', code: 'en', display: 'English' },
+              ],
+            },
+            preferred: true,
+          },
+        ],
       },
       identifier,
     );
+  }
+
+  async upsertPayerResource(
+    resource: FhirResource,
+    identifier: FhirIdentifier,
+  ): Promise<CreatedResource> {
+    const url = `${PAYER_FHIR}/${resource.resourceType}?identifier=${encodeURIComponent(`${identifier.system}|${identifier.value}`)}`;
+    const response = await this.fetchWithRetry(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/fhir+json',
+        Accept: 'application/fhir+json',
+      },
+      body: JSON.stringify(resource),
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(
+        `PUT ${url} failed [${response.status}]: ${text.slice(0, 300)}`,
+      );
+    }
+    const saved = (await response.json()) as CreatedResource;
+    return { id: saved.id };
   }
 
   ensureMemberCoverage(fields: MemberCoverageFields): Promise<CreatedResource> {
