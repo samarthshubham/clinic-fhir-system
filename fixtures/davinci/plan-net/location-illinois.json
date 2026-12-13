@@ -12,5 +12,14 @@
   "address": {
     "state": "IL",
     "country": "US"
-  }
+  },
+  "extension": [
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/location-boundary-geojson",
+      "valueAttachment": {
+        "contentType": "application/geo+json",
+        "data": "eyJ0eXBlIjogIkZlYXR1cmUiLCAicHJvcGVydGllcyI6IHsibmFtZSI6ICJJbGxpbm9pcyJ9LCAiZ2VvbWV0cnkiOiB7InR5cGUiOiAiUG9seWdvbiIsICJjb29yZGluYXRlcyI6IFtbWy05MS41MSwgMzYuOTddLCBbLTg3LjQ5LCAzNi45N10sIFstODcuNDksIDQyLjUxXSwgWy05MS41MSwgNDIuNTFdLCBbLTkxLjUxLCAzNi45N11dXX19"
+      }
+    }
+  ]
 }

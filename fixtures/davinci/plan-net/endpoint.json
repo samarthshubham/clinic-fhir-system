@@ -28,5 +28,30 @@
   "payloadMimeType": [
     "application/fhir+json"
   ],
-  "address": "https://praxishealthplan.example/fhir"
+  "address": "https://praxishealthplan.example/fhir",
+  "extension": [
+    {
+      "url": "http://hl7.org/fhir/us/davinci-pdex-plan-net/StructureDefinition/endpoint-usecase",
+      "extension": [
+        {
+          "url": "type",
+          "valueCodeableConcept": {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+                "code": "TREAT"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "contact": [
+    {
+      "system": "email",
+      "value": "directory@praxishealthplan.example",
+      "use": "work"
+    }
+  ]
 }

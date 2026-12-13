@@ -31,6 +31,14 @@ Feature: Seed payer — Plan-Net directory
       | Organization            | coverage-area=Location/state-of-illinois  | praxis-standard-network       |
       | OrganizationAffiliation | participating-organization=Organization/praxis-clinic | praxis-clinic-affiliation |
       | Endpoint                | organization=Organization/praxis-clinic   | praxis-clinic-directory       |
+      | OrganizationAffiliation | primary-organization.name=Praxis%20Health%20Plan | praxis-clinic-affiliation |
+      | OrganizationAffiliation | participating-organization.name=Praxis%20Clinic | praxis-clinic-affiliation |
+      | OrganizationAffiliation | network.name=Praxis%20Standard%20Network   | praxis-clinic-affiliation     |
+      | Location                | _has:InsurancePlan:coverage-area:name=Praxis%20Gold%20PPO | state-of-illinois |
+    And the public directory returns these insurance plans:
+      | query                                           | plan            |
+      | owned-by.name=Praxis%20Health%20Plan            | Praxis Gold PPO |
+      | administered-by.name=Praxis%20Health%20Plan     | Praxis Gold PPO |
     And the public formulary has these search matches:
       | type          | query                                                                                                                             | id                    |
       | InsurancePlan | coverage-area=Location/state-of-illinois&coverage-type=DRUGPOL&formulary-coverage=InsurancePlan/praxis-formulary-2026&_include=InsurancePlan:formulary-coverage | praxis-formulary-2026 |
