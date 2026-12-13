@@ -73,11 +73,39 @@ The [Inferno runbook](../infra/inferno/README.md) identifies which official suit
 | PAS | Request and response Bundle references resolve and fixture `urn:uuid:` URLs are version-4 UUIDs. A registered client manages its own subscription for the pended scenario (docs/11 §3 "PAS subscriptions for registered clients"). The PAS 0.16.0 kit passes all 23 tests in the approval, denial, Subscription Setup, pended and error groups; the runner resumes the setup wait once the handshake arrives and decides the pended request as the reviewer. `Subscription/$status` and `$events` are not implemented, and the kit does not call them. | [#187](https://github.com/samarthshubham/clinic-fhir-system/issues/187) |
 | PDex | The official payer suite runs the HRex member match as the `northwind-mutual` partner. The runner sets the consent period around the run date, and the golden fixture's consent runs to 2036. Bulk `Group/$multi-member-match` is not on the roadmap. | [#207](https://github.com/samarthshubham/clinic-fhir-system/issues/207) |
 | PDex | Member-scoped Patient search and read pass. Provenance reverse inclusion and synthetic must-support coverage need work. | [#183](https://github.com/samarthshubham/clinic-fhir-system/issues/183) |
-| Plan-Net | Several chained directory searches and seeded must-support examples need verification against Plan-Net 1.2.0. The 1.1.0 suite also reports profile validation failures. | [#186](https://github.com/samarthshubham/clinic-fhir-system/issues/186) |
+| Plan-Net | The InsurancePlan owned-by and administered-by name chains, the OrganizationAffiliation organization and network chains and the Location reverse chain through InsurancePlan coverage-area return the seeded directory, and Organization validation passes. The remaining kit failures come from how the 1.1.0 kit picks its chain values and from 1.1.0 rules that 1.2.0 changed, see [Plan-Net 1.1.0 kit against 1.2.0](#plan-net-110-kit-against-120). | [#186](https://github.com/samarthshubham/clinic-fhir-system/issues/186) |
 | Formulary | `CapabilityStatement.instantiates` now declares the server canonical, so the capability group passes. The remaining differences between the 2.0.1 kit and the 2.1.0 profiles are in [Formulary 2.0.1 kit against 2.1.0](#formulary-201-kit-against-210). | [#185](https://github.com/samarthshubham/clinic-fhir-system/issues/185) |
 | TLS | The conformance environment serves the payer over HTTP. A trusted HTTPS endpoint is needed for the kit's transport tests. | [#184](https://github.com/samarthshubham/clinic-fhir-system/issues/184) |
 
 The released PDex, Plan-Net and Drug Formulary suites test earlier versions than the project's declared versions. Keep the native validator on PDex 2.2.0, Plan-Net 1.2.0 and Drug Formulary 2.1.0. Inferno uses HTTP for the internal synthetic environment, so TLS results describe that environment.
+
+### Plan-Net 1.1.0 kit against 1.2.0
+
+The kit (0.13.4) tests Plan-Net 1.1.0. The payer validates and publishes 1.2.0. The seed adds the relationships and Must Support examples the kit looks for: telecom with available times and an intermediary, accepting-patients and qualification extensions, hours, holidays, identifiers with types, geolocation and a GeoJSON state boundary. The suite now reports 219 passed, 22 failed and 12 skipped (it was 198, 24 and 31):
+
+| Group | Passed | Not passed |
+|---|---|---|
+| Capability statement | 4 | `standalone_auth_tls`: the conformance stack serves HTTP ([#184](https://github.com/samarthshubham/clinic-fhir-system/issues/184)) |
+| Endpoint | 12 | 1 forward chain |
+| InsurancePlan | 17 | 4 forward chains |
+| OrganizationAffiliation | 36 | 5 forward chains |
+| PractitionerRole | 37 | 3 forward chains; Must Support skip for the qualification sub-extensions |
+| Practitioner | 14 | `qualification.issuer` reference resolution skipped |
+| HealthcareService | 30 | 1 forward chain; 2 skips from the kit's earlier-results rule |
+| Location | 27 | 3 forward chains; 1 skip from the kit's earlier-results rule |
+| Network | 19 | 2 forward chains; Must Support skip for `telecom` |
+| Organization | 23 | 2 forward chains; 5 skips from the kit's earlier-results rule; Must Support skip for `address.text` |
+
+Why the rest does not pass:
+
+| Kit behaviour or 1.2.0 change | Effect on the payer |
+|---|---|
+| Each forward-chain test takes its value from the first resource of the target type that any earlier group returned, whatever it references. The Praxis Clinic Organization comes first, so the kit searches `InsurancePlan?owned-by.name=Praxis Clinic` or `PractitionerRole?network.type=prvgrp`. | The same chains with the values the data really holds return results. The seed checks them on every run (`payer-directory.feature`), and `PlanNetDirectoryInteropTest` covers the forwarding. |
+| Reverse-chain and `_revinclude` tests only look at OrganizationAffiliation resources gathered earlier in the same group. | The seeded affiliation carries location, network, service, specialty and both organizations, but the Organization, Location and HealthcareService groups never gather it. |
+| 1.2.0 sets `plannet-Network` `telecom` to 0..0; 1.1.0 lists it as Must Support. | The Network has a contact with a phone number instead, and the payer HAPI rejects a Network telecom. |
+| 1.2.0 slices the qualification sub-extensions directly under `PractitionerRole.extension`; the 1.1.0 kit expects them inside `extension:qualification`. | The seeded role carries the complete qualification extension. |
+| The kit searches `Organization?address` with `address.text`, which the HAPI address search does not index. | Organizations omit `address.text`, so the address and address-chain searches pass. |
+| `Practitioner.qualification.issuer` is a display, not a resolvable reference. | Unchanged: the issuers are licensing bodies outside the directory. |
 
 ### Formulary 2.0.1 kit against 2.1.0
 
