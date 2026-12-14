@@ -168,16 +168,7 @@
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
                 "language": "text/cql",
-                "expression": "\"MRILumbarSpinePrepopulation\".\"Primary Diagnosis\"",
-                "extension": [
-                  {
-                    "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
-                    "valueExpression": {
-                      "language": "application/elm+json",
-                      "expression": "{\n  \"type\" : \"ExpressionDef\",\n  \"expression\" : {\n    \"type\" : \"Property\",\n    \"source\" : {\n      \"type\" : \"Property\",\n      \"source\" : {\n        \"type\" : \"First\",\n        \"source\" : {\n          \"type\" : \"ExpressionRef\",\n          \"locator\" : \"13:9-13:33\",\n          \"name\" : \"Lumbar Spine Conditions\"\n        },\n        \"locator\" : \"13:3-13:34\"\n      },\n      \"locator\" : \"13:3-13:39\",\n      \"path\" : \"code\"\n    },\n    \"locator\" : \"13:3-13:44\",\n    \"path\" : \"text\"\n  },\n  \"locator\" : \"12:1-13:44\",\n  \"name\" : \"Primary Diagnosis\",\n  \"context\" : \"Patient\",\n  \"accessLevel\" : \"Public\"\n}"
-                    }
-                  }
-                ]
+                "expression": "\"MRILumbarSpinePrepopulation\".\"Primary Diagnosis\""
               }
             }
           ],
@@ -193,16 +184,7 @@
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
                 "language": "text/cql",
-                "expression": "\"MRILumbarSpinePrepopulation\".\"Symptom Onset\"",
-                "extension": [
-                  {
-                    "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
-                    "valueExpression": {
-                      "language": "application/elm+json",
-                      "expression": "{\n  \"type\" : \"ExpressionDef\",\n  \"expression\" : {\n    \"type\" : \"Property\",\n    \"source\" : {\n      \"type\" : \"First\",\n      \"source\" : {\n        \"type\" : \"ExpressionRef\",\n        \"locator\" : \"16:9-16:33\",\n        \"name\" : \"Lumbar Spine Conditions\"\n      },\n      \"locator\" : \"16:3-16:34\"\n    },\n    \"locator\" : \"16:3-16:40\",\n    \"path\" : \"onset\"\n  },\n  \"locator\" : \"15:1-16:40\",\n  \"name\" : \"Symptom Onset\",\n  \"context\" : \"Patient\",\n  \"accessLevel\" : \"Public\"\n}"
-                    }
-                  }
-                ]
+                "expression": "\"MRILumbarSpinePrepopulation\".\"Symptom Onset\""
               }
             }
           ],
