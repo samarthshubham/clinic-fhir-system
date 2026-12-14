@@ -1041,7 +1041,7 @@ Labels: `payer` `davinci` `backend` · Size: M
   - [ ] Each Library in `terminology/libraries/` carries a compiled ELM (`application/elm+json`) attachment alongside its `text/cql` attachment
   - [ ] A build or test step compiles the CQL and fails when an ELM attachment is missing or differs from the compiled output
   - [ ] clinic-api still evaluates the Libraries and its CQL parity tests pass
-  - [ ] The ELM and CQL Library checks of the Inferno DTR Payer Server suite pass
+  - [ ] The CQL Library check of the Inferno DTR Payer Server suite passes, with CQL and ELM in each Library; the Questionnaire expression ELM check moves to E9-S19
   - [ ] ig-validate passes on the changed Libraries
 - **Tests:** a payer-api or clinic-api test that compiles each Library's CQL and compares it with the stored ELM; the existing clinic-api CQL evaluation tests; ig-validate on the Libraries; the Inferno DTR Payer Server Library checks
 - **Data:** updated `terminology/libraries/` Libraries with ELM
@@ -1097,6 +1097,20 @@ Labels: `payer` `davinci` `backend` `frontend` · Size: M
   - [ ] Inbox "Decision overdue" badge
   - [ ] Cypress scenario and docs
 
+#### E9-S19 · Carry compiled ELM on the DTR Questionnaire CQL expressions
+Labels: `payer` `davinci` `backend` · Size: S
+- **AC**
+  - [ ] The payer HAPI accepts a DTR Questionnaire whose CQL expressions carry the DTR `alternativeExpression` extension with language `application/elm+json`, with request validation still on
+  - [ ] Every CQL expression in `terminology/questionnaires/` carries the compiled JSON ELM of its statement in `alternativeExpression`, and `DtrLibraryElmTest` fails when it is missing or differs from the compiled CQL
+  - [ ] The "Questionnaire expressions include compiled JSON ELM" check of the Inferno DTR Payer Server suite passes
+  - [ ] ig-validate passes on the changed Questionnaires
+- **Tests:** `DtrLibraryElmTest` extended to the Questionnaire expressions; the seed run twice against the payer HAPI; ig-validate on the Questionnaires; the Inferno DTR Payer Server ELM check
+- **Data:** `terminology/questionnaires/` with ELM alternative expressions
+- **Refs:** NFR-CONF-2; [DTR 2.2.0 Alternative Expression](https://hl7.org/fhir/us/davinci-dtr/2.2.0/en/StructureDefinition-alternativeExpression.html); E9-S14 needs it for the `alternativeExpression` must-support elements; decision (E9-S15): the payer HAPI 8.12.0 rejects `application/elm+json` because it checks `Expression.language` against the R4 core CodeSystem, and its built-in copy wins over a stored one, while the IG validator 6.10.4 accepts the extensible code
+- **Tasks**
+  - [ ] Payer HAPI accepts the ELM expression language (newer HAPI image or validator configuration)
+  - [ ] ELM alternative expressions and the sync check
+  - [ ] Inferno ELM check rerun
 
 ### E10 · UI refresh
 
@@ -1352,5 +1366,5 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247 |
 | E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |
