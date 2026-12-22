@@ -1,0 +1,78 @@
+{
+  "resourceType": "ValueSet",
+  "id": "home-oxygen-indications",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/StructureDefinition/shareablevalueset"
+    ]
+  },
+  "url": "http://praxishealthplan.example/fhir/ValueSet/home-oxygen-indications",
+  "version": "1.0.0",
+  "name": "HomeOxygenIndications",
+  "title": "Home oxygen therapy indications",
+  "status": "active",
+  "experimental": false,
+  "date": "2026-12-23",
+  "publisher": "Praxis Health Plan",
+  "description": "Diagnoses that support home oxygen therapy.",
+  "compose": {
+    "include": [
+      {
+        "system": "http://snomed.info/sct",
+        "concept": [
+          {
+            "code": "13645005",
+            "display": "Chronic obstructive pulmonary disease"
+          },
+          {
+            "code": "700250006",
+            "display": "Idiopathic pulmonary fibrosis"
+          },
+          {
+            "code": "190905008",
+            "display": "Cystic fibrosis"
+          },
+          {
+            "code": "70995007",
+            "display": "Pulmonary hypertension"
+          },
+          {
+            "code": "42343007",
+            "display": "Congestive heart failure"
+          }
+        ]
+      }
+    ]
+  },
+  "expansion": {
+    "timestamp": "2026-12-23T00:00:00Z",
+    "total": 5,
+    "contains": [
+      {
+        "system": "http://snomed.info/sct",
+        "code": "13645005",
+        "display": "Chronic obstructive pulmonary disease"
+      },
+      {
+        "system": "http://snomed.info/sct",
+        "code": "700250006",
+        "display": "Idiopathic pulmonary fibrosis"
+      },
+      {
+        "system": "http://snomed.info/sct",
+        "code": "190905008",
+        "display": "Cystic fibrosis"
+      },
+      {
+        "system": "http://snomed.info/sct",
+        "code": "70995007",
+        "display": "Pulmonary hypertension"
+      },
+      {
+        "system": "http://snomed.info/sct",
+        "code": "42343007",
+        "display": "Congestive heart failure"
+      }
+    ]
+  }
+}

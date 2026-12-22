@@ -1,0 +1,257 @@
+{
+  "resourceType": "Questionnaire",
+  "id": "home-oxygen-questions",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/dtr-std-questionnaire"
+    ]
+  },
+  "extension": [
+    {
+      "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/questionnaireAudience",
+      "valueCode": "clinical"
+    },
+    {
+      "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/estimated-completion-time",
+      "extension": [
+        {
+          "url": "totalTime",
+          "valueCode": "under-3min"
+        },
+        {
+          "url": "clinicalTime",
+          "valueCode": "under-3min"
+        }
+      ]
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+      "valueCoding": {
+        "system": "http://hl7.org/fhir/version-algorithm",
+        "code": "semver"
+      }
+    }
+  ],
+  "url": "http://praxishealthplan.example/fhir/Questionnaire/home-oxygen-questions",
+  "version": "1.0.0",
+  "name": "HomeOxygenQuestions",
+  "title": "Home oxygen therapy questions",
+  "status": "active",
+  "subjectType": [
+    "Patient"
+  ],
+  "date": "2026-12-23",
+  "publisher": "Praxis Health Plan",
+  "description": "All questions of the adaptive home oxygen therapy form. A section is asked once its enableWhen conditions hold.",
+  "effectivePeriod": {
+    "start": "2026-12-23"
+  },
+  "item": [
+    {
+      "linkId": "qualifying-test",
+      "text": "Qualifying oxygen test",
+      "type": "group",
+      "required": true,
+      "item": [
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+              "valueCodeableConcept": {
+                "coding": [
+                  {
+                    "system": "http://hl7.org/fhir/questionnaire-item-control",
+                    "code": "drop-down",
+                    "display": "Drop down"
+                  }
+                ]
+              }
+            }
+          ],
+          "linkId": "oxygen-indication",
+          "text": "Diagnosis that home oxygen will treat",
+          "type": "choice",
+          "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/home-oxygen-indications|1.0.0",
+          "required": true
+        },
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/minValue",
+              "valueInteger": 50
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/maxValue",
+              "valueInteger": 100
+            }
+          ],
+          "linkId": "resting-oxygen-saturation",
+          "text": "Oxygen saturation at rest on room air (%)",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "linkId": "resting-test-date",
+          "text": "Date of the resting test",
+          "type": "date",
+          "required": true
+        }
+      ]
+    },
+    {
+      "linkId": "exertional-test",
+      "text": "Saturation on exertion, as the resting result is above 88%",
+      "type": "group",
+      "enableWhen": [
+        {
+          "question": "resting-oxygen-saturation",
+          "operator": ">",
+          "answerInteger": 88
+        }
+      ],
+      "required": true,
+      "item": [
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/minValue",
+              "valueInteger": 50
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/maxValue",
+              "valueInteger": 100
+            }
+          ],
+          "linkId": "exertional-oxygen-saturation",
+          "text": "Lowest oxygen saturation during exercise on room air (%)",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "linkId": "improves-with-oxygen",
+          "text": "Did oxygen improve the saturation during exercise?",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "linkId": "borderline-result",
+      "text": "Conditions that qualify a resting saturation of 89%",
+      "type": "group",
+      "enableWhen": [
+        {
+          "question": "resting-oxygen-saturation",
+          "operator": "=",
+          "answerInteger": 89
+        }
+      ],
+      "required": true,
+      "item": [
+        {
+          "linkId": "dependent-edema",
+          "text": "Does the patient have dependent edema that suggests heart failure?",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "linkId": "cor-pulmonale",
+          "text": "Does the patient have pulmonary hypertension or cor pulmonale?",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "linkId": "raised-hematocrit",
+          "text": "Is the hematocrit above 56%?",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "linkId": "prescription",
+      "text": "Prescribed oxygen",
+      "type": "group",
+      "required": true,
+      "item": [
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/minValue",
+              "valueDecimal": 0.25
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/maxValue",
+              "valueDecimal": 15
+            }
+          ],
+          "linkId": "oxygen-flow-rate",
+          "text": "Prescribed flow rate (liters per minute)",
+          "type": "decimal",
+          "required": true
+        },
+        {
+          "linkId": "portable-system",
+          "text": "Is a portable oxygen system needed to move around at home?",
+          "type": "boolean",
+          "required": true
+        }
+      ]
+    },
+    {
+      "linkId": "high-flow-test",
+      "text": "Test on 4 liters per minute, as the prescribed flow is higher",
+      "type": "group",
+      "enableWhen": [
+        {
+          "question": "oxygen-flow-rate",
+          "operator": ">",
+          "answerDecimal": 4
+        }
+      ],
+      "required": true,
+      "item": [
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/minValue",
+              "valueInteger": 50
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/maxValue",
+              "valueInteger": 100
+            }
+          ],
+          "linkId": "high-flow-oxygen-saturation",
+          "text": "Oxygen saturation on 4 liters per minute (%)",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "linkId": "high-flow-test-date",
+          "text": "Date of the test on 4 liters per minute",
+          "type": "date",
+          "required": true
+        }
+      ]
+    },
+    {
+      "linkId": "additional-notes",
+      "text": "Anything else",
+      "type": "group",
+      "required": true,
+      "item": [
+        {
+          "linkId": "reviewer-notes",
+          "text": "Anything else the oxygen reviewer should know",
+          "type": "text"
+        },
+        {
+          "linkId": "clinical-questions-complete",
+          "text": "These are the last clinical questions on this form.",
+          "type": "display"
+        }
+      ]
+    }
+  ]
+}

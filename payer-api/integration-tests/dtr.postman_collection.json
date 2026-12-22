@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Da Vinci DTR",
-    "description": "Retrieve the seeded glucose monitor questionnaire package by canonical.",
+    "description": "Retrieve seeded questionnaire packages by canonical, start the adaptive home oxygen form and expand its indications.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -120,6 +120,170 @@
         "body": {
           "mode": "raw",
           "raw": "{\n  \"resourceType\": \"Parameters\",\n  \"id\": \"questionnaire-package-input-cgm\",\n  \"meta\": {\n    \"profile\": [\n      \"http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/dtr-qpackage-input-parameters\"\n    ]\n  },\n  \"parameter\": [\n    {\n      \"name\": \"coverage\",\n      \"resource\": {\n        \"resourceType\": \"Coverage\",\n        \"id\": \"coverage-ramon-castillo\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-crd/StructureDefinition/profile-coverage\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://terminology.hl7.org/CodeSystem/v2-0203\",\n                  \"code\": \"MB\"\n                }\n              ]\n            },\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/member-id\",\n            \"value\": \"PHP-10002\"\n          }\n        ],\n        \"status\": \"active\",\n        \"subscriberId\": \"PHP-10002\",\n        \"beneficiary\": {\n          \"reference\": \"Patient/ramon-castillo\"\n        },\n        \"relationship\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/subscriber-relationship\",\n              \"code\": \"self\"\n            }\n          ]\n        },\n        \"period\": {\n          \"start\": \"2026-01-01\",\n          \"end\": \"2026-12-31\"\n        },\n        \"payor\": [\n          {\n            \"reference\": \"Organization/praxis-health-plan\",\n            \"display\": \"Praxis Health Plan\"\n          }\n        ],\n        \"class\": [\n          {\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://terminology.hl7.org/CodeSystem/coverage-class\",\n                  \"code\": \"plan\"\n                }\n              ]\n            },\n            \"value\": \"praxis-gold-ppo\",\n            \"name\": \"Praxis Gold PPO\"\n          }\n        ]\n      }\n    },\n    {\n      \"name\": \"questionnaire\",\n      \"valueCanonical\": \"http://praxishealthplan.example/fhir/Questionnaire/continuous-glucose-monitor\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Retrieve the adaptive home oxygen form",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const pack = pm.response.json().parameter.find(parameter => parameter.name === \"packagebundle\").resource;",
+              "  const response = pack.entry.map(({ resource }) => resource).find(({ resourceType }) => resourceType === \"QuestionnaireResponse\");",
+              "  pm.test(\"The response contains an empty form\", () => {",
+              "    pm.expect(response.questionnaire).to.equal(`#${response.contained[0].id}`);",
+              "    pm.expect(response.contained[0].item).to.equal(undefined);",
+              "  });",
+              "  pm.collectionVariables.set(\"adaptiveResponse\", JSON.stringify(response));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/Questionnaire/$questionnaire-package",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"resourceType\": \"Parameters\",\n  \"id\": \"questionnaire-package-input-home-oxygen\",\n  \"meta\": {\n    \"profile\": [\n      \"http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/dtr-qpackage-input-parameters\"\n    ]\n  },\n  \"parameter\": [\n    {\n      \"name\": \"coverage\",\n      \"resource\": {\n        \"resourceType\": \"Coverage\",\n        \"id\": \"coverage-ramon-castillo\",\n        \"meta\": {\n          \"profile\": [\n            \"http://hl7.org/fhir/us/davinci-crd/StructureDefinition/profile-coverage\"\n          ]\n        },\n        \"identifier\": [\n          {\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://terminology.hl7.org/CodeSystem/v2-0203\",\n                  \"code\": \"MB\"\n                }\n              ]\n            },\n            \"system\": \"http://praxishealthplan.example/fhir/identifier/member-id\",\n            \"value\": \"PHP-10002\"\n          }\n        ],\n        \"status\": \"active\",\n        \"subscriberId\": \"PHP-10002\",\n        \"beneficiary\": {\n          \"reference\": \"Patient/ramon-castillo\"\n        },\n        \"relationship\": {\n          \"coding\": [\n            {\n              \"system\": \"http://terminology.hl7.org/CodeSystem/subscriber-relationship\",\n              \"code\": \"self\"\n            }\n          ]\n        },\n        \"period\": {\n          \"start\": \"2026-01-01\",\n          \"end\": \"2026-12-31\"\n        },\n        \"payor\": [\n          {\n            \"reference\": \"Organization/praxis-health-plan\",\n            \"display\": \"Praxis Health Plan\"\n          }\n        ],\n        \"class\": [\n          {\n            \"type\": {\n              \"coding\": [\n                {\n                  \"system\": \"http://terminology.hl7.org/CodeSystem/coverage-class\",\n                  \"code\": \"plan\"\n                }\n              ]\n            },\n            \"value\": \"praxis-gold-ppo\",\n            \"name\": \"Praxis Gold PPO\"\n          }\n        ]\n      }\n    },\n    {\n      \"name\": \"questionnaire\",\n      \"valueCanonical\": \"http://praxishealthplan.example/fhir/Questionnaire/home-oxygen\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Get the first questions",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The form has its first section\", () => {",
+              "    pm.expect(body.status).to.equal(\"in-progress\");",
+              "    pm.expect(body.contained[0].item.map(({ linkId }) => linkId)).to.eql([\"qualifying-test\"]);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/Questionnaire/$next-question",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{adaptiveResponse}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Expand the home oxygen indications",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test(\"The ValueSet is expanded today\", () => {",
+              "    pm.expect(body.expansion.contains).to.have.lengthOf(5);",
+              "    pm.expect(body.expansion.timestamp.slice(0, 10)).to.equal(new Date().toISOString().slice(0, 10));",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/fhir+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/fhir+json"
+          }
+        ],
+        "url": "{{payerUrl}}/fhir/ValueSet/$expand",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"resourceType\": \"Parameters\",\n  \"parameter\": [\n    {\n      \"name\": \"url\",\n      \"valueUri\": \"http://praxishealthplan.example/fhir/ValueSet/home-oxygen-indications|1.0.0\"\n    }\n  ]\n}",
           "options": {
             "raw": {
               "language": "json"

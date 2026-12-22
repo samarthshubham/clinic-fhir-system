@@ -54,6 +54,7 @@ CLIENTS = {
     "kestrel-pas-client": ("PAYER_PAS_CLIENT_SECRET", "dev-only-kestrel-pas-client-secret"),
 }
 
+APPROVAL_GROUP = "pas_server_v221_approval_use_case"
 PENDED_GROUP = "pas_server_v221_pended_use_case"
 SUBSCRIPTION_SETUP_GROUP = "pas_server_v221_subscription_setup"
 PAS_SESSION = "pas-pended"
@@ -379,6 +380,13 @@ def run_case(suite, group, inputs, deadline, sessions, session_key=None):
     }
 
 
+def warm_pas_validator(suite, deadline):
+    """Loads a cold validator, which can outlast a payer token, with a submission the payer rejects for having none."""
+    inputs = {"server_endpoint": FHIR, "approval_pa_submit_request_payload": json.dumps(fixture("pas/request-cgm.json"))}
+    if run_case(suite, APPROVAL_GROUP, inputs, deadline, {})["status"] != "done":
+        raise RuntimeError("The PAS validator warm-up did not finish")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kits", nargs="*", metavar="KIT", help=f"Select {', '.join(SUITES)} (default: all)")
@@ -396,6 +404,8 @@ def main():
         suite = SUITES[kit]
         records = []
         try:
+            if kit == "pas":
+                warm_pas_validator(suite, args.timeout)
             sessions = {}
             for group, inputs, *session_key in runs(kit):
                 try:

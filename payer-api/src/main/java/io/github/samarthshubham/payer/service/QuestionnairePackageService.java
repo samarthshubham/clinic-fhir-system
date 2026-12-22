@@ -1,22 +1,17 @@
 package io.github.samarthshubham.payer.service;
 
 import ca.uhn.fhir.model.api.TemporalPrecisionEnum;
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.UriClientParam;
 import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
-import io.github.samarthshubham.payer.mapper.PageMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.TimeZone;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -59,21 +54,23 @@ public class QuestionnairePackageService {
   static final String COVERAGE_INFORMATION_CODES =
       "http://hl7.org/fhir/us/davinci-crd/CodeSystem/coverage-information-codes";
   static final String CQF_LIBRARY = "http://hl7.org/fhir/StructureDefinition/cqf-library";
-  static final int MAX_RESULTS = 100;
 
-  private final IGenericClient fhirClient;
+  private final CanonicalResources canonicalResources;
+  private final ValueSetExpansionService expansions;
   private final CoverageRuleService coverageRules;
   private final MemberCoverageService memberCoverages;
   private final CoverageAssertionService coverageAssertions;
   private final Clock clock;
 
   public QuestionnairePackageService(
-      IGenericClient fhirClient,
+      CanonicalResources canonicalResources,
+      ValueSetExpansionService expansions,
       CoverageRuleService coverageRules,
       MemberCoverageService memberCoverages,
       CoverageAssertionService coverageAssertions,
       Clock clock) {
-    this.fhirClient = fhirClient;
+    this.canonicalResources = canonicalResources;
+    this.expansions = expansions;
     this.coverageRules = coverageRules;
     this.memberCoverages = memberCoverages;
     this.coverageAssertions = coverageAssertions;
@@ -85,7 +82,8 @@ public class QuestionnairePackageService {
       List<Resource> orders,
       List<String> questionnaires,
       String context,
-      Date changedSince) {
+      Date changedSince,
+      String fhirBase) {
     String memberId = MemberCoverageService.memberId(coverage);
     if (memberCoverages.check(memberId, LocalDate.now(clock)).status()
         == MemberCoverageCheck.Status.NO_MEMBER_FOUND) {
@@ -120,11 +118,11 @@ public class QuestionnairePackageService {
     }
 
     List<Questionnaire> found =
-        search(Questionnaire.class, Questionnaire.URL, urls(ordersByCanonical.keySet()));
+        canonicalResources.search(Questionnaire.class, ordersByCanonical.keySet());
     Map<Questionnaire, List<Resource>> packages = new LinkedHashMap<>();
     ordersByCanonical.forEach(
         (canonical, canonicalOrders) -> {
-          Questionnaire questionnaire = matching(found, canonical);
+          Questionnaire questionnaire = CanonicalResources.matching(found, canonical);
           if (questionnaire == null) {
             addIssue(
                 outcome,
@@ -136,37 +134,57 @@ public class QuestionnairePackageService {
           }
         });
 
-    List<Library> libraries =
-        search(
-            Library.class,
-            Library.URL,
+    List<Questionnaire> questionSets =
+        canonicalResources.search(
+            Questionnaire.class,
             packages.keySet().stream()
+                .filter(AdaptiveForm::isAdaptive)
+                .map(AdaptiveForm::questionSet)
+                .toList());
+    Map<Questionnaire, Questionnaire> definitions = new LinkedHashMap<>();
+    packages
+        .keySet()
+        .forEach(
+            questionnaire -> {
+              if (AdaptiveForm.isAdaptive(questionnaire)) {
+                resolve(questionSets, List.of(AdaptiveForm.questionSet(questionnaire)), outcome)
+                    .forEach(questionSet -> definitions.put(questionnaire, questionSet));
+              } else {
+                definitions.put(questionnaire, questionnaire);
+              }
+            });
+    packages.keySet().retainAll(definitions.keySet());
+
+    List<Library> libraries =
+        canonicalResources.search(
+            Library.class,
+            definitions.values().stream()
                 .flatMap(QuestionnairePackageService::libraryUrls)
-                .map(QuestionnairePackageService::withoutVersion)
                 .toList());
     List<ValueSet> valueSets =
-        search(
+        canonicalResources.search(
             ValueSet.class,
-            ValueSet.URL,
-            packages.keySet().stream()
-                .flatMap(q -> valueSetUrls(q.getItem()))
-                .map(QuestionnairePackageService::withoutVersion)
-                .toList());
+            definitions.values().stream().flatMap(q -> valueSetUrls(q.getItem())).toList());
 
     packages.forEach(
         (questionnaire, packageOrders) -> {
+          Questionnaire definition = definitions.get(questionnaire);
           List<Library> packageLibraries =
-              resolve(libraries, libraryUrls(questionnaire).toList(), outcome);
+              resolve(libraries, libraryUrls(definition).toList(), outcome);
           List<ValueSet> packageValueSets =
-              resolve(valueSets, valueSetUrls(questionnaire.getItem()).toList(), outcome);
+              resolve(valueSets, valueSetUrls(definition.getItem()).toList(), outcome);
           if (changedSince == null
-              || changedSince(changedSince, questionnaire, packageLibraries, packageValueSets)) {
+              || changedSince(
+                  changedSince,
+                  List.of(questionnaire, definition),
+                  packageLibraries,
+                  packageValueSets)) {
             output
                 .addParameter()
                 .setName("packagebundle")
                 .setResource(
                     packageBundle(
-                        questionnaire,
+                        AdaptiveForm.withEndpoint(questionnaire, fhirBase),
                         coverage,
                         packageOrders,
                         packageLibraries,
@@ -207,39 +225,11 @@ public class QuestionnairePackageService {
     return code == null ? List.of() : code.getCoding();
   }
 
-  private <T extends MetadataResource> List<T> search(
-      Class<T> type, UriClientParam url, Collection<String> urls) {
-    List<String> distinct = urls.stream().distinct().toList();
-    if (distinct.isEmpty()) {
-      return List.of();
-    }
-    Bundle bundle =
-        fhirClient
-            .search()
-            .forResource(type)
-            .where(url.matches().values(distinct))
-            .count(MAX_RESULTS)
-            .returnBundle(Bundle.class)
-            .execute();
-    return PageMapper.resources(bundle, type);
-  }
-
-  private static <T extends MetadataResource> T matching(List<T> resources, String canonical) {
-    String url = withoutVersion(canonical);
-    String version =
-        canonical.contains("|") ? canonical.substring(canonical.indexOf('|') + 1) : null;
-    return resources.stream()
-        .filter(resource -> url.equals(resource.getUrl()))
-        .filter(resource -> version == null || version.equals(resource.getVersion()))
-        .findFirst()
-        .orElse(null);
-  }
-
   private static <T extends MetadataResource> List<T> resolve(
       List<T> resources, List<String> canonicals, OperationOutcome outcome) {
     List<T> resolved = new ArrayList<>();
     for (String canonical : new LinkedHashSet<>(canonicals)) {
-      T resource = matching(resources, canonical);
+      T resource = CanonicalResources.matching(resources, canonical);
       if (resource == null) {
         addIssue(
             outcome,
@@ -270,18 +260,12 @@ public class QuestionnairePackageService {
                     valueSetUrls(item.getItem())));
   }
 
-  private static List<String> urls(Set<String> canonicals) {
-    return canonicals.stream().map(QuestionnairePackageService::withoutVersion).toList();
-  }
-
-  private static String withoutVersion(String canonical) {
-    int bar = canonical.indexOf('|');
-    return bar < 0 ? canonical : canonical.substring(0, bar);
-  }
-
   private static boolean changedSince(
-      Date since, Questionnaire questionnaire, List<Library> libraries, List<ValueSet> valueSets) {
-    return Stream.of(List.of(questionnaire), libraries, valueSets)
+      Date since,
+      List<Questionnaire> questionnaires,
+      List<Library> libraries,
+      List<ValueSet> valueSets) {
+    return Stream.of(questionnaires, libraries, valueSets)
         .flatMap(List::stream)
         .map(resource -> resource.getMeta().getLastUpdated())
         .anyMatch(lastUpdated -> lastUpdated == null || lastUpdated.after(since));
@@ -302,40 +286,8 @@ public class QuestionnairePackageService {
         .setFullUrl("urn:uuid:" + response.getIdElement().getIdPart())
         .setResource(response);
     libraries.forEach(library -> addEntry(bundle, library));
-    valueSets.forEach(valueSet -> addEntry(bundle, withCurrentExpansion(valueSet)));
+    valueSets.forEach(valueSet -> addEntry(bundle, expansions.withCurrentExpansion(valueSet)));
     return bundle;
-  }
-
-  private ValueSet withCurrentExpansion(ValueSet valueSet) {
-    if (!enumeratesItsCodes(valueSet)) {
-      return valueSet;
-    }
-    ValueSet expanded = valueSet.copy();
-    ValueSet.ValueSetExpansionComponent expansion = new ValueSet.ValueSetExpansionComponent();
-    expansion.setTimestampElement(
-        new DateTimeType(
-            Date.from(clock.instant()), TemporalPrecisionEnum.SECOND, TimeZone.getTimeZone("UTC")));
-    for (ValueSet.ConceptSetComponent include : valueSet.getCompose().getInclude()) {
-      for (ValueSet.ConceptReferenceComponent concept : include.getConcept()) {
-        expansion
-            .addContains()
-            .setSystem(include.getSystem())
-            .setVersion(include.getVersion())
-            .setCode(concept.getCode())
-            .setDisplay(concept.getDisplay());
-      }
-    }
-    expansion.setTotal(expansion.getContains().size());
-    return expanded.setExpansion(expansion);
-  }
-
-  private static boolean enumeratesItsCodes(ValueSet valueSet) {
-    ValueSet.ValueSetComposeComponent compose = valueSet.getCompose();
-    return compose.hasInclude()
-        && !compose.hasExclude()
-        && compose.getInclude().stream()
-            .allMatch(
-                include -> include.hasConcept() && !include.hasFilter() && !include.hasValueSet());
   }
 
   private static UnprocessableEntityException sourceDataError(String diagnostics) {
@@ -379,10 +331,11 @@ public class QuestionnairePackageService {
             new Coding(COVERAGE_INFORMATION_CODES, "withpa", "Include in prior authorization")));
     orderReferences.forEach(
         reference -> response.addExtension(QR_CONTEXT, new Reference(reference)));
-    response.setQuestionnaire(
-        questionnaire.hasVersion()
-            ? questionnaire.getUrl() + "|" + questionnaire.getVersion()
-            : questionnaire.getUrl());
+    if (AdaptiveForm.isAdaptive(questionnaire)) {
+      AdaptiveForm.containEmptyForm(response, questionnaire);
+    } else {
+      response.setQuestionnaire(CanonicalResources.canonical(questionnaire));
+    }
     response.setStatus(QuestionnaireResponse.QuestionnaireResponseStatus.INPROGRESS);
     response.setAuthoredElement(
         new DateTimeType(
