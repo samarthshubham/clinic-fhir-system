@@ -121,7 +121,13 @@
                     {{ auth.denialReason }}
                   }
                   @if (auth.payerName) {
-                    <span class="order-auth__payer">{{ auth.payerName }}</span>
+                    <span>{{
+                      (auth.decisionDueAt ||
+                      auth.authorizationNumber ||
+                      auth.denialReason
+                        ? ' · '
+                        : '') + auth.payerName
+                    }}</span>
                   }
                 </p>
               }

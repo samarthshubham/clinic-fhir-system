@@ -140,10 +140,6 @@
   color: var(--px-text-muted);
 }
 
-.order-auth__payer:not(:first-child)::before {
-  content: '· ';
-}
-
 .order-actions {
   display: flex;
   flex-wrap: wrap;

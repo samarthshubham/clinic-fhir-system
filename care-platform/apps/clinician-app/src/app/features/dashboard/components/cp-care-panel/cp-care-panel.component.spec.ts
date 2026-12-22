@@ -502,6 +502,35 @@ describe('CpCarePanelComponent', () => {
     );
   });
 
+  it('should separate the payer name from the detail before it', async () => {
+    const auth: PriorAuthResponse = {
+      orderId: 'o1',
+      status: 'DENIED',
+      authorizationNumber: null,
+      denialReason: 'Criteria not met',
+      denialReasonCode: 'criteria',
+      payerName: 'Praxis Health Plan',
+    };
+    listPriorAuths.mockReturnValue(
+      of([
+        auth,
+        { ...auth, orderId: 'o2', status: 'APPROVED', denialReason: null },
+      ]),
+    );
+    const fixture = await render('p1', plan, [
+      order('o1', 'routine', null),
+      order('o2', 'routine', null),
+    ]);
+    const lines = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.order-auth'),
+    ).map((line) => line.textContent?.replace(/\s+/g, ' ').trim());
+
+    expect(lines).toEqual([
+      'Criteria not met · Praxis Health Plan',
+      'Praxis Health Plan',
+    ]);
+  });
+
   it('should report the earliest overdue request', async () => {
     const overdue: PriorAuthResponse = {
       orderId: 'o1',
