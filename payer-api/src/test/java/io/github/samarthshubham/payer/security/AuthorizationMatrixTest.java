@@ -28,11 +28,13 @@ import io.github.samarthshubham.payer.service.DirectoryService;
 import io.github.samarthshubham.payer.service.MemberCoverageCheck;
 import io.github.samarthshubham.payer.service.MemberCoverageService;
 import io.github.samarthshubham.payer.service.MemberService;
+import io.github.samarthshubham.payer.service.NextQuestionService;
 import io.github.samarthshubham.payer.service.PriorAuthMetricsService;
 import io.github.samarthshubham.payer.service.PriorAuthQueueService;
 import io.github.samarthshubham.payer.service.PriorAuthReviewService;
 import io.github.samarthshubham.payer.service.ProviderBulkExport;
 import io.github.samarthshubham.payer.service.TokenService;
+import io.github.samarthshubham.payer.service.ValueSetExpansionService;
 import io.github.samarthshubham.payer.support.TestAuth;
 import io.github.samarthshubham.payer.support.TestInteropProviders;
 import java.io.IOException;
@@ -55,8 +57,10 @@ import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ValueSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -115,6 +119,11 @@ class AuthorizationMatrixTest {
           "issue":[{"severity":"error","code":"processing"}]}}]}
       """;
 
+  private static final String NEXT_QUESTION =
+      """
+      {"resourceType":"QuestionnaireResponse","status":"in-progress"}
+      """;
+
   private static final List<Endpoint> ENDPOINTS =
       List.of(
           json(
@@ -171,6 +180,16 @@ class AuthorizationMatrixTest {
               "/fhir/Questionnaire/$log-questionnaire-errors",
               QUESTIONNAIRE_ERROR_REPORT,
               EnumSet.of(CLINIC_API, SYSTEM_READER)),
+          fhir(
+              "POST",
+              "/fhir/Questionnaire/$next-question",
+              NEXT_QUESTION,
+              EnumSet.of(CLINIC_API, SYSTEM_READER)),
+          fhir(
+              "GET",
+              "/fhir/ValueSet/$expand?url=http://example.org/vs",
+              null,
+              EnumSet.of(CLINIC_API, SYSTEM_READER)),
           fhir("GET", "/fhir/Group", null, EnumSet.of(CLINIC_API)),
           fhir("GET", GROUP, null, EnumSet.of(CLINIC_API)),
           fhir("GET", GROUP + "/$export", null, EnumSet.of(CLINIC_API)),
@@ -221,6 +240,8 @@ class AuthorizationMatrixTest {
   @MockitoBean private ClaimInquiryService claimInquiryService;
   @MockitoBean private ProviderBulkExport providerExport;
   @MockitoBean private MemberCoverageService memberCoverageService;
+  @MockitoBean private NextQuestionService nextQuestionService;
+  @MockitoBean private ValueSetExpansionService valueSetExpansionService;
 
   private static List<Resource> memberRecords(String id) {
     Reference patient = new Reference("Patient/" + id);
@@ -247,6 +268,8 @@ class AuthorizationMatrixTest {
         .thenReturn(new Bundle().setType(Bundle.BundleType.SEARCHSET));
     when(claimSubmitService.submit(any(), any()))
         .thenReturn(new Bundle().setType(Bundle.BundleType.COLLECTION));
+    when(nextQuestionService.nextQuestion(any())).thenReturn(new QuestionnaireResponse());
+    when(valueSetExpansionService.expand(any(), any())).thenReturn(new ValueSet());
     when(claimInquiryService.inquire(any(), any())).thenReturn(new Parameters());
     when(memberCoverageService.check(any(), any()))
         .thenReturn(new MemberCoverageCheck(MemberCoverageCheck.Status.ACTIVE, "c1"));

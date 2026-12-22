@@ -8,6 +8,7 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.api.ServerValidationModeEnum;
 import java.util.List;
+import org.assertj.core.groups.Tuple;
 import org.hl7.fhir.r4.model.CanonicalType;
 import org.hl7.fhir.r4.model.CapabilityStatement;
 import org.hl7.fhir.r4.model.Enumerations.FHIRVersion;
@@ -73,18 +74,17 @@ class FhirMetadataInteropTest {
   }
 
   @Test
-  void questionnaireOperationsAreAdvertisedWithTheirDtrDefinitions() {
-    CapabilityStatement.CapabilityStatementRestResourceComponent questionnaire =
-        fetchMetadata().getRestFirstRep().getResource().stream()
-            .filter(resource -> resource.getType().equals("Questionnaire"))
-            .findFirst()
-            .orElseThrow();
+  void dtrOperationsAreAdvertisedWithTheirDefinitions() {
+    CapabilityStatement metadata = fetchMetadata();
 
-    assertThat(questionnaire.getOperation())
-        .extracting(
-            CapabilityStatement.CapabilityStatementRestResourceOperationComponent::getName,
-            CapabilityStatement.CapabilityStatementRestResourceOperationComponent::getDefinition)
-        .contains(
+    assertThat(operations(metadata, "ValueSet"))
+        .containsExactly(
+            tuple("expand", "http://hl7.org/fhir/OperationDefinition/ValueSet-expand"));
+    assertThat(operations(metadata, "Questionnaire"))
+        .containsExactlyInAnyOrder(
+            tuple(
+                "next-question",
+                "http://hl7.org/fhir/uv/sdc/OperationDefinition/Questionnaire-next-question"),
             tuple(
                 "questionnaire-package",
                 "http://hl7.org/fhir/us/davinci-dtr/OperationDefinition/questionnaire-package"),
@@ -98,6 +98,14 @@ class FhirMetadataInteropTest {
     fetchMetadata();
 
     verifyNoInteractions(payerHapiClient);
+  }
+
+  private static List<Tuple> operations(CapabilityStatement metadata, String type) {
+    return metadata.getRestFirstRep().getResource().stream()
+        .filter(resource -> resource.getType().equals(type))
+        .flatMap(resource -> resource.getOperation().stream())
+        .map(operation -> tuple(operation.getName(), operation.getDefinition()))
+        .toList();
   }
 
   private CapabilityStatement fetchMetadata() {

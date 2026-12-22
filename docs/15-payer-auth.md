@@ -70,11 +70,11 @@ clinic-api derives the member ID from the signed-in patient's chart coverage for
 | `system/X.u` / `.d` | update or patch X / delete X |
 | `system/*.…` | the same on every type |
 | `patient/X.r` or `patient/X.s` + `patient` claim | read or search X in the member’s Patient compartment |
-| extended operation | only if an `OperationScope` bean declares it, e.g. `new OperationScope("$submit", "Claim", CREATE)`; a `systemOnly` one (`new OperationScope(…, true)`) never for member tokens |
+| extended operation | only if an `OperationScope` bean declares it, e.g. `new OperationScope("$submit", "Claim", CREATE)`; a `systemOnly` one (`new OperationScope(…, true)`) never for member tokens; `scopeType` names another type when the scope is not for the type the operation is called on (`ValueSet/$expand` needs `system/Questionnaire.r`) |
 
 - Anything without a rule is denied: 403 with an `OperationOutcome` (NFR-SEC-1).
 - Compartment checks are HAPI's. A member reading `Patient/B` or a `Claim` whose patient is B gets 403, including resources inside search results and the top-level resources of an operation response (NFR-SEC-2).
-- HAPI does not check resources nested deeper in an operation response, such as the Bundles inside the `Parameters` that `$questionnaire-package` returns. An operation whose response nests resources is declared `systemOnly`, so member tokens get 403 for it. `$questionnaire-package` and `$log-questionnaire-errors` (`system/Questionnaire.r`), `Claim/$submit` (`system/Claim.c`) and `Claim/$inquire` (`system/Claim.r`) are such operations: clinic-api calls them with its system token.
+- HAPI does not check resources nested deeper in an operation response, such as the Bundles inside the `Parameters` that `$questionnaire-package` returns. An operation whose response nests resources is declared `systemOnly`, so member tokens get 403 for it. `$questionnaire-package`, `$next-question`, `ValueSet/$expand` and `$log-questionnaire-errors` (`system/Questionnaire.r`), `Claim/$submit` (`system/Claim.c`) and `Claim/$inquire` (`system/Claim.r`) are such operations: clinic-api calls them with its system token.
 - `patient/` scopes count only with a `patient` claim, and `system/` scopes only without one.
 - Batch and transaction Bundles get no rules and are denied, because the per-request `r`/`s`/`u` gating can't see the entries inside a Bundle.
 - SMART scopes say nothing about operations, so an operation needs an `OperationScope` naming the resource type and permission it requires. Operations without one are denied, so a new operation is closed until its story opens it.
@@ -156,6 +156,7 @@ Decision: trusted clients and the audience base URL are configuration, not a reg
 | `TrustedCdsClientInteropTest`, `CrdPropertiesTest` | over real HTTP: ES384 and RS384 client JWTs and the SMART token both get the golden order-sign response; 401 for another key, HS256, another service's or the request host's `aud`, a past, missing or distant `exp`, a replayed or missing `jti`, an unregistered issuer and a foreign `jku` (never fetched); the client JWT opens neither `/fhir` nor `/api`; registration checks |
 | `AuthorizationMatrixTest` | every JSON endpoint and interop operation × anonymous, both staff roles, clinic-api, a system reader and two members |
 | `QuestionnairePackageInteropTest` | `$questionnaire-package` and `$log-questionnaire-errors` over real HTTP: the golden package for clinic-api, a context-only request, 422 for an unknown member, 400s for bad input, 403 for a member token |
+| `AdaptiveFormInteropTest` | `$next-question` and `ValueSet/$expand` over real HTTP: 200 with `system/Questionnaire.r`, 404 for an unknown Questionnaire or ValueSet, 400 for invalid answers, 403 for a member token or another scope, 401 without a token |
 | `PayerToPayerInteropTest`, `MemberMatchServiceTest` | `Patient/$member-match` over real HTTP: the golden match for the registered partner, 422 without consent or with a consent that cannot be complied with, 403 for clinic-api and member tokens; the export holds only consented members and drops restricted resources under a `#regular` consent |
 | `ClaimSubmitInteropTest` | `Claim/$submit` over real HTTP: the golden PAS responses for clinic-api, idempotent resubmits, 422 `OperationOutcome` for an invalid bundle, 403 for a member token |
 
