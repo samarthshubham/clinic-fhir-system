@@ -1,0 +1,62 @@
+<header class="app-topbar">
+  <div class="app-topbar__left">
+    <cp-brand />
+    <nav class="app-topbar__nav" aria-label="Main">
+      @for (item of navItems; track item.path) {
+        @let count = item.path === '/queue' ? pendedCount() : 0;
+        <a
+          class="app-topbar__link"
+          [routerLink]="item.path"
+          routerLinkActive="app-topbar__link--active"
+          ariaCurrentWhenActive="page"
+          [attr.aria-label]="
+            count ? item.label + ', ' + count + ' pended' : null
+          "
+        >
+          {{ item.label }}
+          @if (count) {
+            <span class="app-topbar__badge" aria-hidden="true">{{
+              count
+            }}</span>
+          }
+        </a>
+      }
+    </nav>
+  </div>
+
+  <div class="app-topbar__right">
+    <button
+      mat-icon-button
+      type="button"
+      [attr.aria-label]="
+        theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'
+      "
+      [matTooltip]="theme.isDark() ? 'Light theme' : 'Dark theme'"
+      (click)="theme.toggle()"
+    >
+      <mat-icon>{{ theme.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+    </button>
+    @if (auth.user(); as user) {
+      <div class="app-topbar__user">
+        <span class="app-topbar__avatar" aria-hidden="true">{{
+          initials()
+        }}</span>
+        <span class="app-topbar__user-meta">
+          <span class="app-topbar__user-name">{{ user.name }}</span>
+          @if (user.title) {
+            <span class="app-topbar__user-title">{{ user.title }}</span>
+          }
+        </span>
+      </div>
+    }
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Sign out"
+      matTooltip="Sign out"
+      (click)="auth.logout()"
+    >
+      <mat-icon>logout</mat-icon>
+    </button>
+  </div>
+</header>

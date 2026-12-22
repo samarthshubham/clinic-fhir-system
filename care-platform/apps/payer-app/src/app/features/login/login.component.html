@@ -1,8 +1,9 @@
 <main id="main-content" class="login" tabindex="-1">
   <form class="login__card" [formGroup]="form" (ngSubmit)="submit()">
-    <div class="login__brand">
-      <span class="login__brand-name">Praxis Health Plan</span>
-      <span class="login__brand-sub">Reviewer sign-in</span>
+    <cp-brand />
+    <div class="login__heading">
+      <h1 class="login__title">Sign in</h1>
+      <p class="login__subtitle">Utilization management workspace</p>
     </div>
 
     <mat-form-field appearance="outline">
@@ -34,6 +35,7 @@
 
     <button
       mat-flat-button
+      class="login__submit"
       type="submit"
       [disabled]="state().status === 'submitting'"
     >

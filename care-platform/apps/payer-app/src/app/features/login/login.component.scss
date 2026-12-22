@@ -19,26 +19,30 @@
   flex-direction: column;
   gap: 8px;
   width: 100%;
-  max-width: 360px;
-  padding: 32px 24px;
+  max-width: 400px;
+  padding: 32px;
   background: var(--px-surface);
   border: 1px solid var(--px-border);
   border-radius: var(--px-radius);
   box-shadow: var(--px-shadow);
 }
 
-.login__brand {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 16px;
+.login__heading {
+  margin: 8px 0;
 }
 
-.login__brand-name {
+.login__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
   color: var(--px-text-strong);
 }
 
-.login__brand-sub,
+.login__subtitle {
+  margin: 4px 0 0;
+}
+
+.login__subtitle,
 .login__demo-label {
   color: var(--px-text-muted);
 }
@@ -57,8 +61,16 @@
   border-top: 1px solid var(--px-divider);
 }
 
+.login__demo-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
 .login__demo-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   gap: 8px;
 }
