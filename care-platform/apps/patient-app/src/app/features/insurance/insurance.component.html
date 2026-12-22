@@ -14,19 +14,24 @@
       <button mat-stroked-button (click)="retry()">Try again</button>
     }
     @case ('ready') {
-      <mat-card role="region" aria-labelledby="insurance-coverage">
-        <mat-card-header>
-          <h2 mat-card-title id="insurance-coverage">Coverage</h2>
-        </mat-card-header>
-        <mat-card-content>
-          @if (state.insurance.coverage; as coverage) {
+      <section role="region" aria-labelledby="insurance-coverage">
+        @if (state.insurance.coverage; as coverage) {
+          <div class="pa-card">
+            <div class="pa-card-head">
+              <h2 id="insurance-coverage">
+                {{ coverage.planName || 'Coverage' }}
+              </h2>
+              <span
+                class="pa-pill"
+                [class]="
+                  coverage.status === 'active' ? 'pa-pill-ok' : 'pa-pill-muted'
+                "
+              >
+                <span class="pa-pill-dot"></span>
+                {{ coverageLabels[coverage.status ?? ''] ?? 'Unknown' }}
+              </span>
+            </div>
             <dl>
-              @if (coverage.planName) {
-                <div>
-                  <dt>Plan</dt>
-                  <dd>{{ coverage.planName }}</dd>
-                </div>
-              }
               @if (coverage.payerName) {
                 <div>
                   <dt>Payer</dt>
@@ -39,128 +44,119 @@
                   <dd class="cp-font-mono">{{ coverage.memberId }}</dd>
                 </div>
               }
-              <div>
-                <dt>Status</dt>
-                <dd>
-                  {{ coverageLabels[coverage.status ?? ''] ?? 'Unknown' }}
-                </dd>
-              </div>
               @if (coverage.periodStart) {
                 <div>
                   <dt>Start date</dt>
                   <dd>{{ coverage.periodStart | date: 'mediumDate' }}</dd>
                 </div>
               }
-              @if (coverage.periodEnd) {
-                <div>
-                  <dt>End date</dt>
-                  <dd>{{ coverage.periodEnd | date: 'mediumDate' }}</dd>
-                </div>
-              }
+              <div>
+                <dt>End date</dt>
+                <dd>
+                  {{
+                    coverage.periodEnd
+                      ? (coverage.periodEnd | date: 'mediumDate')
+                      : 'Ongoing'
+                  }}
+                </dd>
+              </div>
             </dl>
-          } @else {
-            <p>No linked insurance coverage.</p>
-          }
-        </mat-card-content>
-      </mat-card>
+          </div>
+        } @else {
+          <h2 class="pa-section-title" id="insurance-coverage">Coverage</h2>
+          <div class="pa-card">No linked insurance coverage.</div>
+        }
+      </section>
 
-      <mat-card role="region" aria-labelledby="insurance-prior-auths">
-        <mat-card-header>
-          <h2 mat-card-title id="insurance-prior-auths">
-            Prior authorizations
-          </h2>
-        </mat-card-header>
-        <mat-card-content>
-          @if (state.insurance.priorAuthorizations.length) {
-            <ul class="app-insurance__records">
-              @for (
-                authorization of state.insurance.priorAuthorizations;
-                track authorization.id
-              ) {
-                <li>
+      <section role="region" aria-labelledby="insurance-prior-auths">
+        <h2 class="pa-section-title" id="insurance-prior-auths">
+          Prior authorizations
+        </h2>
+        @if (state.insurance.priorAuthorizations.length) {
+          <ul class="app-insurance__records">
+            @for (
+              authorization of state.insurance.priorAuthorizations;
+              track authorization.id
+            ) {
+              @let status =
+                authorizationStatuses[authorization.status] ??
+                unknownAuthorizationStatus;
+              <li class="pa-card">
+                <div class="pa-card-head">
                   <h3>
                     {{
                       authorization.services.join(', ') || 'Prior authorization'
                     }}
                   </h3>
-                  <dl>
+                  <span class="pa-pill" [class]="status.pill">
+                    {{ status.label }}
+                  </span>
+                </div>
+                <p class="app-insurance__sentence">
+                  {{ status.sentence }}
+                  @if (authorization.updatedOn) {
+                    Updated {{ authorization.updatedOn | date: 'mediumDate' }}
+                  }
+                </p>
+                @if (authorization.reference) {
+                  <p class="app-insurance__reference cp-font-mono">
+                    Ref {{ authorization.reference }}
+                  </p>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="pa-card">No prior authorizations on file.</div>
+        }
+      </section>
+
+      <section role="region" aria-labelledby="insurance-claims">
+        <h2 class="pa-section-title" id="insurance-claims">Claims</h2>
+        @if (state.insurance.claims.length) {
+          <ul class="app-insurance__records">
+            @for (claim of state.insurance.claims; track claim.id) {
+              <li class="pa-card">
+                <div class="pa-card-head">
+                  <h3>{{ claim.services.join(', ') || 'Claim' }}</h3>
+                  <span
+                    class="pa-pill"
+                    [class]="claimPills[claim.status] ?? 'pa-pill-muted'"
+                  >
+                    {{ claimLabels[claim.status] ?? 'Unknown' }}
+                  </span>
+                </div>
+                <dl>
+                  @if (claim.serviceDate) {
                     <div>
-                      <dt>Status</dt>
-                      <dd>
-                        {{
-                          authorizationLabels[authorization.status] ??
-                            'Decision unavailable'
-                        }}
+                      <dt>Service date</dt>
+                      <dd>{{ claim.serviceDate | date: 'mediumDate' }}</dd>
+                    </div>
+                  }
+                  @if (claim.billed; as billed) {
+                    <div>
+                      <dt>Amount billed</dt>
+                      <dd class="cp-font-mono">
+                        {{ billed.value | currency: billed.currency }}
                       </dd>
                     </div>
-                    @if (authorization.reference) {
-                      <div>
-                        <dt>Authorization reference</dt>
-                        <dd class="cp-font-mono">
-                          {{ authorization.reference }}
-                        </dd>
-                      </div>
-                    }
-                    @if (authorization.updatedOn) {
-                      <div>
-                        <dt>Updated</dt>
-                        <dd>
-                          {{ authorization.updatedOn | date: 'mediumDate' }}
-                        </dd>
-                      </div>
-                    }
-                  </dl>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p>No prior authorizations on file.</p>
-          }
-        </mat-card-content>
-      </mat-card>
-
-      <mat-card role="region" aria-labelledby="insurance-claims">
-        <mat-card-header>
-          <h2 mat-card-title id="insurance-claims">Claims</h2>
-        </mat-card-header>
-        <mat-card-content>
-          @if (state.insurance.claims.length) {
-            <ul class="app-insurance__records">
-              @for (claim of state.insurance.claims; track claim.id) {
-                <li>
-                  <h3>{{ claim.services.join(', ') || 'Claim' }}</h3>
-                  <dl>
+                  }
+                  @if (claim.paid; as paid) {
                     <div>
-                      <dt>Status</dt>
-                      <dd>{{ claimLabels[claim.status] ?? 'Unknown' }}</dd>
+                      <dt>Plan paid</dt>
+                      <dd class="cp-font-mono">
+                        {{ paid.value | currency: paid.currency }}
+                      </dd>
                     </div>
-                    @if (claim.serviceDate) {
-                      <div>
-                        <dt>Service date</dt>
-                        <dd>{{ claim.serviceDate | date: 'mediumDate' }}</dd>
-                      </div>
-                    }
-                    @if (claim.billed; as billed) {
-                      <div>
-                        <dt>Amount billed</dt>
-                        <dd>{{ billed.value | currency: billed.currency }}</dd>
-                      </div>
-                    }
-                    @if (claim.paid; as paid) {
-                      <div>
-                        <dt>Plan paid</dt>
-                        <dd>{{ paid.value | currency: paid.currency }}</dd>
-                      </div>
-                    }
-                  </dl>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p>No claims on file.</p>
-          }
-        </mat-card-content>
-      </mat-card>
+                  }
+                </dl>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="pa-card">No claims on file.</div>
+        }
+      </section>
     }
   }
 </div>

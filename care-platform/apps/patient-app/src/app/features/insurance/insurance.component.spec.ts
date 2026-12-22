@@ -80,6 +80,43 @@ describe(CpInsuranceComponent.name, () => {
     expect(text).toContain('$0.00');
   });
 
+  it('shows each request as a card with its status sentence and reference', () => {
+    http.expectOne('/api/patients/p1/insurance').flush({
+      ...response,
+      priorAuthorizations: [
+        { ...response.priorAuthorizations[0], status: 'pending', services: [] },
+      ],
+    });
+    fixture.detectChanges();
+
+    const card = fixture.nativeElement.querySelector(
+      '[aria-labelledby="insurance-prior-auths"] li',
+    );
+    const text = card.textContent.replace(/\s+/g, ' ');
+    expect(card.querySelector('h3').textContent).toContain(
+      'Prior authorization',
+    );
+    expect(card.querySelector('.pa-pill-warn').textContent).toContain(
+      'Pending',
+    );
+    expect(text).toContain('Your insurer is reviewing this request.');
+    expect(text).toContain('Updated Feb 15, 2026');
+    expect(card.querySelector('.cp-font-mono').textContent).toContain(
+      'Ref PHP-10001-PA',
+    );
+  });
+
+  it('shows an open-ended coverage as active and ongoing', () => {
+    http.expectOne('/api/patients/p1/insurance').flush(response);
+    fixture.detectChanges();
+
+    const card = fixture.nativeElement.querySelector(
+      '[aria-labelledby="insurance-coverage"]',
+    );
+    expect(card.querySelector('.pa-pill-ok').textContent).toContain('Active');
+    expect(card.textContent).toContain('Ongoing');
+  });
+
   it('keeps empty sections legible when no payer membership is linked', () => {
     http.expectOne('/api/patients/p1/insurance').flush({
       coverage: null,

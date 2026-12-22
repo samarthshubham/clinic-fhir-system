@@ -144,21 +144,6 @@
   &:active {
     background: var(--px-surface-3);
   }
-
-  &--danger {
-    cursor: default;
-    &:active {
-      background: transparent;
-    }
-
-    .pa-profile-row-title {
-      color: var(--px-crit);
-      opacity: 0.7;
-    }
-    .pa-profile-row-sub {
-      color: var(--px-text-subtle);
-    }
-  }
 }
 
 .pa-profile-action-icon {
@@ -171,12 +156,6 @@
   justify-content: center;
   color: var(--px-accent);
   flex: 0 0 36px;
-
-  &--danger {
-    background: color-mix(in srgb, var(--px-crit), transparent 88%);
-    color: var(--px-crit);
-    opacity: 0.7;
-  }
 }
 
 .pa-profile-action-text {

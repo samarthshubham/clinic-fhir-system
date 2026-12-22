@@ -1,24 +1,60 @@
 .app-insurance {
   display: grid;
-  gap: 16px;
+  gap: 8px;
   padding-block: 16px calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
 .app-insurance__records {
   display: grid;
-  gap: 16px;
+  gap: 12px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
+.pa-card-head {
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  h2,
+  h3 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .pa-pill {
+    flex: 0 0 auto;
+  }
+}
+
 dl {
   display: grid;
-  gap: 8px 16px;
+  gap: 12px 16px;
   grid-template-columns: repeat(auto-fit, minmax(min(144px, 100%), 1fr));
+  margin: 0;
+}
+
+dt {
+  font-size: 12px;
+  color: var(--px-text-muted);
 }
 
 dd {
   margin-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-insurance__sentence,
+.app-insurance__reference {
+  margin: 0;
+  color: var(--px-text-muted);
+}
+
+.app-insurance__reference {
+  margin-top: 8px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }

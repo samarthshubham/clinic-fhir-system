@@ -191,7 +191,9 @@ Then(
   () => {
     cy.get('[role="region"][aria-labelledby="insurance-coverage"]')
       .should('contain.text', 'Praxis Gold PPO')
-      .and('contain.text', ctx.names['insurance-member']);
+      .and('contain.text', ctx.names['insurance-member'])
+      .and('contain.text', 'Active')
+      .and('contain.text', 'Ongoing');
     cy.get('[role="region"][aria-labelledby="insurance-prior-auths"]')
       .should('contain.text', 'Continuous glucose monitor')
       .and('contain.text', 'Approved');
