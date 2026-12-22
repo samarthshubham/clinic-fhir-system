@@ -15,6 +15,7 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.IntegerType;
+import org.hl7.fhir.r4.model.PrimitiveType;
 import org.hl7.fhir.r4.model.Questionnaire.EnableWhenBehavior;
 import org.hl7.fhir.r4.model.Questionnaire.QuestionnaireItemComponent;
 import org.hl7.fhir.r4.model.Questionnaire.QuestionnaireItemEnableWhenComponent;
@@ -40,7 +41,7 @@ final class QuestionnaireAnswers {
   private void collect(List<QuestionnaireResponseItemComponent> items) {
     for (QuestionnaireResponseItemComponent item : items) {
       for (QuestionnaireResponseItemAnswerComponent answer : item.getAnswer()) {
-        if (answer.hasValue()) {
+        if (hasValue(answer)) {
           valuesByLinkId
               .computeIfAbsent(item.getLinkId(), k -> new ArrayList<>())
               .add(answer.getValue());
@@ -115,7 +116,7 @@ final class QuestionnaireAnswers {
     List<Type> values =
         answered.stream()
             .flatMap(item -> item.getAnswer().stream())
-            .filter(QuestionnaireResponseItemAnswerComponent::hasValue)
+            .filter(QuestionnaireAnswers::hasValue)
             .map(QuestionnaireResponseItemAnswerComponent::getValue)
             .toList();
     String name = "Question " + question.getLinkId();
@@ -190,8 +191,13 @@ final class QuestionnaireAnswers {
   private static boolean hasAnswer(List<QuestionnaireResponseItemComponent> items) {
     return items.stream()
             .flatMap(item -> item.getAnswer().stream())
-            .anyMatch(QuestionnaireResponseItemAnswerComponent::hasValue)
+            .anyMatch(QuestionnaireAnswers::hasValue)
         || (!items.isEmpty() && hasAnswer(nested(items)));
+  }
+
+  private static boolean hasValue(QuestionnaireResponseItemAnswerComponent answer) {
+    return answer.hasValue()
+        && (!(answer.getValue() instanceof PrimitiveType<?> primitive) || primitive.hasValue());
   }
 
   private static boolean same(Type left, Type right) {

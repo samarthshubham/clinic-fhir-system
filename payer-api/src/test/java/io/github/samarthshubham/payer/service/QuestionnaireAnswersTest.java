@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.hl7.fhir.r4.model.BooleanType;
+import org.hl7.fhir.r4.model.CodeType;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DateType;
 import org.hl7.fhir.r4.model.DecimalType;
@@ -58,6 +59,20 @@ class QuestionnaireAnswersTest {
     assertThat(answers(new IntegerType(4)).enables(question)).isTrue();
     question.setEnableBehavior(EnableWhenBehavior.ALL);
     assertThat(answers(new IntegerType(4)).enables(question)).isFalse();
+  }
+
+  @Test
+  void anAnswerWithOnlyADataAbsentReasonCountsAsUnanswered() {
+    IntegerType absent = new IntegerType();
+    absent.addExtension(
+        "http://hl7.org/fhir/StructureDefinition/data-absent-reason", new CodeType("unknown"));
+    QuestionnaireItemComponent question = question(QuestionnaireItemType.INTEGER);
+    question.addExtension("http://hl7.org/fhir/StructureDefinition/minValue", new IntegerType(50));
+
+    assertThat(enables(absent, ">", new IntegerType(4))).isFalse();
+    assertThat(problems(question, absent)).isEmpty();
+    assertThat(problems(question.setRequired(true), absent))
+        .containsExactly("Question source needs an answer");
   }
 
   @Test
