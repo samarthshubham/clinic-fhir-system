@@ -196,6 +196,23 @@ class PayerToPayerInteropTest {
   }
 
   @Test
+  void aMatchGivesThePartnerNoPatientReadOrSearch() throws Exception {
+    var match = call("POST", MATCH, token(NORTHWIND, SCOPES), fixtureJson("member-match-in.json"));
+    assertThat(match.statusCode()).withFailMessage(match.body()).isEqualTo(200);
+
+    for (String scope : List.of("system/Patient.r", "system/Patient.rs")) {
+      String bearer = token(NORTHWIND, List.of(scope));
+      for (String url :
+          List.of(
+              "/fhir/Patient?identifier=PHP-10002", "/fhir/Patient", "/fhir/Patient/" + MEMBER)) {
+        var response = call("GET", url, bearer, null);
+        assertThat(response.statusCode()).as("%s with %s", url, scope).isEqualTo(403);
+        assertThat(response.body()).contains("OperationOutcome").doesNotContain("Castillo");
+      }
+    }
+  }
+
+  @Test
   void exportsOnlyTheConsentedMembersNonSensitiveRecords() throws Exception {
     var auth = token(NORTHWIND, SCOPES);
     var accepted =

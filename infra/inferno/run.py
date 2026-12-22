@@ -242,6 +242,10 @@ def runs(kit):
                 "start": (date.today() - timedelta(days=30)).isoformat(),
                 "end": (date.today() + timedelta(days=150)).isoformat(),
             }
+            coverage_to_link = next(i["resource"] for i in member_match["parameter"] if i["name"] == "CoverageToLink")
+            # HRex 1.0.0, which the kit tests, does not mark these must-support; HRex 1.2.0 requires relationship.
+            for element in ("relationship", "period"):
+                del coverage_to_link[element]
             yield "pdex_fhir_api_coverage-capability_statement", {"url": FHIR}
             yield "pdex_workflow_member_match", {
                 "url": FHIR,
