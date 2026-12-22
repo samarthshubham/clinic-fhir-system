@@ -13,6 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, exhaustMap, map, of, startWith, Subject } from 'rxjs';
 import { AuthService } from '@care-platform/auth';
+import { BrandComponent } from '@shared/brand/brand.component';
 import { DEMO_ACCOUNTS } from './demo-accounts';
 
 interface Credentials {
@@ -29,6 +30,7 @@ type LoginState =
 @Component({
   selector: 'cp-login',
   imports: [
+    BrandComponent,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,

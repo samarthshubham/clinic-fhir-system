@@ -143,6 +143,15 @@ describe('LoginComponent', () => {
     expect(button.textContent?.trim()).toBe('Signing in…');
   });
 
+  it('should show the brand and the sign-in heading', async () => {
+    const fixture = await render();
+    const el: HTMLElement = fixture.nativeElement;
+
+    expect(el.querySelector('cp-brand')?.textContent).toContain('Health Plan');
+    expect(el.querySelector('h1')?.textContent).toBe('Sign in');
+    expect(el.textContent).toContain('Utilization management workspace');
+  });
+
   it('should offer one-click demo accounts in dev mode', async () => {
     const fixture = await render();
     const buttons: HTMLButtonElement[] = Array.from(
