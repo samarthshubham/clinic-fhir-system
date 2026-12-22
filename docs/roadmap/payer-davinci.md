@@ -1112,6 +1112,21 @@ Labels: `payer` `davinci` `backend` · Size: S
   - [ ] ELM alternative expressions and the sync check
   - [ ] Inferno ELM check rerun
 
+#### E9-S21 · Clear the Inferno PDex member-match failures
+Labels: `payer` `davinci` `backend` · Size: S
+- **AC**
+  - [ ] The cause of each failing check in the Inferno PDex member-match group (`pdex_coverage_to_link_minimal_validation`, `pdex_member_match_response_profile`, `pdex_member_match_identifier_to_id`) is identified as a product, fixture, runner or kit problem
+  - [ ] Every check that fails because of the payer, the fixture or the runner passes in `python3 infra/inferno/run.py pdex`
+  - [ ] Every check that still fails because of the kit has a row in Known conformance gaps in `docs/16-payer-test-strategy.md` with the reason
+  - [ ] Partner payer tokens gain no access beyond what the HRex and PDex guides require
+- **Tests:** a payer-api interop test for each product fix, written first; ig-validate on changed fixtures; the Inferno PDex suite rerun
+- **Data:** the HRex member-match fixtures
+- **Refs:** NFR-CONF-2; [HRex member match](https://hl7.org/fhir/us/davinci-hrex/OperationDefinition-member-match.html); E6-S6; E9-S17
+- **Tasks**
+  - [ ] Root cause per check
+  - [ ] Fixes or documented gaps
+  - [ ] Inferno PDex rerun
+
 ### E10 · UI refresh
 
 The three apps get the approved desired screens: the payer app moves to the clinician app's look with the azure accent, the clinician app gets targeted fixes plus new Today, Schedule and Orders pages, and the patient app gets small fixes. Every story keeps what already works: existing routes, controls, states and tests stay, API changes are additive, and new features are built end to end with seed data. Care team messaging is a separate epic outside this roadmap.
@@ -1366,5 +1381,5 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S21 #249 |
 | E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |
