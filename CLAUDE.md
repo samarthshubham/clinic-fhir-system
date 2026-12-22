@@ -93,7 +93,8 @@ clinic-api/         Spring Boot backend (Maven)
 payer-api/          Payer Spring Boot service (Maven, port 9095), client of the payer HAPI :8081
   src/main/java/io/github/samarthshubham/payer/
     interop/        PayerFhirServer (HAPI RestfulServer at /fhir), ImplementationGuideCapabilityInterceptor,
-                    QuestionnairePackageProvider (DTR Questionnaire/$questionnaire-package with CRD assertion context ids, $log-questionnaire-errors; system tokens only),
+                    QuestionnairePackageProvider (DTR Questionnaire/$questionnaire-package with CRD assertion context ids, $next-question for adaptive forms, $log-questionnaire-errors; system tokens only),
+                    ValueSetExpandProvider (ValueSet/$expand, system/Questionnaire.r, system tokens only),
                     ClaimSubmitProvider (PAS Claim/$submit, system/Claim.c, system tokens only; docs/11 §3 "PAS"),
                     PasSubscriptionProvider (PAS topic-based Subscription CRUD for registered clients, system/Subscription.crud; notifications on approve or deny; docs/11 §3 "PAS subscriptions"),
                     ProviderAccessProvider (PDex/ATR Group and asynchronous HAPI bulk export, registered provider clients),
@@ -134,7 +135,7 @@ fixtures/davinci/       Golden Da Vinci fixtures per IG (provider, crd, dtr, pas
 
 terminology/            Terminology for payer HAPI validation
   valuesets/            DTR ValueSets (valueset-*.json); pas/ holds limited demo expansions for PAS X12 bindings, sourced from published PAS examples
-  questionnaires/       DTR Questionnaires for the four documentation orders
+  questionnaires/       DTR Questionnaires for the four documentation orders, plus the adaptive home-oxygen form and its question set
   libraries/            CQL Libraries for those Questionnaires
   codesystems/          CPT, HCPCS, ICD-10-CM and X12 demo fragments, plus complete THO and DTR snapshots;
                         payer-terminology.feature populates the native index and PUTs every ValueSet, Library and Questionnaire by id; ig-validate checks the source files, and both Maven modules copy valuesets, questionnaires and libraries to the test classpath for the golden tests. The Formulary seed expands the IG’s RxNorm term-type ValueSets against the payer HAPI’s persistent Lucene index
