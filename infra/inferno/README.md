@@ -18,7 +18,7 @@ The [Inferno kit catalog](https://inferno.healthit.gov/test-kits/) lists the ava
 Run these commands from the repository root, using a dedicated Compose project with disposable synthetic data:
 
 ```bash
-COMPOSE_PROJECT_NAME=clinic-inferno-demo HAPI_PAYER_REINDEX_EXISTING=false PAYER_TOKEN_URL=http://host.docker.internal:9095/oauth/token CRD_SERVICE_BASE_URL=http://host.docker.internal:9095 ./dev.sh start
+COMPOSE_PROJECT_NAME=clinic-inferno-demo HAPI_PAYER_REINDEX_EXISTING=false PAYER_TOKEN_URL=https://payer-tls/oauth/token CRD_SERVICE_BASE_URL=https://payer-tls SERVER_FORWARD_HEADERS_STRATEGY=native ./dev.sh start
 ```
 
 In a second terminal:
@@ -30,7 +30,7 @@ curl --fail --retry 60 --retry-all-errors --retry-delay 3 http://127.0.0.1:4567/
 python3 infra/inferno/run.py
 ```
 
-The local report directory is `infra/inferno/reports/`. To test a kit individually, run `python3 infra/inferno/run.py dtr`. To change the per-group timeout, pass `--timeout` in seconds. Payer traffic stays on the Docker host gateway, and the Inferno UI is bound to loopback at [port 4567](http://127.0.0.1:4567/). The runner exchanges the development clinic client's credentials through the local payer token endpoint, the PDex member match uses the `northwind-mutual` partner payer client, and the DTR Backend Services group signs in as `kestrel-dtr-client` with the kit's own ES384 key. Set `CLINIC_PAYER_CLIENT_SECRET` or `PAYER_PARTNER_CLIENT_SECRET` if the dev stack uses different secrets. The CRD kit signs each hook call with its own key. The dev profile trusts it as a CDS client by its issuer and JWKS URL under `http://localhost:4567/custom/crd_server_v221`, so Inferno publishes its URLs on loopback and the kit worker shares the Inferno container's network. `CRD_SERVICE_BASE_URL` makes the JWT audience match the URL the kit calls.
+The local report directory is `infra/inferno/reports/`. To test a kit individually, run `python3 infra/inferno/run.py dtr`. To change the per-group timeout, pass `--timeout` in seconds. The kits reach the payer at `https://payer-tls` (see [TLS](#tls)), and the Inferno UI is bound to loopback at [port 4567](http://127.0.0.1:4567/). The runner exchanges the development clinic client's credentials through the local payer token endpoint, the PDex member match uses the `northwind-mutual` partner payer client, and the DTR Backend Services group signs in as `kestrel-dtr-client` with the kit's own ES384 key. Set `CLINIC_PAYER_CLIENT_SECRET` or `PAYER_PARTNER_CLIENT_SECRET` if the dev stack uses different secrets. The CRD kit signs each hook call with its own key. The dev profile trusts it as a CDS client by its issuer and JWKS URL under `http://localhost:4567/custom/crd_server_v221`, so Inferno publishes its URLs on loopback and the kit worker shares the Inferno container's network. `CRD_SERVICE_BASE_URL` makes the JWT audience match the URL the kit calls.
 Validators initialize on demand and use the named FHIR package cache volume. The Java validator uses IPv4 on the Compose bridge, including for public package registries on Docker Desktop. Increase `INFERNO_VALIDATOR_HEAP` only if the validator exits from heap exhaustion. A cold first validation can need extra time to load published guide packages.
 
 The nightly selection exercises these official groups with the repository's synthetic data.
@@ -55,6 +55,14 @@ docker compose -p clinic-inferno-kits -f infra/inferno/docker-compose.yml down
 ```
 
 Stop `dev.sh` with Ctrl+C in its terminal.
+
+## TLS
+
+The kits call payer-api through the `payer-tls` proxy, which accepts TLS 1.2 and later and forwards to port 9095 on the Docker host. The one-shot `certs` service creates a local CA and a seven-day server certificate for `payer-tls` in the `payer-certs` volume, and discards the CA key once the certificate is signed. The Inferno containers add that CA to their trust bundle through `SSL_CERT_FILE`, with certificate validation on. The proxy publishes no host port, so only the kit containers can reach it, and no domain, account or secret is involved.
+
+payer-api needs the three variables in the start command above: `PAYER_TOKEN_URL` and `CRD_SERVICE_BASE_URL` are the audiences the kits sign their assertions for, and `SERVER_FORWARD_HEADERS_STRATEGY=native` makes payer-api publish `https` URLs from the proxy's forwarded headers.
+
+The certificates are reused until they have less than a day left. To replace them sooner, stop the kits and remove the volume with `docker volume rm clinic-inferno-kits_payer-certs`.
 
 ## Nightly reports
 
