@@ -8,14 +8,24 @@ import { RecordVitalsComponent } from './record-vitals.component';
 
 describe('RecordVitalsComponent', () => {
   let postVitals: ReturnType<typeof vi.fn>;
+  let getTrends: ReturnType<typeof vi.fn<(...args: unknown[]) => unknown>>;
 
   beforeEach(async () => {
     postVitals = vi.fn(() => of([]));
+    getTrends = vi.fn(() =>
+      of({ series: { spo2: { values: [], referenceRange: { min: 95 } } } }),
+    );
     await TestBed.configureTestingModule({
       imports: [RecordVitalsComponent],
       providers: [
         provideRouter([]),
-        { provide: PatientAppService, useValue: { postVitals } },
+        {
+          provide: PatientAppService,
+          useValue: {
+            postVitals,
+            getTrends: (...args: unknown[]) => getTrends(...args),
+          },
+        },
         { provide: PatientSelectService, useValue: { selectedId: () => 'p1' } },
         { provide: MatSnackBar, useValue: { open: vi.fn() } },
       ],
@@ -102,4 +112,25 @@ describe('RecordVitalsComponent', () => {
       fixture.nativeElement.querySelector('.pa-step-warn')?.textContent,
     ).toContain("That's a bit high");
   });
+
+  it.each([
+    ['below', 94, 95, true],
+    ['at', 95, 95, false],
+    ['below a configured', 92, 93, true],
+  ])(
+    'warns about oxygen %s the API minimum',
+    async (_, reading, min, warned) => {
+      getTrends.mockReturnValue(
+        of({ series: { spo2: { values: [], referenceRange: { min } } } }),
+      );
+      const fixture = await render();
+      fixture.componentInstance.step.set(2);
+      fixture.componentInstance.spo2.set(reading);
+      await fixture.whenStable();
+
+      const step = fixture.nativeElement.textContent;
+      expect(step).toContain(`Healthy is ${min}% or higher.`);
+      expect(step.includes('short of breath')).toBe(warned);
+    },
+  );
 });

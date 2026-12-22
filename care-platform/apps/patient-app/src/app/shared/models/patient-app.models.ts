@@ -84,6 +84,7 @@ export interface TrendsApiResponse {
     bp?: BpSeriesData;
     spo2?: SimpleSeriesData;
     weight?: SimpleSeriesData;
+    hr?: SimpleSeriesData;
   };
 }
 

@@ -33,6 +33,7 @@ class TrendsServiceTest {
   private static final String DIASTOLIC = "8462-4";
   private static final String WEIGHT = "29463-7";
   private static final String SPO2 = "59408-5";
+  private static final String HEART_RATE = "8867-4";
 
   private FhirClientStub fhir;
   private TrendsService service;
@@ -128,6 +129,17 @@ class TrendsServiceTest {
 
     assertThat(weight.unit()).isEqualTo("kg");
     assertThat(weight.referenceRange()).isNull();
+  }
+
+  @Test
+  void heartRateSeriesHasPerMinuteUnitAndNoReference() {
+    givenSeries(HEART_RATE, vital(HEART_RATE, 66, DAY));
+
+    SimpleSeries heartRate = (SimpleSeries) service.getTrends("p1", "hr", "30d").series().get("hr");
+
+    assertThat(heartRate.values()).containsExactly(new DataPoint("2026-05-01", 66.0));
+    assertThat(heartRate.unit()).isEqualTo("/min");
+    assertThat(heartRate.referenceRange()).isNull();
   }
 
   @Test

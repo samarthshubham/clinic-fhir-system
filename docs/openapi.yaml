@@ -332,8 +332,8 @@ paths:
           in: query
           schema:
             type: string
-          description: "Comma-separated vital types: bp, spo2, weight, heartRate, temperature"
-          example: "bp,spo2"
+          description: "Comma-separated vital types: bp, spo2, weight, hr (heart rate, /min)"
+          example: "bp,spo2,hr"
         - name: period
           in: query
           schema:
