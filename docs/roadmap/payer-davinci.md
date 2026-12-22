@@ -1127,6 +1127,22 @@ Labels: `payer` `davinci` `backend` · Size: S
   - [ ] Fixes or documented gaps
   - [ ] Inferno PDex rerun
 
+#### E9-S22 · Make the Inferno PAS result independent of a cold validator
+Labels: `payer` `davinci` · Size: S
+- **AC**
+  - [ ] The cause of the 401 in the PAS approval group on a cold start is confirmed with evidence (token issue and expiry times against the request time)
+  - [ ] On a freshly started stack with a cold validator, `python3 infra/inferno/run.py pas` passes every test on the first pass, three times in a row
+  - [ ] The fix is in the conformance runner or its setup; the payer's client token lifetime and its token checks do not change
+  - [ ] A PAS request with a missing or expired token still gets 401
+- **Tests:** the Inferno PAS suite on three fresh cold starts; the existing payer-api token expiry tests stay green
+- **Data:** none
+- **Refs:** NFR-CONF-2; NFR-SEC-1; [Inferno runbook](https://github.com/samarthshubham/clinic-fhir-system/blob/main/infra/inferno/README.md); E9-S8; E9-S12
+- **Tasks**
+  - [ ] Confirm the cause
+  - [ ] Runner or setup fix
+  - [ ] Three cold-start runs
+  - [ ] Runbook update
+
 ### E10 · UI refresh
 
 The three apps get the approved desired screens: the payer app moves to the clinician app's look with the azure accent, the clinician app gets targeted fixes plus new Today, Schedule and Orders pages, and the patient app gets small fixes. Every story keeps what already works: existing routes, controls, states and tests stay, API changes are additive, and new features are built end to end with seed data. Care team messaging is a separate epic outside this roadmap.
@@ -1381,5 +1397,5 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S21 #249 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S21 #249, S22 #253 |
 | E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |
