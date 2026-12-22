@@ -1,0 +1,34 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.app-brand__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+.app-brand__name {
+  font-weight: 700;
+  color: var(--px-text);
+}
+
+.app-brand__sub {
+  font-weight: 500;
+  color: var(--px-text-muted);
+}
