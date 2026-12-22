@@ -62,7 +62,7 @@ The kits call payer-api through the `payer-tls` proxy, which accepts TLS 1.2 and
 
 payer-api needs the three variables in the start command above: `PAYER_TOKEN_URL` and `CRD_SERVICE_BASE_URL` are the audiences the kits sign their assertions for, and `SERVER_FORWARD_HEADERS_STRATEGY=native` makes payer-api publish `https` URLs from the proxy's forwarded headers.
 
-The certificates are reused until they have less than a day left. To replace them sooner, stop the kits and remove the volume with `docker volume rm clinic-inferno-kits_payer-certs`.
+The certificates are reused until they have less than a day left, and a running proxy keeps serving the certificate it started with. After the kits have been up for several days, run `docker compose -p clinic-inferno-kits -f infra/inferno/docker-compose.yml down` and start them again. To replace the certificates sooner, also remove the volume with `docker volume rm clinic-inferno-kits_payer-certs`.
 
 ## Nightly reports
 
