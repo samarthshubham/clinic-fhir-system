@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[2]
 API = "http://127.0.0.1:4567/api"
 LOCAL_PAYER = "http://127.0.0.1:9095"
-PAYER = "http://host.docker.internal:9095"
+PAYER = "https://payer-tls"
 FHIR = f"{PAYER}/fhir"
 
 SUITES = {
