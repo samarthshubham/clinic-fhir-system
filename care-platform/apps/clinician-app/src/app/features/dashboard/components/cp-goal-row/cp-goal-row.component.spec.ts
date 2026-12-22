@@ -78,6 +78,49 @@ describe('CpGoalRowComponent', () => {
     expect(el.querySelector('.goal-row__current')).toBeNull();
   });
 
+  it.each([
+    ['<', '<'],
+    ['<=', '≤'],
+    ['>=', '≥'],
+    ['>', '>'],
+  ] as const)(
+    'should show the target with the %s comparator',
+    async (comparator, symbol) => {
+      const el: HTMLElement = (
+        await render({ ...goal(), targetComparator: comparator }, true)
+      ).nativeElement;
+
+      expect(el.querySelector('.goal-row__target')?.textContent).toBe(
+        `target ${symbol}130`,
+      );
+      expect(
+        el.querySelectorAll('.goal-row__stat-val')[2].textContent?.trim(),
+      ).toBe(`${symbol}130`);
+    },
+  );
+
+  it('should show the target without a symbol when there is no comparator', async () => {
+    const el: HTMLElement = (await render(goal())).nativeElement;
+
+    expect(el.querySelector('.goal-row__target')?.textContent).toBe(
+      'target 130',
+    );
+  });
+
+  it('should show no status for a goal without a measure', async () => {
+    const textGoal: GoalSummary = {
+      id: 'g2',
+      description: 'Walk daily',
+      status: 'active',
+      targetValue: null,
+      targetDate: null,
+    };
+
+    const el: HTMLElement = (await render(textGoal)).nativeElement;
+
+    expect(el.querySelector('.goal-row__status')).toBeNull();
+  });
+
   it('should show no status when on-track is unknown', async () => {
     const fixture = await render(goal({ onTrack: null }));
 

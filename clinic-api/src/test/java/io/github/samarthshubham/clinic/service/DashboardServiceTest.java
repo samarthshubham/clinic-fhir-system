@@ -55,6 +55,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -323,6 +324,78 @@ class DashboardServiceTest {
   }
 
   @Test
+  void spo2AboveAMinimumTargetIsOnTrack() {
+    givenCarePlanWithGoals("g1");
+    Goal goal = goalWithTarget("g1", "59408-5", 95.0);
+    goal.getTargetFirstRep()
+        .getDetailQuantity()
+        .setComparator(Quantity.QuantityComparator.GREATER_OR_EQUAL);
+    when(goalService.getGoal("g1")).thenReturn(goal);
+    fhir.givenSearchResult(Observation.class, bundleOf(vital("59408-5", 97, DAY)));
+
+    GoalProgress progress = progressOfFirstGoal();
+
+    assertThat(progress.onTrack()).isTrue();
+    assertThat(progress.percentToGoal()).isEqualTo(100);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "<, 120, true, 100",
+    "<, 130, false, 100",
+    "<=, 130, true, 100",
+    "<=, 140, false, 93",
+    ">=, 130, true, 100",
+    ">=, 117, false, 90",
+    ">, 140, true, 100",
+    ">, 130, false, 100",
+    ">, 117, false, 90"
+  })
+  void targetComparatorDecidesProgress(
+      String comparator, double reading, boolean onTrack, int percent) {
+    givenCarePlanWithGoals("g1");
+    Goal goal = bpGoal("g1");
+    goal.getTargetFirstRep()
+        .getDetailQuantity()
+        .setComparator(Quantity.QuantityComparator.fromCode(comparator));
+    when(goalService.getGoal("g1")).thenReturn(goal);
+    givenSystolicReadings(reading, 160);
+
+    Map<String, Object> result = goals(service.getDashboard("p1").activeCarePlan()).get(0);
+
+    assertThat(result).containsEntry("targetComparator", comparator);
+    assertThat((GoalProgress) result.get("progress"))
+        .extracting(GoalProgress::onTrack, GoalProgress::percentToGoal)
+        .containsExactly(onTrack, percent);
+  }
+
+  @Test
+  void targetWithoutAComparatorKeepsTheAtOrBelowRule() {
+    givenCarePlanWithGoals("g1");
+    when(goalService.getGoal("g1")).thenReturn(goalWithTarget("g1", "59408-5", 95.0));
+    fhir.givenSearchResult(Observation.class, bundleOf(vital("59408-5", 97, DAY)));
+
+    Map<String, Object> result = goals(service.getDashboard("p1").activeCarePlan()).get(0);
+
+    assertThat(result).doesNotContainKey("targetComparator");
+    assertThat(((GoalProgress) result.get("progress")).onTrack()).isFalse();
+  }
+
+  @Test
+  void minimumGoalWithoutAReadingHasNoVerdict() {
+    givenCarePlanWithGoals("g1");
+    Goal goal = bpGoal("g1");
+    goal.getTargetFirstRep()
+        .getDetailQuantity()
+        .setComparator(Quantity.QuantityComparator.GREATER_OR_EQUAL);
+    when(goalService.getGoal("g1")).thenReturn(goal);
+
+    assertThat(progressOfFirstGoal())
+        .isEqualTo(
+            new GoalProgress(null, 130.0, null, null, "No matching measurements found", null));
+  }
+
+  @Test
   void goalIsOnTrackAndCappedAtOneHundredPercentOnceReached() {
     givenCarePlanWithGoals("g1");
     when(goalService.getGoal("g1")).thenReturn(bpGoal("g1"));
@@ -483,7 +556,8 @@ class DashboardServiceTest {
     givenCarePlanWithGoals("g1");
     Goal goal =
         new GoalMapper()
-            .toFhir(new GoalRequest("p1", "Walk daily", "active", null, null, null, null, null));
+            .toFhir(
+                new GoalRequest("p1", "Walk daily", "active", null, null, null, null, null, null));
     goal.setId("g1");
     when(goalService.getGoal("g1")).thenReturn(goal);
 
@@ -658,7 +732,8 @@ class DashboardServiceTest {
                     "Systolic blood pressure",
                     130.0,
                     "mm[Hg]",
-                    LocalDate.of(2026, 9, 30)));
+                    LocalDate.of(2026, 9, 30),
+                    null));
     goal.setId(id);
     return goal;
   }

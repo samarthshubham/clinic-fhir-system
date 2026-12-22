@@ -80,7 +80,7 @@ Feature: Seed Patient — Gerald Horton (sleep apnea, improving SpO2)
     And an appointment is scheduled 14 days from now with description "CPAP compliance and SpO2 review"
 
     # Goal 1 — SpO₂ target on track (latest 97% > 95%)
-    And a goal is created with description "Maintain SpO2 above 95% consistently" target LOINC "59408-5" value 95.0 unit "%" due 90 days from now
+    And a goal is created with description "Maintain SpO2 above 95% consistently" target LOINC "59408-5" at least 95.0 unit "%" due 90 days from now
     # Goal 2 — CPAP compliance, text-only goal (no observable LOINC measure)
     And a goal is created with description "Consistent CPAP use 6 hours per night" due 60 days from now
     And a care plan is created with title "Sleep Apnea Management" addressing the last condition with all goals
