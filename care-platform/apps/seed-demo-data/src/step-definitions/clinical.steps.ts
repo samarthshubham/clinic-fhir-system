@@ -230,6 +230,61 @@ When(
   },
 );
 
+When(
+  'a goal is created with description {string} target LOINC {string} at least {float} unit {string} due {int} days from now',
+  async function (
+    this: SeedWorld,
+    description: string,
+    loincCode: string,
+    targetValue: number,
+    targetUnit: string,
+    days: number,
+  ) {
+    if (!this.currentPatientId) throw new Error('No currentPatientId');
+    const result = await apiClient.createGoal({
+      patientId: this.currentPatientId,
+      description,
+      status: 'active',
+      targetMeasureCode: loincCode,
+      targetMeasureDisplay: description,
+      targetValue,
+      targetUnit,
+      targetDate: daysAhead(days),
+      targetComparator: '>=',
+    });
+    this.currentGoalId = result.id;
+    this.allGoalIds.push(result.id);
+    this.log(`Created goal: ${result.id} (${description})`);
+  },
+);
+
+When(
+  'an achieved goal is created with description {string} target LOINC {string} at least {float} unit {string}',
+  async function (
+    this: SeedWorld,
+    description: string,
+    loincCode: string,
+    targetValue: number,
+    targetUnit: string,
+  ) {
+    if (!this.currentPatientId) throw new Error('No currentPatientId');
+    const result = await apiClient.createGoal({
+      patientId: this.currentPatientId,
+      description,
+      status: 'completed',
+      targetMeasureCode: loincCode,
+      targetMeasureDisplay: description,
+      targetValue,
+      targetUnit,
+      targetDate: daysAgo(0),
+      targetComparator: '>=',
+    });
+    this.currentGoalId = result.id;
+    this.allGoalIds.push(result.id);
+    this.log(`Created achieved goal: ${result.id} (${description})`);
+  },
+);
+
 // Goal already met — status=completed, no future due date
 When(
   'an achieved goal is created with description {string} target LOINC {string} value {float} unit {string}',

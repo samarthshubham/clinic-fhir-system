@@ -345,6 +345,9 @@ public class DashboardService {
       if (target.hasDetail() && target.getDetail() instanceof Quantity q && q.hasValue()) {
         double targetValue = q.getValue().doubleValue();
         m.put("targetValue", targetValue);
+        if (q.hasComparator()) {
+          m.put("targetComparator", q.getComparator().toCode());
+        }
         if (target.hasDue()) {
           m.put(
               "targetDate",
@@ -401,11 +404,13 @@ public class DashboardService {
             null, targetValue, null, null, "No matching measurements found", null);
       }
       double currentValue = q.getValue().doubleValue();
-      boolean onTrack = currentValue <= targetValue;
-      int percent =
-          targetValue > 0
-              ? (int) Math.min(100, Math.round((targetValue / Math.max(currentValue, 1)) * 100))
-              : 0;
+      Quantity.QuantityComparator comparator = target.getDetailQuantity().getComparator();
+      boolean onTrack = meetsTarget(currentValue, targetValue, comparator);
+      double ratio =
+          isMinimum(comparator)
+              ? currentValue / targetValue
+              : targetValue / Math.max(currentValue, 1);
+      int percent = targetValue > 0 ? (int) Math.min(100, Math.round(ratio * 100)) : 0;
 
       Double baselineValue = null;
       try {
@@ -437,5 +442,23 @@ public class DashboardService {
       log.warn("Could not evaluate goal progress — {}", e.getMessage());
       return new GoalProgress(null, targetValue, null, null, "Progress evaluation failed", null);
     }
+  }
+
+  private static boolean meetsTarget(
+      double value, double target, Quantity.QuantityComparator comparator) {
+    if (comparator == null) {
+      return value <= target;
+    }
+    return switch (comparator) {
+      case LESS_THAN -> value < target;
+      case GREATER_THAN -> value > target;
+      case GREATER_OR_EQUAL -> value >= target;
+      default -> value <= target;
+    };
+  }
+
+  private static boolean isMinimum(Quantity.QuantityComparator comparator) {
+    return comparator == Quantity.QuantityComparator.GREATER_THAN
+        || comparator == Quantity.QuantityComparator.GREATER_OR_EQUAL;
   }
 }
