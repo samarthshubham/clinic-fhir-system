@@ -2,6 +2,7 @@ package io.github.samarthshubham.clinic.mapper;
 
 import io.github.samarthshubham.clinic.dto.EncounterRequest;
 import io.github.samarthshubham.clinic.dto.EncounterResponse;
+import java.time.LocalDate;
 import java.util.Objects;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -64,12 +65,20 @@ public class EncounterMapper {
   public EncounterResponse toResponse(Encounter encounter) {
     return new EncounterResponse(
         FhirValues.idOf(encounter),
-        FhirValues.referenceId(encounter.getSubject()),
-        FhirValues.localDate(encounter.getPeriod().getStartElement()),
+        subjectPatientId(encounter),
+        startDate(encounter),
         encounter.hasReasonCode() ? encounter.getReasonCodeFirstRep().getText() : null,
         encounter.hasStatus() ? encounter.getStatus().toCode() : null,
         attendingPractitionerId(encounter),
         note(encounter));
+  }
+
+  public static String subjectPatientId(Encounter encounter) {
+    return FhirValues.referenceId(encounter.getSubject());
+  }
+
+  public static LocalDate startDate(Encounter encounter) {
+    return FhirValues.localDate(encounter.getPeriod().getStartElement());
   }
 
   public String attendingPractitionerId(Encounter encounter) {

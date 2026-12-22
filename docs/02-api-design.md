@@ -130,11 +130,13 @@ Request-body validation (`@Valid`) runs before the permission check, so an inval
 ```json
 {
   "items": [
-    { "id": "123", "firstName": "John", "lastName": "Doe", "dateOfBirth": "1990-05-15", "gender": "male", "phone": "9876543210", "email": "john.doe@email.com", "active": null, "mrn": "PX-00012345" }
+    { "id": "123", "firstName": "John", "lastName": "Doe", "dateOfBirth": "1990-05-15", "gender": "male", "phone": "9876543210", "email": "john.doe@email.com", "active": null, "mrn": "PX-00012345", "lastEncounterDate": "2026-04-28" }
   ],
   "total": 1
 }
 ```
+
+`lastEncounterDate` is the latest `Encounter.period.start` date of each listed patient, or `null` when there is none. It is filled by one Encounter search for the whole page. `POST /api/patients` and `GET /api/patients/{id}` return it as `null`.
 
 ---
 

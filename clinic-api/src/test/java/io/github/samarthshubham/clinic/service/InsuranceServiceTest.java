@@ -78,6 +78,7 @@ class InsuranceServiceTest {
 
   private void givenBirthday(String dob) {
     when(patients.getPatient(PATIENT))
-        .thenReturn(new PatientResponse(PATIENT, null, null, dob, null, null, null, true, null));
+        .thenReturn(
+            new PatientResponse(PATIENT, null, null, dob, null, null, null, true, null, null));
   }
 }

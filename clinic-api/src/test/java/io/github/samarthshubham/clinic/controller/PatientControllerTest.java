@@ -52,13 +52,14 @@ class PatientControllerTest {
           "555-0100",
           "priya@example.com",
           true,
-          "PX-00000042");
+          "PX-00000042",
+          null);
 
   private static final String PRIYA_JSON =
       """
       {"id":"p1","firstName":"Priya","lastName":"Nair","dateOfBirth":"1985-03-14",
        "gender":"female","phone":"555-0100","email":"priya@example.com","active":true,
-       "mrn":"PX-00000042"}
+       "mrn":"PX-00000042","lastEncounterDate":null}
       """;
 
   @Autowired private MockMvcTester mvc;

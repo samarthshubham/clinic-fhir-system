@@ -1824,6 +1824,12 @@ components:
           type: string
           nullable: true
           example: "PX-10000004"
+        lastEncounterDate:
+          type: string
+          format: date
+          nullable: true
+          description: Latest encounter start date. Filled in the patient search results only.
+          example: "2026-04-28"
 
     EncounterResponse:
       type: object

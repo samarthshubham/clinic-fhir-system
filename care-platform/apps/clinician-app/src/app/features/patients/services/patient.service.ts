@@ -29,7 +29,7 @@ export class PatientService {
       gender: (p.gender ?? 'unknown') as PatientListItem['gender'],
       dob: p.dateOfBirth ?? '',
       status: p.active === false ? 'inactive' : 'active',
-      lastEncounter: undefined,
+      lastEncounter: p.lastEncounterDate ?? undefined,
     };
   }
 }

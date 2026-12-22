@@ -1,6 +1,6 @@
 import { Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import { PASSWORDS } from '../support/api';
-import { ctx } from '../support/context';
+import { ctx, isoDate } from '../support/context';
 
 const clinicianUrl = (path: string): string =>
   `${Cypress.env('clinicianUrl')}${path}`;
@@ -77,6 +77,18 @@ Then('I see the sign-in error {string}', (message: string) => {
 Then('the roster lists the test patient', () => {
   cy.contains('tr', ctx.names['patient']).should('be.visible');
 });
+
+Then(
+  'the roster shows the test patient last seen {int} days ago',
+  (days: number) => {
+    const seen = new Date(`${isoDate(-days)}T00:00:00`);
+    const month = seen.toLocaleString('en-US', { month: 'short' });
+    cy.contains('tr', ctx.names['patient']).should(
+      'contain.text',
+      `${String(seen.getDate()).padStart(2, '0')} ${month} ${seen.getFullYear()}`,
+    );
+  },
+);
 
 Then('the roster shows no matches', () => {
   cy.contains('No patients match your search', { timeout: 15_000 }).should(

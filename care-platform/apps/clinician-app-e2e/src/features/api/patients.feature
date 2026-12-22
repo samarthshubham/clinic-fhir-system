@@ -36,6 +36,19 @@ Feature: Patients
     Then the response status is 200
     And some item in "items" has "id" equal to "{searchable}"
 
+  Scenario: Search results carry the date of the latest encounter
+    Given a test patient "seen"
+    And "clinician" creates "earlier" with POST "/api/encounters":
+      """
+      {"patientId":"{seen}","visitDate":"{daysAgo:40}","reason":"Annual review","status":"finished"}
+      """
+    And "clinician" creates "latest" with POST "/api/encounters":
+      """
+      {"patientId":"{seen}","visitDate":"{daysAgo:3}","reason":"Wheeze follow-up","status":"finished"}
+      """
+    When I send GET "/api/patients?name=E2E-seen"
+    Then some item in "items" has "lastEncounterDate" equal to "{daysAgo:3}"
+
   Scenario: Search patients by date of birth
     Given a test patient "born-same-day"
     When I send GET "/api/patients?dob=1980-05-15"
