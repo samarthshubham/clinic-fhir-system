@@ -147,7 +147,7 @@ class PatientServiceTest {
     second.setId("p2");
     fhir.givenSearchResult(Patient.class, bundleOf(first, second));
 
-    PageResponse<PatientResponse> page = service.searchPatients(null, null);
+    PageResponse<PatientResponse> page = service.searchPatients(null, null, true);
 
     assertThat(page.items()).extracting(PatientResponse::id).containsExactly("p1", "p2");
     assertThat(page.total()).isEqualTo(2);
@@ -156,7 +156,7 @@ class PatientServiceTest {
 
   @Test
   void searchFiltersByNameAndBirthDate() {
-    service.searchPatients("Nair", LocalDate.of(1985, 3, 14));
+    service.searchPatients("Nair", LocalDate.of(1985, 3, 14), true);
 
     assertThat(fhir.lastSearchCriteria(Patient.class))
         .containsExactlyInAnyOrder("name=Nair", "birthdate=1985-03-14");
@@ -164,21 +164,21 @@ class PatientServiceTest {
 
   @Test
   void searchFiltersByNameOnly() {
-    service.searchPatients("Nair", null);
+    service.searchPatients("Nair", null, true);
 
     assertThat(fhir.lastSearchCriteria(Patient.class)).containsExactly("name=Nair");
   }
 
   @Test
   void searchFiltersByBirthDateOnly() {
-    service.searchPatients(null, LocalDate.of(1985, 3, 14));
+    service.searchPatients(null, LocalDate.of(1985, 3, 14), true);
 
     assertThat(fhir.lastSearchCriteria(Patient.class)).containsExactly("birthdate=1985-03-14");
   }
 
   @Test
   void blankNameIsIgnored() {
-    service.searchPatients("  ", null);
+    service.searchPatients("  ", null, true);
 
     assertThat(fhir.lastSearchCriteria(Patient.class)).isEmpty();
   }
@@ -194,7 +194,7 @@ class PatientServiceTest {
             encounter("p2", "2026-06-15"),
             encounter("p1", null)));
 
-    PageResponse<PatientResponse> page = service.searchPatients(null, null);
+    PageResponse<PatientResponse> page = service.searchPatients(null, null, true);
 
     assertThat(page.items())
         .extracting(PatientResponse::id, PatientResponse::lastEncounterDate)
@@ -216,7 +216,7 @@ class PatientServiceTest {
     fhir.givenSearchResult(Encounter.class, first);
     fhir.givenPage("page-2", bundleOf(encounter("p2", "2026-03-09")));
 
-    assertThat(service.searchPatients(null, null).items())
+    assertThat(service.searchPatients(null, null, true).items())
         .extracting(PatientResponse::lastEncounterDate)
         .containsExactly(LocalDate.of(2026, 10, 2), LocalDate.of(2026, 3, 9));
     assertThat(fhir.searchCount(Encounter.class)).isEqualTo(1);
@@ -224,7 +224,17 @@ class PatientServiceTest {
 
   @Test
   void emptySearchDoesNotLookForEncounters() {
-    assertThat(service.searchPatients("nobody", null).items()).isEmpty();
+    assertThat(service.searchPatients("nobody", null, true).items()).isEmpty();
+    assertThat(fhir.searchCount(Encounter.class)).isZero();
+  }
+
+  @Test
+  void searchWithoutClinicalAccessDoesNotReadEncounters() {
+    fhir.givenSearchResult(Patient.class, bundleOf(patient("p1")));
+
+    assertThat(service.searchPatients(null, null, false).items())
+        .extracting(PatientResponse::lastEncounterDate)
+        .containsExactly((LocalDate) null);
     assertThat(fhir.searchCount(Encounter.class)).isZero();
   }
 

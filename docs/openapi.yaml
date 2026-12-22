@@ -1828,7 +1828,7 @@ components:
           type: string
           format: date
           nullable: true
-          description: Latest encounter start date. Filled in the patient search results only.
+          description: Latest encounter start date. Filled in the patient search results only, for callers with clinical:read.
           example: "2026-04-28"
 
     EncounterResponse:

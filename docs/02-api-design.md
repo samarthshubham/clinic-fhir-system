@@ -136,7 +136,7 @@ Request-body validation (`@Valid`) runs before the permission check, so an inval
 }
 ```
 
-`lastEncounterDate` is the latest `Encounter.period.start` date of each listed patient, or `null` when there is none. It is filled by one Encounter search for the whole page. `POST /api/patients` and `GET /api/patients/{id}` return it as `null`.
+`lastEncounterDate` is the latest `Encounter.period.start` date of each listed patient, or `null` when there is none. It is filled by one Encounter search for the whole page, and only for callers with `clinical:read`; for others, such as front desk, it is `null`. `POST /api/patients` and `GET /api/patients/{id}` return it as `null`.
 
 ---
 

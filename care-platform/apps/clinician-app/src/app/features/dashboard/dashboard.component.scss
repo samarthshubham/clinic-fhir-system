@@ -18,7 +18,7 @@
   gap: 8px;
   padding: 0 20px;
   border-bottom: 1px solid var(--px-border);
-  background: color-mix(in oklch, var(--px-crit), transparent 92%);
+  background: color-mix(in oklch, var(--px-crit), var(--px-surface) 92%);
   color: var(--px-crit);
   font-weight: 600;
   font-size: 13px;
@@ -90,8 +90,15 @@
     overflow: visible;
   }
 
+  .dashboard__overdue {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
   .dashboard__panels {
     display: block;
+    flex: none;
     height: auto;
     overflow: visible;
   }

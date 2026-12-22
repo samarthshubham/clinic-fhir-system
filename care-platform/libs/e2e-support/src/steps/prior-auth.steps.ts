@@ -204,6 +204,7 @@ Then('the order {string} shows its decision overdue', (display: string) => {
   orderRow(display)
     .find('.order-auth')
     .should('contain.text', 'Decision was due');
+  orderRow(display).scrollIntoView();
   cy.contains(
     '.dashboard__overdue',
     `Prior authorization decision overdue: ${display}, due`,

@@ -93,7 +93,8 @@ public class PatientService {
     }
   }
 
-  public PageResponse<PatientResponse> searchPatients(String name, LocalDate dob) {
+  public PageResponse<PatientResponse> searchPatients(
+      String name, LocalDate dob, boolean includeLastEncounter) {
     var query = fhirClient.search().forResource(Patient.class).returnBundle(Bundle.class);
     if (name != null && !name.isBlank()) {
       query = query.where(new StringClientParam("name").matches().value(name));
@@ -102,7 +103,8 @@ public class PatientService {
       query = query.where(new DateClientParam("birthdate").exactly().day(dob.toString()));
     }
     Bundle patients = query.execute();
-    Map<String, LocalDate> lastEncounters = lastEncounterDates(patients);
+    Map<String, LocalDate> lastEncounters =
+        includeLastEncounter ? lastEncounterDates(patients) : Map.of();
     return PageMapper.toPage(
         patients,
         Patient.class,
