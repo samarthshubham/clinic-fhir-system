@@ -13,6 +13,8 @@ import org.hl7.fhir.r4.model.DateType;
 import org.hl7.fhir.r4.model.Goal;
 import org.hl7.fhir.r4.model.Quantity;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class GoalMapperTest {
 
@@ -32,7 +34,8 @@ class GoalMapperTest {
                 "Systolic blood pressure",
                 130.0,
                 "mm[Hg]",
-                DUE));
+                DUE,
+                null));
 
     assertThat(goal.getSubject().getReference()).isEqualTo("Patient/p1");
     assertThat(goal.getLifecycleStatus()).isEqualTo(Goal.GoalLifecycleStatus.ACTIVE);
@@ -50,11 +53,36 @@ class GoalMapperTest {
     assertThat(localDate(target.getDueDateType().getValue())).isEqualTo(DUE);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"<", "<=", ">=", ">"})
+  void targetComparatorIsStoredOnTheTargetQuantityAndReadBack(String comparator) {
+    Goal goal =
+        mapper.toFhir(
+            new GoalRequest(
+                "p1", "SpO2", "active", "59408-5", "SpO2", 95.0, "%", null, comparator));
+    goal.setId("g1");
+
+    assertThat(goal.getTargetFirstRep().getDetailQuantity().getComparator().toCode())
+        .isEqualTo(comparator);
+    assertThat(mapper.toResponse(goal).targetComparator()).isEqualTo(comparator);
+  }
+
+  @Test
+  void targetWithoutAComparatorStoresNone() {
+    Goal goal =
+        mapper.toFhir(
+            new GoalRequest("p1", "SpO2", "active", "59408-5", "SpO2", 95.0, "%", null, null));
+
+    assertThat(goal.getTargetFirstRep().getDetailQuantity().hasComparator()).isFalse();
+    assertThat(mapper.toResponse(goal).targetComparator()).isNull();
+  }
+
   @Test
   void targetWithoutDueDateHasNoDue() {
     Goal goal =
         mapper.toFhir(
-            new GoalRequest("p1", "Reach 75 kg", "active", "29463-7", "Weight", 75.0, "kg", null));
+            new GoalRequest(
+                "p1", "Reach 75 kg", "active", "29463-7", "Weight", 75.0, "kg", null, null));
 
     assertThat(goal.getTargetFirstRep().hasDue()).isFalse();
   }
@@ -63,7 +91,7 @@ class GoalMapperTest {
   void targetKeepsNullDisplayAndUnit() {
     Goal goal =
         mapper.toFhir(
-            new GoalRequest("p1", "Steps", "active", "41950-7", null, 8000.0, null, null));
+            new GoalRequest("p1", "Steps", "active", "41950-7", null, 8000.0, null, null, null));
 
     Goal.GoalTargetComponent target = goal.getTargetFirstRep();
     assertThat(target.getMeasure().getCodingFirstRep().hasDisplay()).isFalse();
@@ -73,7 +101,8 @@ class GoalMapperTest {
 
   @Test
   void unknownStatusIsRejected() {
-    GoalRequest request = new GoalRequest("p1", "Steps", "ongoing", null, null, null, null, null);
+    GoalRequest request =
+        new GoalRequest("p1", "Steps", "ongoing", null, null, null, null, null, null);
 
     assertThatThrownBy(() -> mapper.toFhir(request)).isInstanceOf(FHIRException.class);
   }
@@ -82,9 +111,11 @@ class GoalMapperTest {
   void noTargetWithoutMeasureCodeOrValue() {
     Goal withoutValue =
         mapper.toFhir(
-            new GoalRequest("p1", "Walk daily", "proposed", "29463-7", null, null, null, DUE));
+            new GoalRequest(
+                "p1", "Walk daily", "proposed", "29463-7", null, null, null, DUE, null));
     Goal withoutCode =
-        mapper.toFhir(new GoalRequest("p1", "Walk daily", "proposed", null, null, 5.0, "km", DUE));
+        mapper.toFhir(
+            new GoalRequest("p1", "Walk daily", "proposed", null, null, 5.0, "km", DUE, null));
 
     assertThat(withoutValue.getTarget()).isEmpty();
     assertThat(withoutCode.getTarget()).isEmpty();
@@ -95,24 +126,35 @@ class GoalMapperTest {
     Goal goal =
         mapper.toFhir(
             new GoalRequest(
-                "p1", "Lower BP", "active", "8480-6", "Systolic BP", 130.0, "mm[Hg]", DUE));
+                "p1", "Lower BP", "active", "8480-6", "Systolic BP", 130.0, "mm[Hg]", DUE, null));
     goal.setId("g1");
 
     assertThat(mapper.toResponse(goal))
         .isEqualTo(
             new GoalResponse(
-                "g1", "p1", "Lower BP", "active", "8480-6", "Systolic BP", 130.0, "mm[Hg]", DUE));
+                "g1",
+                "p1",
+                "Lower BP",
+                "active",
+                "8480-6",
+                "Systolic BP",
+                130.0,
+                "mm[Hg]",
+                DUE,
+                null));
   }
 
   @Test
   void toResponseWithoutTargetLeavesTargetFieldsNull() {
     Goal goal =
-        mapper.toFhir(new GoalRequest("p1", "Walk daily", "active", null, null, null, null, DUE));
+        mapper.toFhir(
+            new GoalRequest("p1", "Walk daily", "active", null, null, null, null, DUE, null));
     goal.setId("g1");
 
     assertThat(mapper.toResponse(goal))
         .isEqualTo(
-            new GoalResponse("g1", "p1", "Walk daily", "active", null, null, null, null, null));
+            new GoalResponse(
+                "g1", "p1", "Walk daily", "active", null, null, null, null, null, null));
   }
 
   @Test
@@ -122,7 +164,7 @@ class GoalMapperTest {
     goal.setId("g1");
 
     assertThat(mapper.toResponse(goal))
-        .isEqualTo(new GoalResponse("g1", null, null, null, null, null, null, null, null));
+        .isEqualTo(new GoalResponse("g1", null, null, null, null, null, null, null, null, null));
   }
 
   @Test

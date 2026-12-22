@@ -11,4 +11,5 @@ public record GoalResponse(
     String targetMeasureDisplay,
     Double targetValue,
     String targetUnit,
-    LocalDate targetDate) {}
+    LocalDate targetDate,
+    String targetComparator) {}

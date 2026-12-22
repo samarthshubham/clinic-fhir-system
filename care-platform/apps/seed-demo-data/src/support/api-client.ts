@@ -137,6 +137,7 @@ export interface CreateGoalBody {
   targetValue?: number;
   targetUnit?: string;
   targetDate?: string;
+  targetComparator?: '<' | '<=' | '>=' | '>';
 }
 
 export interface CreateCoverageBody {

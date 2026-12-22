@@ -17,7 +17,7 @@
           <span class="goal-row__current">{{ progress.currentValue }}</span>
           <span class="goal-row__arrow">→</span>
           <span class="goal-row__target"
-            >target {{ progress.targetValue }}</span
+            >target {{ comparatorSymbol() }}{{ progress.targetValue }}</span
           >
         }
         @if (progress?.onTrack === true) {
@@ -69,9 +69,10 @@
         </div>
         <div class="goal-row__stat">
           <span class="goal-row__stat-lab">Target</span>
-          <span class="goal-row__stat-val cp-font-mono">{{
-            progress?.targetValue ?? goal().targetValue ?? '—'
-          }}</span>
+          <span class="goal-row__stat-val cp-font-mono"
+            >{{ comparatorSymbol()
+            }}{{ progress?.targetValue ?? goal().targetValue ?? '—' }}</span
+          >
         </div>
       </div>
       @if (goal().targetDate) {

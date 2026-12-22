@@ -33,12 +33,16 @@ public class GoalMapper {
                       .setSystem(LOINC_SYSTEM)
                       .setCode(request.targetMeasureCode())
                       .setDisplay(request.targetMeasureDisplay())));
-      target.setDetail(
+      Quantity detail =
           new Quantity()
               .setValue(request.targetValue())
               .setUnit(request.targetUnit())
               .setSystem(UCUM_SYSTEM)
-              .setCode(request.targetUnit()));
+              .setCode(request.targetUnit());
+      if (request.targetComparator() != null) {
+        detail.setComparator(Quantity.QuantityComparator.fromCode(request.targetComparator()));
+      }
+      target.setDetail(detail);
       if (request.targetDate() != null) {
         Date due = Date.from(request.targetDate().atStartOfDay(ZoneId.systemDefault()).toInstant());
         target.setDue(new DateType(due));
@@ -67,6 +71,7 @@ public class GoalMapper {
         detail != null ? detail.getUnit() : null,
         target != null && target.hasDueDateType()
             ? FhirValues.localDate(target.getDueDateType())
-            : null);
+            : null,
+        detail != null && detail.hasComparator() ? detail.getComparator().toCode() : null);
   }
 }

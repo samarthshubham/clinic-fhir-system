@@ -39,13 +39,14 @@ class GoalControllerTest {
           "Systolic BP",
           130.0,
           "mm[Hg]",
-          LocalDate.of(2024, 12, 31));
+          LocalDate.of(2024, 12, 31),
+          "<=");
 
   private static final String BP_GOAL_JSON =
       """
       {"id":"g1","patientId":"p1","description":"Lower BP","status":"active",
        "targetMeasureCode":"8480-6","targetMeasureDisplay":"Systolic BP","targetValue":130.0,
-       "targetUnit":"mm[Hg]","targetDate":"2024-12-31"}
+       "targetUnit":"mm[Hg]","targetDate":"2024-12-31","targetComparator":"<="}
       """;
 
   @Autowired private MockMvcTester mvc;
@@ -64,7 +65,8 @@ class GoalControllerTest {
                     """
                     {"patientId":"p1","description":"Lower BP","status":"active",
                      "targetMeasureCode":"8480-6","targetMeasureDisplay":"Systolic BP",
-                     "targetValue":130.0,"targetUnit":"mm[Hg]","targetDate":"2024-12-31"}
+                     "targetValue":130.0,"targetUnit":"mm[Hg]","targetDate":"2024-12-31",
+                     "targetComparator":"<="}
                     """))
         .hasStatus(HttpStatus.CREATED)
         .hasContentType(MediaType.APPLICATION_JSON)
@@ -80,7 +82,8 @@ class GoalControllerTest {
                 "Systolic BP",
                 130.0,
                 "mm[Hg]",
-                LocalDate.of(2024, 12, 31)));
+                LocalDate.of(2024, 12, 31),
+                "<="));
   }
 
   @Test
@@ -97,6 +100,24 @@ class GoalControllerTest {
         .bodyJson()
         .extractingPath("$.message")
         .isEqualTo("must not be blank");
+    verifyNoInteractions(goalService);
+  }
+
+  @Test
+  void createWithUnknownComparatorReturnsBadRequest() {
+    assertThat(
+            mvc.post()
+                .uri("/api/goals")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"patientId":"p1","description":"Lower BP","status":"active",
+                     "targetComparator":"="}
+                    """))
+        .hasStatus(HttpStatus.BAD_REQUEST)
+        .bodyJson()
+        .extractingPath("$.message")
+        .isEqualTo("targetComparator must be <, <=, >= or >");
     verifyNoInteractions(goalService);
   }
 

@@ -488,10 +488,12 @@ Takes the same body as `POST` and replaces the stored coverage (payer found or c
 
 ### POST /api/goals
 ```json
-{ "patientId": "123", "description": "Reduce systolic BP below 130", "status": "active", "targetMeasureCode": "8480-6", "targetMeasureDisplay": "Systolic blood pressure", "targetValue": 130.0, "targetUnit": "mm[Hg]", "targetDate": "2026-07-01" }
+{ "patientId": "123", "description": "Reduce systolic BP below 130", "status": "active", "targetMeasureCode": "8480-6", "targetMeasureDisplay": "Systolic blood pressure", "targetValue": 130.0, "targetUnit": "mm[Hg]", "targetDate": "2026-07-01", "targetComparator": "<=" }
 ```
 
 **Response `201 Created` — `GoalResponse`:** the same fields plus `id`. The target fields are `null` for goals without a measurable target. The list returns `PageResponse<GoalResponse>`.
+
+`targetComparator` is optional and is one of `<`, `<=`, `>=`, `>`; any other value is a 400. It says how a reading is compared with `targetValue`. Without it a goal is on track when the latest reading is at or below the target. For `>=` and `>`, `percentToGoal` is the reading over the target, capped at 100; otherwise it is the target over the reading. On the dashboard, a care plan goal carries `targetComparator` only when one is stored.
 
 ---
 

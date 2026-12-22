@@ -2407,6 +2407,11 @@ components:
           format: date
           nullable: true
           example: "2026-07-01"
+        targetComparator:
+          type: string
+          nullable: true
+          enum: ["<", "<=", ">=", ">", null]
+          example: "<="
 
     # ── Page wrappers ({ items, total }) ───────────────────────────────────
     # items is only the first page of HAPI search results and total is HAPI's total match count;
@@ -3094,6 +3099,11 @@ components:
           type: string
           format: date
           example: "2026-12-31"
+        targetComparator:
+          type: string
+          enum: ["<", "<=", ">=", ">"]
+          description: How a reading is compared with targetValue. Without it, at or below the target is on track.
+          example: "<="
 
     # ── Experience API response schemas ────────────────────────────────────
 

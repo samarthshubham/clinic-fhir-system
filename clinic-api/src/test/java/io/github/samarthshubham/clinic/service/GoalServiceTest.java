@@ -31,12 +31,13 @@ class GoalServiceTest {
   void createStoresMappedGoalAndReturnsTheStoredCopy() {
     GoalResponse goal =
         service.createGoal(
-            new GoalRequest("p1", "Walk daily", "active", null, null, null, null, null));
+            new GoalRequest("p1", "Walk daily", "active", null, null, null, null, null, null));
 
     assertThat(fhir.created()).singleElement().isInstanceOf(Goal.class);
     assertThat(goal)
         .isEqualTo(
-            new GoalResponse("1", "p1", "Walk daily", "active", null, null, null, null, null));
+            new GoalResponse(
+                "1", "p1", "Walk daily", "active", null, null, null, null, null, null));
   }
 
   @Test

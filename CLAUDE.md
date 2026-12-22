@@ -442,6 +442,7 @@ LOINC system URI: `http://loinc.org`. Units system: `http://unitsofmeasure.org`.
 | `targetMeasureDisplay` *(optional)* | `Goal.target[0].measure.coding[0].display` |
 | `targetValue` | `Goal.target[0].detail[Quantity]` |
 | `targetUnit` *(optional)* | `Goal.target[0].detail[Quantity].unit` / `.code` (UCUM) |
+| `targetComparator` *(optional: `<`, `<=`, `>=`, `>`; unset = at or below the target)* | `Goal.target[0].detail[Quantity].comparator` |
 | `targetDate` | `Goal.target[0].due[DateType]` |
 
 ### Practitioner

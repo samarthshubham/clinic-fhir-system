@@ -66,6 +66,6 @@ Feature: Seed Patient — Priya Nair (healthy, preventive care)
     And an appointment is scheduled 45 days from now with description "Annual physical examination"
 
     # Both goals achieved — demonstrates empty alert banner and achieved goal states
-    And an achieved goal is created with description "Maintain SpO2 above 98%" target LOINC "59408-5" value 98.0 unit "%"
+    And an achieved goal is created with description "Maintain SpO2 above 98%" target LOINC "59408-5" at least 98.0 unit "%"
     And an achieved goal is created with description "Annual preventive screening up to date" target LOINC "59408-5" value 98.0 unit "%"
     And a care plan is created with title "Wellness Maintenance" addressing the last condition with all goals
