@@ -1,11 +1,13 @@
 package io.github.samarthshubham.payer.service;
 
+import static io.github.samarthshubham.payer.support.GoldenFhir.assertMatchesGolden;
 import static io.github.samarthshubham.payer.support.GoldenFhir.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import io.github.samarthshubham.payer.support.FhirClientStub;
+import io.github.samarthshubham.payer.support.HomeOxygenForm;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -36,6 +38,7 @@ import org.springframework.core.io.ClassPathResource;
 class QuestionnairePackageServiceTest {
 
   private static final String BASE = "http://praxishealthplan.example/fhir/";
+  private static final String FHIR_BASE = "http://praxishealthplan.example/fhir";
   private static final String PSG = BASE + "Questionnaire/polysomnography";
   private static final String MRI = BASE + "Questionnaire/mri-lumbar-spine";
   private static final String SNOMED = "http://snomed.info/sct";
@@ -46,11 +49,13 @@ class QuestionnairePackageServiceTest {
       Clock.fixed(Instant.parse("2026-11-01T10:15:30Z"), ZoneOffset.UTC);
 
   private final FhirClientStub payerHapi = new FhirClientStub();
+  private final CanonicalResources canonicalResources = new CanonicalResources(payerHapi.client());
   private final CoverageAssertionService coverageAssertions =
       new CoverageAssertionService(payerHapi.client(), Runnable::run, CLOCK);
   private final QuestionnairePackageService service =
       new QuestionnairePackageService(
-          payerHapi.client(),
+          canonicalResources,
+          new ValueSetExpansionService(payerHapi.client(), canonicalResources, CLOCK),
           new CoverageRuleService(new ClassPathResource("coverage-rules.yaml")),
           new MemberCoverageService(payerHapi.client()),
           coverageAssertions,
@@ -333,7 +338,8 @@ class QuestionnairePackageServiceTest {
             coverageAssertions.toResponse(assertion("assertion-1", MEMBER_ID, MRI))));
 
     Parameters output =
-        service.questionnairePackages(coverage(), List.of(), List.of(), "assertion-1", null);
+        service.questionnairePackages(
+            coverage(), List.of(), List.of(), "assertion-1", null, FHIR_BASE);
 
     assertThat(onlyPackage(output).getEntryFirstRep().getResource().getIdPart())
         .isEqualTo("mri-lumbar-spine");
@@ -348,7 +354,7 @@ class QuestionnairePackageServiceTest {
     assertThatThrownBy(
             () ->
                 service.questionnairePackages(
-                    coverage(), List.of(), List.of(PSG), "unknown-assertion", null))
+                    coverage(), List.of(), List.of(PSG), "unknown-assertion", null, FHIR_BASE))
         .isInstanceOf(UnprocessableEntityException.class)
         .hasMessageContaining("no coverage assertion unknown-assertion");
   }
@@ -363,7 +369,7 @@ class QuestionnairePackageServiceTest {
     assertThatThrownBy(
             () ->
                 service.questionnairePackages(
-                    coverage(), List.of(), List.of(), "assertion-1", null))
+                    coverage(), List.of(), List.of(), "assertion-1", null, FHIR_BASE))
         .isInstanceOf(UnprocessableEntityException.class);
   }
 
@@ -407,6 +413,34 @@ class QuestionnairePackageServiceTest {
     assertThat(sent.getExpansion().getTimestamp()).isEqualTo(new Date(0));
   }
 
+  @Test
+  void adaptiveFormIsPackagedWithAnEmptyContainedForm() {
+    HomeOxygenForm.store(payerHapi);
+
+    Parameters output =
+        service.questionnairePackages(
+            coverage(), List.of(), List.of(HomeOxygenForm.URL), null, null, FHIR_BASE);
+
+    assertMatchesGolden(output, "dtr/questionnaire-package-output-home-oxygen.json");
+  }
+
+  @Test
+  void adaptiveFormWithoutItsQuestionsIsWarnedAndLeftOut() {
+    payerHapi.givenSearchResult(
+        Questionnaire.class,
+        FhirClientStub.bundleOf(
+            fixture(
+                Questionnaire.class, "terminology/questionnaires/questionnaire-home-oxygen.json")));
+
+    Parameters output =
+        service.questionnairePackages(
+            coverage(), List.of(), List.of(HomeOxygenForm.URL), null, null, FHIR_BASE);
+
+    assertThat(output.getParameter())
+        .extracting(Parameters.ParametersParameterComponent::getName)
+        .containsExactly("outcome");
+  }
+
   private static CoverageAssertionService.DocumentationAssertion assertion(
       String id, String memberId, String questionnaire) {
     return new CoverageAssertionService.DocumentationAssertion(
@@ -432,7 +466,8 @@ class QuestionnairePackageServiceTest {
 
   private Parameters packages(List<Resource> orders, List<String> canonicals, Date changedSince) {
     payerHapi.givenSearchResult(Questionnaire.class, FhirClientStub.bundleOf(polysomnography, mri));
-    return service.questionnairePackages(coverage(), orders, canonicals, null, changedSince);
+    return service.questionnairePackages(
+        coverage(), orders, canonicals, null, changedSince, FHIR_BASE);
   }
 
   private static Bundle onlyPackage(Parameters output) {

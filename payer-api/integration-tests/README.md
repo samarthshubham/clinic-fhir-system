@@ -9,7 +9,7 @@ payer HAPI on port 8081.
 |---|---|
 | HRex | Discover the IG, retrieve its shared Coverage StructureDefinition, and run `Patient/$member-match` as Northwind Mutual with and without consent before starting the member-scoped export. |
 | CRD | Discover the CDS Hooks services and check an MRI order for prior authorization. |
-| DTR | Retrieve the seeded glucose monitor questionnaire by canonical URL. |
+| DTR | Retrieve the seeded glucose monitor questionnaire by canonical URL, start the adaptive home oxygen form and expand its indications. |
 | PAS | Submit a sleep study authorization, replay the submission, and inquire using the original Claim identifier. |
 | CDex | Verify that an attachment without a matching request gets a FHIR `OperationOutcome`. The cross-app Cypress journey covers delivery against an open request. |
 | PDex | Search the seeded member's prior authorization EOBs. |

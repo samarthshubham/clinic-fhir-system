@@ -10,6 +10,7 @@ import io.github.samarthshubham.payer.interop.PayerToPayerProvider;
 import io.github.samarthshubham.payer.interop.ProviderAccessProvider;
 import io.github.samarthshubham.payer.interop.PublicPayerCatalog;
 import io.github.samarthshubham.payer.interop.QuestionnairePackageProvider;
+import io.github.samarthshubham.payer.interop.ValueSetExpandProvider;
 import io.github.samarthshubham.payer.security.SmartPermission;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -120,6 +121,18 @@ public class RestfulServerConfig {
   public OperationScope questionnairePackageScope() {
     return new OperationScope(
         QuestionnairePackageProvider.OPERATION, "Questionnaire", SmartPermission.READ, true);
+  }
+
+  @Bean
+  OperationScope nextQuestionScope() {
+    return new OperationScope(
+        QuestionnairePackageProvider.NEXT_QUESTION, "Questionnaire", SmartPermission.READ, true);
+  }
+
+  @Bean
+  OperationScope valueSetExpandScope() {
+    return new OperationScope(
+        ValueSetExpandProvider.OPERATION, "ValueSet", SmartPermission.READ, true, "Questionnaire");
   }
 
   @Bean

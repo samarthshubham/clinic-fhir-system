@@ -1,0 +1,39 @@
+{
+  "resourceType": "Questionnaire",
+  "id": "home-oxygen",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/dtr-questionnaire-adapt-search"
+    ]
+  },
+  "extension": [
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-questionnaireAdaptive",
+      "valueUrl": "http://praxishealthplan.example/fhir"
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+      "valueCoding": {
+        "system": "http://hl7.org/fhir/version-algorithm",
+        "code": "semver"
+      }
+    }
+  ],
+  "url": "http://praxishealthplan.example/fhir/Questionnaire/home-oxygen",
+  "version": "1.0.0",
+  "name": "HomeOxygen",
+  "title": "Home oxygen therapy documentation",
+  "derivedFrom": [
+    "http://praxishealthplan.example/fhir/Questionnaire/home-oxygen-questions|1.0.0"
+  ],
+  "status": "active",
+  "subjectType": [
+    "Patient"
+  ],
+  "date": "2026-12-23",
+  "publisher": "Praxis Health Plan",
+  "description": "Adaptive documentation form for home oxygen therapy. Each call to $next-question returns the questions that follow from the answers so far.",
+  "effectivePeriod": {
+    "start": "2026-12-23"
+  }
+}

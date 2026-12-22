@@ -2,8 +2,10 @@ package io.github.samarthshubham.payer.interop;
 
 import ca.uhn.fhir.rest.annotation.Operation;
 import ca.uhn.fhir.rest.annotation.OperationParam;
+import ca.uhn.fhir.rest.api.server.RequestDetails;
 import ca.uhn.fhir.rest.server.IResourceProvider;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
+import io.github.samarthshubham.payer.service.NextQuestionService;
 import io.github.samarthshubham.payer.service.QuestionnaireErrorService;
 import io.github.samarthshubham.payer.service.QuestionnairePackageService;
 import java.util.List;
@@ -15,6 +17,7 @@ import org.hl7.fhir.r4.model.InstantType;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Questionnaire;
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.stereotype.Component;
@@ -23,15 +26,19 @@ import org.springframework.stereotype.Component;
 public class QuestionnairePackageProvider implements IResourceProvider {
 
   public static final String OPERATION = "$questionnaire-package";
+  public static final String NEXT_QUESTION = "$next-question";
   public static final String LOG_ERRORS = "$log-questionnaire-errors";
 
   private final QuestionnairePackageService questionnairePackages;
+  private final NextQuestionService nextQuestions;
   private final QuestionnaireErrorService questionnaireErrors;
 
   public QuestionnairePackageProvider(
       QuestionnairePackageService questionnairePackages,
+      NextQuestionService nextQuestions,
       QuestionnaireErrorService questionnaireErrors) {
     this.questionnairePackages = questionnairePackages;
+    this.nextQuestions = nextQuestions;
     this.questionnaireErrors = questionnaireErrors;
   }
 
@@ -49,7 +56,8 @@ public class QuestionnairePackageProvider implements IResourceProvider {
       @OperationParam(name = "order") List<IBaseResource> orders,
       @OperationParam(name = "questionnaire") List<CanonicalType> questionnaires,
       @OperationParam(name = "context", max = 1) StringType context,
-      @OperationParam(name = "changedsince", max = 1) InstantType changedSince) {
+      @OperationParam(name = "changedsince", max = 1) InstantType changedSince,
+      RequestDetails request) {
     if (coverage == null) {
       throw new InvalidRequestException("The coverage parameter is required");
     }
@@ -73,7 +81,21 @@ public class QuestionnairePackageProvider implements IResourceProvider {
         orderResources,
         canonicals,
         contextId,
-        changedSince == null ? null : changedSince.getValue());
+        changedSince == null ? null : changedSince.getValue(),
+        request.getFhirServerBase());
+  }
+
+  @Operation(
+      name = NEXT_QUESTION,
+      idempotent = false,
+      canonicalUrl = "http://hl7.org/fhir/uv/sdc/OperationDefinition/Questionnaire-next-question")
+  public QuestionnaireResponse nextQuestion(
+      @OperationParam(name = "questionnaire-response", min = 1, max = 1)
+          QuestionnaireResponse response) {
+    if (response == null) {
+      throw new InvalidRequestException("The questionnaire-response parameter is required");
+    }
+    return nextQuestions.nextQuestion(response);
   }
 
   @Operation(

@@ -378,6 +378,74 @@ paths:
       externalDocs:
         description: DTR 2.2.0
         url: https://hl7.org/fhir/us/davinci-dtr/2.2.0/en/OperationDefinition-questionnaire-package.html
+  /fhir/Questionnaire/$next-question:
+    post:
+      tags: [DTR]
+      summary: Get the next questions of an adaptive form
+      description:
+        Requires a system token with system/Questionnaire.r. Send the QuestionnaireResponse from the questionnaire package
+        directly or as the questionnaire-response parameter. Its contained Questionnaire names the adaptive Questionnaire in
+        derivedFrom. The answer adds the next sections to the contained Questionnaire, or has status completed when none
+        are left. Nothing is stored.
+      security: [{ SystemBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema:
+              {
+                oneOf:
+                  [
+                    { $ref: "#/components/schemas/QuestionnaireResponse" },
+                    { $ref: "#/components/schemas/Parameters" },
+                  ],
+              }
+      responses:
+        "200":
+          description: The QuestionnaireResponse with the questions asked so far
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/QuestionnaireResponse" }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+      externalDocs:
+        description: SDC 4.0.0
+        url: https://hl7.org/fhir/uv/sdc/OperationDefinition-Questionnaire-next-question.html
+  /fhir/ValueSet/$expand:
+    get:
+      tags: [DTR]
+      summary: Expand a ValueSet
+      description:
+        Requires a system token with system/Questionnaire.r. Returns the active codes as of now. The operation can also be
+        called with POST and the same values in Parameters.
+      security: [{ SystemBearer: [] }]
+      parameters:
+        - name: url
+          in: query
+          required: true
+          description: ValueSet canonical, with or without a version
+          schema: { type: string }
+          example: http://praxishealthplan.example/fhir/ValueSet/home-oxygen-indications
+        - name: filter
+          in: query
+          description: Text the display of a code has to match
+          schema: { type: string }
+      responses:
+        "200":
+          description: The ValueSet with its expansion
+          content:
+            application/fhir+json:
+              schema: { $ref: "#/components/schemas/ValueSet" }
+        "400": { $ref: "#/components/responses/FhirBadRequest" }
+        "401": { $ref: "#/components/responses/FhirUnauthorized" }
+        "403": { $ref: "#/components/responses/FhirForbidden" }
+        "404": { $ref: "#/components/responses/FhirNotFound" }
+        "422": { $ref: "#/components/responses/FhirInvalid" }
+      externalDocs:
+        description: DTR 2.2.0
+        url: https://hl7.org/fhir/us/davinci-dtr/2.2.0/en/OperationDefinition-DTR-ValueSet-expand.html
   /fhir/Questionnaire/$log-questionnaire-errors:
     post:
       tags: [DTR]
@@ -1520,6 +1588,18 @@ components:
         resourceType: { type: string, enum: [Group] }
         member:
           { type: array, items: { type: object, additionalProperties: true } }
+    QuestionnaireResponse:
+      type: object
+      required: [resourceType]
+      properties:
+        resourceType: { type: string, enum: [QuestionnaireResponse] }
+      additionalProperties: true
+    ValueSet:
+      type: object
+      required: [resourceType]
+      properties:
+        resourceType: { type: string, enum: [ValueSet] }
+      additionalProperties: true
     Subscription:
       type: object
       required: [resourceType]
