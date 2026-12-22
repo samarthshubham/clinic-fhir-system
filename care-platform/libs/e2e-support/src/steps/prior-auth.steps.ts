@@ -10,6 +10,11 @@ interface QueueItem {
 const PAYER_API = 'http://localhost:9095/api';
 const PAYER_FHIR = 'http://localhost:8081/fhir';
 const CLINIC_FHIR = 'http://localhost:8080/fhir';
+const PRIOR_AUTH_CHIP: Record<string, string> = {
+  Pended: 'PA pended',
+  'Documents requested': 'Docs requested',
+  Approved: 'Approved',
+};
 const orderRow = (display: string) =>
   cy.contains('li.order-row', display, { timeout: 15_000 });
 
@@ -56,9 +61,7 @@ Then(
   'the order {string} shows prior authorization {string}',
   (display: string, status: string) => {
     orderRow(display)
-      .contains('[role="status"]', `Prior authorization: ${status}`, {
-        timeout: 75_000,
-      })
+      .contains('.order-chip', PRIOR_AUTH_CHIP[status], { timeout: 75_000 })
       .scrollIntoView()
       .should('be.visible');
   },
@@ -156,11 +159,10 @@ Then(
   'the order {string} shows prior authorization {string} and its authorization number',
   (display: string, status: string) => {
     cy.get<string>('@priorAuthNumber').then((authNumber) => {
-      orderRow(display)
-        .contains('[role="status"]', `Prior authorization: ${status}`, {
-          timeout: 90_000,
-        })
-        .should('contain.text', authNumber);
+      orderRow(display).contains('.order-chip', PRIOR_AUTH_CHIP[status], {
+        timeout: 90_000,
+      });
+      orderRow(display).find('.order-auth').should('contain.text', authNumber);
     });
   },
 );
@@ -198,13 +200,16 @@ When('the clinic recorded the submission 8 days ago', () => {
 });
 
 Then('the order {string} shows its decision overdue', (display: string) => {
+  orderRow(display).contains('.order-chip', 'PA overdue', { timeout: 30_000 });
   orderRow(display)
-    .contains('[role="status"]', 'Prior authorization: Pended', {
-      timeout: 30_000,
-    })
-    .should('contain.text', 'Decision due')
-    .find('.cp-status-badge--critical', { timeout: 30_000 })
-    .should('have.text', 'Decision overdue');
+    .find('.order-auth')
+    .should('contain.text', 'Decision was due');
+  cy.contains(
+    '.dashboard__overdue',
+    `Prior authorization decision overdue: ${display}, due`,
+  ).should('be.visible');
+  cy.contains('.dashboard__overdue button', 'View order').click();
+  orderRow(display).should('have.focus');
 });
 
 Then(

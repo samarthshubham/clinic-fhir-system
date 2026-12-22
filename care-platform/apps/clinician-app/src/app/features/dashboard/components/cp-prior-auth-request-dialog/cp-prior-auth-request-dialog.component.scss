@@ -1,0 +1,20 @@
+.app-auth-request__order {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
+.app-auth-request__fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0;
+
+  dt {
+    color: var(--px-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--px-text);
+  }
+}

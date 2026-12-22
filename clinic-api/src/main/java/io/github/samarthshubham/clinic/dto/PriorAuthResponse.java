@@ -8,7 +8,8 @@ public record PriorAuthResponse(
     String authorizationNumber,
     String denialReasonCode,
     String denialReason,
-    OffsetDateTime decisionDueAt) {
+    OffsetDateTime decisionDueAt,
+    String payerName) {
 
   public enum Status {
     SUBMITTED,

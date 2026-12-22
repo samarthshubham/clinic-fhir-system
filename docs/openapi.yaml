@@ -2754,6 +2754,11 @@ components:
           nullable: true
           description: When the payer's decision is due while the request awaits one; 72 hours after submission for an expedited request, 7 calendar days for a standard one.
           example: "2026-08-27T15:15:00Z"
+        payerName:
+          type: string
+          nullable: true
+          description: Name of the insurer the request was submitted to.
+          example: "Praxis Health Plan"
 
     CoverageRequest:
       type: object

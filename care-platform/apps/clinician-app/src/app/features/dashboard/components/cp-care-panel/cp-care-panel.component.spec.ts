@@ -4,6 +4,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { AuthService } from '@care-platform/auth';
 import { ToastService } from '@core/toast.service';
 import { CpOrderDialogComponent } from '@features/dashboard/components/cp-order-dialog/cp-order-dialog.component';
+import { CpPriorAuthRequestDialogComponent } from '@features/dashboard/components/cp-prior-auth-request-dialog/cp-prior-auth-request-dialog.component';
 import { CpPriorAuthDialogComponent } from '@features/dashboard/components/cp-prior-auth-dialog/cp-prior-auth-dialog.component';
 import {
   PriorAuthResponse,
@@ -426,18 +427,116 @@ describe('CpCarePanelComponent', () => {
     ]);
     const rows = fixture.nativeElement.querySelectorAll('.order-row');
 
-    expect(rows[0].textContent).toContain('Prior authorization: Pended');
+    expect(rows[0].querySelector('.order-chip').textContent).toBe('PA pended');
     expect(rows[0].textContent).toContain('Decision due');
     expect(rows[0].querySelector('time').getAttribute('datetime')).toBe(
       '2099-03-14T16:30:00Z',
     );
     expect(rows[0].querySelector('.cp-status-badge--critical')).toBeNull();
-    expect(rows[1].textContent).toContain('Documents requested');
-    expect(
-      rows[1].querySelector('.cp-status-badge--critical').textContent.trim(),
-    ).toBe('Decision overdue');
+    expect(rows[1].querySelector('.order-chip').textContent).toBe('PA overdue');
+    expect(rows[1].textContent).toContain('Decision was due');
     expect(rows[2].textContent).not.toContain('Decision due');
     expect(rows[2].querySelector('.cp-status-badge--critical')).toBeNull();
+  });
+
+  it('should show one status chip per tracked order with its details and actions', async () => {
+    const tracked: PriorAuthResponse = {
+      orderId: 'o1',
+      status: 'DOCUMENTS_REQUESTED',
+      authorizationNumber: null,
+      denialReason: null,
+      denialReasonCode: null,
+      payerName: 'Praxis Health Plan',
+    };
+    listPriorAuths.mockReturnValue(of([tracked]));
+    const fixture = await render('p1', plan, [
+      {
+        ...order('o1', 'routine', 'imaging'),
+        coverage: { paNeeded: 'auth-needed' } as PendingOrder['coverage'],
+        cards: [
+          {
+            summary: 'Prior authorization needed',
+            indicator: 'warning',
+            detail: null,
+            source: null,
+          },
+        ],
+      },
+    ]);
+    const el: HTMLElement = fixture.nativeElement;
+    const row = el.querySelector('.order-row') as HTMLElement;
+    const buttons = () =>
+      Array.from(el.querySelectorAll('button')).filter((button) =>
+        button.textContent?.includes('Find in-network provider'),
+      );
+
+    expect(row.id).toBe('order-o1');
+    expect(
+      Array.from(row.querySelectorAll('.cp-status-badge')).map(
+        (badge) => badge.textContent,
+      ),
+    ).toEqual(['Docs requested']);
+    expect(row.querySelector('.app-crd-card__summary')?.textContent).toBe(
+      'Prior authorization needed',
+    );
+    expect(row.querySelector('.order-auth')?.textContent).toContain(
+      'Praxis Health Plan',
+    );
+    expect(row.textContent).not.toContain('Submit prior authorization');
+    expect(buttons().length).toBe(1);
+    expect(row.contains(buttons()[0])).toBe(true);
+
+    Array.from(row.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('View request'))
+      ?.click();
+
+    expect(dialog.open).toHaveBeenLastCalledWith(
+      CpPriorAuthRequestDialogComponent,
+      {
+        data: {
+          orderName: order('o1', 'routine', 'imaging').code,
+          auth: { ...tracked, overdue: false },
+        },
+        width: '480px',
+      },
+    );
+  });
+
+  it('should report the earliest overdue request', async () => {
+    const overdue: PriorAuthResponse = {
+      orderId: 'o1',
+      status: 'PENDED',
+      authorizationNumber: null,
+      denialReason: null,
+      denialReasonCode: null,
+      decisionDueAt: '2026-08-27T15:15:00Z',
+    };
+    listPriorAuths.mockReturnValue(
+      of([
+        overdue,
+        {
+          ...overdue,
+          orderId: 'o2',
+          decisionDueAt: '2026-08-01T10:00:00Z',
+        },
+      ]),
+    );
+    const reported = vi.fn();
+    const fixture = TestBed.createComponent(CpCarePanelComponent);
+    fixture.componentInstance.overdueChange.subscribe(reported);
+    fixture.componentRef.setInput('patientId', 'p1');
+    fixture.componentRef.setInput('carePlan', null);
+    fixture.componentRef.setInput('pending', [
+      order('o1', 'routine', null),
+      order('o2', 'routine', null),
+    ]);
+    await fixture.whenStable();
+
+    expect(reported).toHaveBeenLastCalledWith({
+      orderId: 'o2',
+      orderName: order('o2', 'routine', null).code,
+      decisionDueAt: '2026-08-01T10:00:00Z',
+    });
   });
 
   it('opens prior authorization for an eligible unsubmitted order and refreshes after submission', async () => {

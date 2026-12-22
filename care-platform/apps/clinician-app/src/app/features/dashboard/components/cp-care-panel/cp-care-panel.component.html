@@ -58,7 +58,7 @@
       </span>
     </div>
 
-    @if (canOrder()) {
+    @if (canOrder() && !hasTrackedOrder()) {
       <button mat-button type="button" (click)="openDirectory()">
         Find in-network provider
       </button>
@@ -70,10 +70,12 @@
       </p>
     }
 
-    @if (sortedPending().length) {
+    @if (orderRows().length) {
       <ul class="orders-list">
-        @for (order of sortedPending(); track order.id) {
-          <li class="order-row">
+        @for (row of orderRows(); track row.order.id) {
+          @let order = row.order;
+          @let auth = row.auth;
+          <li class="order-row" [id]="'order-' + order.id" tabindex="-1">
             <span
               [class]="
                 'order-icon' +
@@ -85,64 +87,77 @@
               <mat-icon>{{ getCategoryIcon(order.category) }}</mat-icon>
             </span>
             <div class="order-body">
-              <div class="order-code">{{ order.code }}</div>
-              <div class="order-meta cp-font-mono">
-                {{ order.category }} · {{ order.orderedOn | date: 'MMM d' }}
+              <div class="order-head">
+                <div class="order-code">{{ order.code }}</div>
+                <span
+                  class="cp-status-badge order-chip"
+                  [class]="'cp-status-badge--' + row.chip.tone"
+                  >{{ row.chip.label }}</span
+                >
               </div>
+              <div class="order-meta cp-font-mono">
+                {{ order.category }} ·
+                <span
+                  [class]="'order-priority order-priority--' + order.priority"
+                  >{{ order.priority }}</span
+                >
+                · {{ order.orderedOn | date: 'MMM d' }}
+              </div>
+              @if (auth) {
+                <p class="order-auth" role="status">
+                  @if (auth.decisionDueAt) {
+                    {{ auth.overdue ? 'Decision was due' : 'Decision due' }}
+                    <time [attr.datetime]="auth.decisionDueAt">{{
+                      auth.decisionDueAt | date: "d MMM, h:mm aaaaa'm'"
+                    }}</time>
+                  }
+                  @if (auth.authorizationNumber) {
+                    Authorization
+                    <span class="cp-font-mono">{{
+                      auth.authorizationNumber
+                    }}</span>
+                  }
+                  @if (auth.denialReason) {
+                    {{ auth.denialReason }}
+                  }
+                  @if (auth.payerName) {
+                    <span class="order-auth__payer">{{ auth.payerName }}</span>
+                  }
+                </p>
+              }
               <cp-crd-cards
                 class="order-coverage"
                 [orderId]="canOrder() ? order.id : null"
                 [coverage]="order.coverage"
                 [cards]="order.cards"
                 [compact]="true"
+                [showBadge]="false"
               />
-              @if (priorAuthByOrder(); as statuses) {
-                @if (statuses !== 'error') {
-                  @if (statuses.get(order.id); as auth) {
-                    <p class="order-coverage" role="status">
-                      Prior authorization: {{ priorAuthLabels[auth.status] }}
-                      @if (auth.authorizationNumber) {
-                        ·
-                        <span class="cp-font-mono">{{
-                          auth.authorizationNumber
-                        }}</span>
-                      }
-                      @if (auth.denialReason) {
-                        · {{ auth.denialReason }}
-                      }
-                      @if (auth.decisionDueAt) {
-                        · Decision due
-                        <time
-                          class="cp-font-mono"
-                          [attr.datetime]="auth.decisionDueAt"
-                          >{{
-                            auth.decisionDueAt | date: 'MMM d, h:mm a'
-                          }}</time
-                        >
-                        @if (auth.overdue) {
-                          ·
-                          <span
-                            class="cp-status-badge cp-status-badge--critical"
-                            >Decision overdue</span
-                          >
-                        }
-                      }
-                    </p>
-                  } @else if (order.coverage?.paNeeded === 'auth-needed') {
-                    <button
-                      mat-button
-                      type="button"
-                      (click)="openPriorAuth(order)"
-                    >
-                      Submit prior authorization
+              @if (auth) {
+                <div class="order-actions">
+                  <button
+                    mat-button
+                    type="button"
+                    (click)="viewRequest(row.orderName, auth)"
+                  >
+                    View request
+                  </button>
+                  @if (canOrder()) {
+                    <button mat-button type="button" (click)="openDirectory()">
+                      Find in-network provider
                     </button>
                   }
-                }
+                </div>
+              } @else if (
+                priorAuthByOrder() &&
+                priorAuthByOrder() !== 'error' &&
+                order.coverage?.paNeeded === 'auth-needed'
+              ) {
+                <button mat-button type="button" (click)="openPriorAuth(order)">
+                  Submit prior authorization
+                </button>
               }
             </div>
-            <span [class]="'order-priority order-priority--' + order.priority">
-              {{ order.priority }}
-            </span>
           </li>
         }
       </ul>
