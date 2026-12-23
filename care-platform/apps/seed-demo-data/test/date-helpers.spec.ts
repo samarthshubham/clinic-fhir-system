@@ -47,6 +47,12 @@ describe('date-helpers', () => {
     expect(daysAhead(365)).toBe('2027-03-15');
   });
 
+  it('names the local calendar day just after midnight', async () => {
+    const { localDay } = await loadHelpersAt('2026-03-15T10:00:00Z');
+    expect(localDay(new Date(2026, 11, 3, 0, 15))).toBe('2026-12-03');
+    expect(localDay()).toBe(localDay(new Date('2026-03-15T10:00:00Z')));
+  });
+
   it('keeps every offset relative to the same anchor', async () => {
     const { daysAgo, daysAhead } = await loadHelpersAt('2026-03-15T10:00:00Z');
     vi.setSystemTime(new Date('2026-06-01T10:00:00Z'));

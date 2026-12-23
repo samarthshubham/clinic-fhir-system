@@ -1075,6 +1075,30 @@ class ApiClient {
     return this.post<CreatedResource>(`${SPRING_API}/api/appointments`, body);
   }
 
+  async removeAppointments(
+    patientId: string,
+    description: string,
+  ): Promise<void> {
+    const response = await this.fetchWithRetry(
+      `${SPRING_API}/api/appointments?patientId=${encodeURIComponent(patientId)}`,
+      { headers: { Authorization: `Bearer ${this.accessToken}` } },
+    );
+    if (!response.ok)
+      throw new Error(`GET /api/appointments failed [${response.status}]`);
+    const page = (await response.json()) as {
+      items: { id: string; description: string | null }[];
+    };
+    for (const { id } of page.items.filter(
+      (appointment) => appointment.description === description,
+    )) {
+      await this.deleteFhirById('Appointment', id);
+    }
+  }
+
+  changeAppointmentStatus(id: string, status: string): Promise<unknown> {
+    return this.post(`${SPRING_API}/api/appointments/${id}/status`, { status });
+  }
+
   createServiceRequest(
     body: CreateServiceRequestBody,
   ): Promise<CreatedResource> {

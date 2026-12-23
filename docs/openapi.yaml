@@ -766,12 +766,36 @@ paths:
 
     get:
       tags: [Appointments]
-      summary: List appointments for a patient
-      description: Requires the `appointment:read` permission (all roles).
+      summary: List appointments for a patient, or the schedule for a date range
+      description: >-
+        With `patientId` alone, lists that patient's appointments (`appointment:read`, or the patient
+        themself). With `from` and `to`, lists every patient's appointments on those days in the
+        server's time zone, sorted by start, with patient name, MRN and coverage status
+        (`appointment:read` only).
       parameters:
         - name: patientId
           in: query
-          required: true
+          required: false
+          description: Required unless `from` is given.
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Required with `from`; inclusive, at most 31 days after it.
+          schema:
+            type: string
+            format: date
+        - name: practitionerId
+          in: query
+          required: false
+          description: Only used with `from`.
           schema:
             type: string
       responses:
@@ -780,11 +804,56 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '200':
-          description: Page of Appointment responses
+          description: >-
+            Page of Appointment responses, or of ScheduledAppointment responses for a date range
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AppointmentPage'
+                oneOf:
+                  - $ref: '#/components/schemas/AppointmentPage'
+                  - $ref: '#/components/schemas/ScheduledAppointmentPage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/appointments/{id}/status:
+    post:
+      tags: [Appointments]
+      summary: Change an appointment's status
+      description: >-
+        Requires the `appointment:write` permission. Allowed changes are booked to arrived, noshow
+        or cancelled, and arrived to fulfilled.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [arrived, fulfilled, noshow, cancelled]
+      responses:
+        '200':
+          description: Updated appointment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No such appointment
+        '422':
+          description: The status change is not allowed
 
   # ── Service Requests ──────────────────────────────────────────────────────
 
@@ -1991,6 +2060,32 @@ components:
           format: date
           nullable: true
           example: "2024-01-20"
+
+    ScheduledAppointmentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduledAppointment'
+        total:
+          type: integer
+
+    ScheduledAppointment:
+      allOf:
+        - $ref: '#/components/schemas/AppointmentResponse'
+        - type: object
+          properties:
+            patientName:
+              type: string
+              nullable: true
+            mrn:
+              type: string
+              nullable: true
+            coverageStatus:
+              type: string
+              nullable: true
+              enum: [active]
 
     AppointmentResponse:
       type: object

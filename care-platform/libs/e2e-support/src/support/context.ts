@@ -33,6 +33,7 @@ export function resolvePlaceholders(text: string): string {
     const [name, amount] = key.split(':');
     if (name === 'daysAgo') return isoDate(-Number(amount));
     if (name === 'daysAhead') return isoDate(Number(amount));
+    if (name === 'localDay') return localDay(Number(amount));
     return resolveId(key);
   });
 }
@@ -41,4 +42,11 @@ export function isoDate(offsetDays: number): string {
   return new Date(Date.now() + offsetDays * 86_400_000)
     .toISOString()
     .split('T')[0];
+}
+
+export function localDay(offsetDays: number): string {
+  const day = new Date();
+  day.setDate(day.getDate() + offsetDays);
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
 }

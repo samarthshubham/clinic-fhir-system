@@ -30,6 +30,14 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    path: 'schedule',
+    canActivate: [authGuard, roleGuard('ADMIN', 'CLINICIAN', 'FRONT_DESK')],
+    loadComponent: () =>
+      import('./features/schedule/schedule.component').then(
+        (m) => m.ScheduleComponent,
+      ),
+  },
+  {
     path: 'inbox',
     canActivate: [authGuard, roleGuard('ADMIN', 'CLINICIAN')],
     loadComponent: () =>

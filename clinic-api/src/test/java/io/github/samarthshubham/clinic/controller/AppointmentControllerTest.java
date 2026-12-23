@@ -10,13 +10,18 @@ import io.github.samarthshubham.clinic.config.SecurityConfig;
 import io.github.samarthshubham.clinic.dto.AppointmentRequest;
 import io.github.samarthshubham.clinic.dto.AppointmentResponse;
 import io.github.samarthshubham.clinic.dto.PageResponse;
+import io.github.samarthshubham.clinic.dto.ScheduledAppointment;
+import io.github.samarthshubham.clinic.exception.StatusTransitionException;
 import io.github.samarthshubham.clinic.security.Role;
 import io.github.samarthshubham.clinic.service.AppointmentService;
 import io.github.samarthshubham.clinic.support.WithRole;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -110,6 +115,86 @@ class AppointmentControllerTest {
   @Test
   void listWithoutPatientIdReturnsBadRequest() {
     assertThat(mvc.get().uri("/api/appointments")).hasStatus(HttpStatus.BAD_REQUEST);
+    verifyNoInteractions(appointmentService);
+  }
+
+  @Test
+  void rangeReturnsScheduledAppointments() {
+    when(appointmentService.getSchedule(LocalDate.of(2024, 6, 1), LocalDate.of(2024, 6, 5), "pr1"))
+        .thenReturn(
+            new PageResponse<>(
+                List.of(
+                    new ScheduledAppointment(
+                        "a1",
+                        "p1",
+                        "pr1",
+                        FOLLOW_UP.start(),
+                        FOLLOW_UP.end(),
+                        "Follow-up",
+                        "booked",
+                        "Priya Nair",
+                        "PX-10000001",
+                        "active")),
+                1));
+
+    assertThat(mvc.get().uri("/api/appointments?from=2024-06-01&to=2024-06-05&practitionerId=pr1"))
+        .hasStatusOk()
+        .bodyJson()
+        .extractingPath("$.items[0].patientName")
+        .isEqualTo("Priya Nair");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/api/appointments?from=2024-06-01",
+        "/api/appointments?to=2024-06-01",
+        "/api/appointments?from=june&to=2024-06-01",
+        "/api/appointments?from=2024-06-01&to=2024-06-01&practitionerId=a,b"
+      })
+  void incompleteOrMalformedRangeReturnsBadRequest(String uri) {
+    assertThat(mvc.get().uri(uri)).hasStatus(HttpStatus.BAD_REQUEST);
+    verifyNoInteractions(appointmentService);
+  }
+
+  @Test
+  void statusChangeReturnsTheAppointment() {
+    when(appointmentService.changeStatus("a1", "arrived")).thenReturn(FOLLOW_UP);
+
+    assertThat(
+            mvc.post()
+                .uri("/api/appointments/a1/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"arrived\"}"))
+        .hasStatusOk()
+        .bodyJson()
+        .isStrictlyEqualTo(FOLLOW_UP_JSON);
+  }
+
+  @Test
+  void disallowedStatusChangeReturnsUnprocessableEntity() {
+    when(appointmentService.changeStatus("a1", "booked"))
+        .thenThrow(new StatusTransitionException("fulfilled", "booked"));
+
+    assertThat(
+            mvc.post()
+                .uri("/api/appointments/a1/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"booked\"}"))
+        .hasStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+        .bodyJson()
+        .extractingPath("$.message")
+        .isEqualTo("An appointment can't move from 'fulfilled' to 'booked'");
+  }
+
+  @Test
+  void statusChangeWithoutStatusReturnsBadRequest() {
+    assertThat(
+            mvc.post()
+                .uri("/api/appointments/a1/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .hasStatus(HttpStatus.BAD_REQUEST);
     verifyNoInteractions(appointmentService);
   }
 }

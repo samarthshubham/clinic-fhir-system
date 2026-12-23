@@ -521,6 +521,8 @@ Every other `/api/**` endpoint needs `Authorization: Bearer <accessToken>` (exce
 | `GET` | `/api/medications?patientId={id}` | List medications |
 | `POST` | `/api/appointments` | Schedule appointment; calls CRD `appointment-book` (fails open) |
 | `GET` | `/api/appointments?patientId={id}` | List appointments |
+| `GET` | `/api/appointments?from=&to=&practitionerId=` | Schedule across patients with name, MRN and coverage status (`appointment:read`, no patient access) |
+| `POST` | `/api/appointments/{id}/status` | booked → arrived, noshow or cancelled; arrived → fulfilled; else 422 (`appointment:write`) |
 | `POST` | `/api/service-requests` | Place lab/imaging order; calls CRD `order-sign` and returns `coverage` + `cards[]` (fails open) |
 | `GET` | `/api/service-requests/{id}` | Get order |
 | `GET` | `/api/service-requests?patientId={id}&status=active` | List orders (optional status filter) |
@@ -697,7 +699,7 @@ color: #334155;
 - Will be replaced by `$cp-space-*` tokens when `libs/design-system` is created
 
 ### Status
-- **clinician-app**: login, patient roster, 3-panel patient dashboard (snapshot, timeline, care panel with trend charts), alerts Inbox.
+- **clinician-app**: login, schedule, patient roster, 3-panel patient dashboard (snapshot, timeline, care panel with trend charts), alerts Inbox.
 - **patient-app**: login, home, vitals with charts and recording, messages (static), profile.
 - **payer-app**: login (`reviewer` / `payeradmin`, dev only), top bar shell, prior authorization review queue, member search and detail (coverage, plan, prior auth history); Directory searches published Plan-Net providers, and Metrics shows prior authorization outcomes and median decision time.
 - **libs/design-system, libs/ui, libs/shared**: Defined in `docs/08-design-system.md` but not yet created; each app keeps its own `styles.scss` tokens.
