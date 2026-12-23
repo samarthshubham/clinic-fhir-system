@@ -189,6 +189,29 @@ describe('PatientRosterComponent', () => {
     expect(rowNames(fixture).length).toBe(3);
   });
 
+  it('should show the last encounter date or a dash and sort by it', async () => {
+    const fixture = await loaded();
+    const el: HTMLElement = fixture.nativeElement;
+    const column = () =>
+      Array.from(el.querySelectorAll('tr[mat-row]')).map((row) =>
+        row.querySelectorAll('td')[3].textContent?.trim(),
+      );
+    expect(column()).toEqual(['—', '—', '01 May 2024']);
+
+    const header = Array.from(el.querySelectorAll('th')).find((th) =>
+      th.textContent?.includes('Last Encounter'),
+    ) as HTMLElement;
+    header.click();
+    await settle(fixture);
+
+    expect(rowNames(fixture)[2]).toBe('John Smith');
+
+    header.click();
+    await settle(fixture);
+
+    expect(rowNames(fixture)[0]).toBe('John Smith');
+  });
+
   it('should filter by name case-insensitively', async () => {
     const fixture = await loaded();
 

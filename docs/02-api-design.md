@@ -130,11 +130,13 @@ Request-body validation (`@Valid`) runs before the permission check, so an inval
 ```json
 {
   "items": [
-    { "id": "123", "firstName": "John", "lastName": "Doe", "dateOfBirth": "1990-05-15", "gender": "male", "phone": "9876543210", "email": "john.doe@email.com", "active": null, "mrn": "PX-00012345" }
+    { "id": "123", "firstName": "John", "lastName": "Doe", "dateOfBirth": "1990-05-15", "gender": "male", "phone": "9876543210", "email": "john.doe@email.com", "active": null, "mrn": "PX-00012345", "lastEncounterDate": "2026-04-28" }
   ],
   "total": 1
 }
 ```
+
+`lastEncounterDate` is the latest `Encounter.period.start` date of each listed patient, or `null` when there is none. It is filled by one Encounter search for the whole page, and only for callers with `clinical:read`; for others, such as front desk, it is `null`. `POST /api/patients` and `GET /api/patients/{id}` return it as `null`.
 
 ---
 
@@ -410,10 +412,11 @@ The POST returns HTTP 200 with the tracked result. A repeated POST for the same 
 
 ```json
 { "orderId": "sr-02", "status": "APPROVED", "authorizationNumber": "PA-1234",
-  "denialReasonCode": null, "denialReason": null, "decisionDueAt": null }
+  "denialReasonCode": null, "denialReason": null, "decisionDueAt": null,
+  "payerName": "Praxis Health Plan" }
 ```
 
-The status values are `SUBMITTED`, `PENDED`, `DOCUMENTS_REQUESTED`, `APPROVED`, `DENIED`, `NOT_REQUIRED`, and `MIXED`. The authorization number and denial fields are nullable. `decisionDueAt` is the UTC time the payer's decision is due while the request awaits one (`SUBMITTED`, `PENDED`, `DOCUMENTS_REQUESTED`), otherwise null: 72 hours after the submitted Claim's `created` time for an expedited (`stat`) request and 7 calendar days for a standard one. An unknown order returns 404. Invalid billing or a missing submission prerequisite returns 400. An unconfirmed payer response returns 503.
+The status values are `SUBMITTED`, `PENDED`, `DOCUMENTS_REQUESTED`, `APPROVED`, `DENIED`, `NOT_REQUIRED`, and `MIXED`. The authorization number and denial fields are nullable. `payerName` is the name of the insurer on the submitted request, or null when the stored request has none. `decisionDueAt` is the UTC time the payer's decision is due while the request awaits one (`SUBMITTED`, `PENDED`, `DOCUMENTS_REQUESTED`), otherwise null: 72 hours after the submitted Claim's `created` time for an expedited (`stat`) request and 7 calendar days for a standard one. An unknown order returns 404. Invalid billing or a missing submission prerequisite returns 400. An unconfirmed payer response returns 503.
 
 ---
 
@@ -485,10 +488,12 @@ Takes the same body as `POST` and replaces the stored coverage (payer found or c
 
 ### POST /api/goals
 ```json
-{ "patientId": "123", "description": "Reduce systolic BP below 130", "status": "active", "targetMeasureCode": "8480-6", "targetMeasureDisplay": "Systolic blood pressure", "targetValue": 130.0, "targetUnit": "mm[Hg]", "targetDate": "2026-07-01" }
+{ "patientId": "123", "description": "Reduce systolic BP below 130", "status": "active", "targetMeasureCode": "8480-6", "targetMeasureDisplay": "Systolic blood pressure", "targetValue": 130.0, "targetUnit": "mm[Hg]", "targetDate": "2026-07-01", "targetComparator": "<=" }
 ```
 
 **Response `201 Created` — `GoalResponse`:** the same fields plus `id`. The target fields are `null` for goals without a measurable target. The list returns `PageResponse<GoalResponse>`.
+
+`targetComparator` is optional and is one of `<`, `<=`, `>=`, `>`; any other value is a 400. It says how a reading is compared with `targetValue`. Without it a goal is on track when the latest reading is at or below the target. For `>=` and `>`, `percentToGoal` is the reading over the target, capped at 100; otherwise it is the target over the reading. On the dashboard, a care plan goal carries `targetComparator` only when one is stored.
 
 ---
 

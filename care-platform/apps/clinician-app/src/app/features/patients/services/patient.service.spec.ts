@@ -64,6 +64,15 @@ describe('PatientService', () => {
       ]);
     });
 
+    it('should map the last encounter date', () => {
+      const [item] = load({
+        items: [patient({ lastEncounterDate: '2026-11-20' })],
+        total: 1,
+      });
+
+      expect(item.lastEncounter).toBe('2026-11-20');
+    });
+
     it('should mark inactive patients', () => {
       const [item] = load({ items: [patient({ active: false })], total: 1 });
 

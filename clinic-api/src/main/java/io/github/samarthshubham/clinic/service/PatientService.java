@@ -2,17 +2,23 @@ package io.github.samarthshubham.clinic.service;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.DateClientParam;
+import ca.uhn.fhir.rest.gclient.ReferenceClientParam;
 import ca.uhn.fhir.rest.gclient.StringClientParam;
 import ca.uhn.fhir.rest.gclient.TokenClientParam;
 import io.github.samarthshubham.clinic.dto.PageResponse;
 import io.github.samarthshubham.clinic.dto.PatientRequest;
 import io.github.samarthshubham.clinic.dto.PatientResponse;
 import io.github.samarthshubham.clinic.exception.ResourceNotFoundException;
+import io.github.samarthshubham.clinic.mapper.EncounterMapper;
 import io.github.samarthshubham.clinic.mapper.PageMapper;
 import io.github.samarthshubham.clinic.mapper.PatientMapper;
 import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +27,7 @@ public class PatientService {
 
   private static final SecureRandom MRN_RANDOM = new SecureRandom();
   private static final int MRN_ATTEMPTS = 5;
+  private static final int ENCOUNTER_PAGE_SIZE = 200;
 
   private final IGenericClient fhirClient;
   private final PatientMapper patientMapper;
@@ -86,7 +93,8 @@ public class PatientService {
     }
   }
 
-  public PageResponse<PatientResponse> searchPatients(String name, LocalDate dob) {
+  public PageResponse<PatientResponse> searchPatients(
+      String name, LocalDate dob, boolean includeLastEncounter) {
     var query = fhirClient.search().forResource(Patient.class).returnBundle(Bundle.class);
     if (name != null && !name.isBlank()) {
       query = query.where(new StringClientParam("name").matches().value(name));
@@ -94,6 +102,54 @@ public class PatientService {
     if (dob != null) {
       query = query.where(new DateClientParam("birthdate").exactly().day(dob.toString()));
     }
-    return PageMapper.toPage(query.execute(), Patient.class, patientMapper::toResponse);
+    Bundle patients = query.execute();
+    Map<String, LocalDate> lastEncounters =
+        includeLastEncounter ? lastEncounterDates(patients) : Map.of();
+    return PageMapper.toPage(
+        patients,
+        Patient.class,
+        patient ->
+            patientMapper.toResponse(
+                patient, lastEncounters.get(patient.getIdElement().getIdPart())));
+  }
+
+  private Map<String, LocalDate> lastEncounterDates(Bundle patients) {
+    List<String> ids =
+        patients.getEntry().stream()
+            .map(Bundle.BundleEntryComponent::getResource)
+            .filter(Patient.class::isInstance)
+            .map(patient -> patient.getIdElement().getIdPart())
+            .toList();
+    Map<String, LocalDate> dates = new HashMap<>();
+    if (ids.isEmpty()) {
+      return dates;
+    }
+    Bundle page =
+        fhirClient
+            .search()
+            .forResource(Encounter.class)
+            .where(
+                new ReferenceClientParam("subject")
+                    .hasAnyOfIds(ids.stream().map(id -> "Patient/" + id).toList()))
+            .sort()
+            .descending("date")
+            .elementsSubset("subject", "period")
+            .count(ENCOUNTER_PAGE_SIZE)
+            .returnBundle(Bundle.class)
+            .execute();
+    while (true) {
+      for (var entry : page.getEntry()) {
+        if (entry.getResource() instanceof Encounter encounter) {
+          LocalDate start = EncounterMapper.startDate(encounter);
+          if (start != null) {
+            dates.putIfAbsent(EncounterMapper.subjectPatientId(encounter), start);
+          }
+        }
+      }
+      if (dates.size() == ids.size() || page.getLink(Bundle.LINK_NEXT) == null) {
+        return dates;
+      }
+      page = fhirClient.loadPage().next(page).execute();
+    }
   }
 }

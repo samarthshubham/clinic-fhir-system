@@ -121,6 +121,7 @@ class PatientMapperTest {
                 "+1-555-0100",
                 "p@x.org",
                 false,
+                null,
                 null));
   }
 
@@ -130,7 +131,7 @@ class PatientMapperTest {
     patient.setId("p1");
 
     assertThat(mapper.toResponse(patient))
-        .isEqualTo(new PatientResponse("p1", null, null, null, null, null, null, null, null));
+        .isEqualTo(new PatientResponse("p1", null, null, null, null, null, null, null, null, null));
   }
 
   @Test

@@ -213,7 +213,8 @@ public class PasDecisionService {
             null,
             null,
             null,
-            response.decisionDueAt());
+            response.decisionDueAt(),
+            response.payerName());
       }
     }
     return response;
@@ -441,7 +442,24 @@ public class PasDecisionService {
           status == Status.SUBMITTED || status == Status.PENDED
               ? decisionDueAt().atOffset(ZoneOffset.UTC)
               : null;
-      return new PriorAuthResponse(orderId, status, auth, reasonCode, reasonText, dueAt);
+      return new PriorAuthResponse(
+          orderId, status, auth, reasonCode, reasonText, dueAt, payerName());
+    }
+
+    private String payerName() {
+      var insurer = PasInquiryRequest.claim(inquiry).getInsurer();
+      return inquiry.getEntry().stream()
+          .filter(
+              part ->
+                  PasInquiryRequest.matches(
+                      new org.hl7.fhir.r4.model.Reference(part.getFullUrl()), insurer))
+          .map(Bundle.BundleEntryComponent::getResource)
+          .filter(Organization.class::isInstance)
+          .map(Organization.class::cast)
+          .map(Organization::getName)
+          .filter(Objects::nonNull)
+          .findFirst()
+          .orElse(null);
     }
 
     private Status status(List<String> codes) {

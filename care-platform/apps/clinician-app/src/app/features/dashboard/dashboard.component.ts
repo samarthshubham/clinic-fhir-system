@@ -7,6 +7,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -40,6 +41,10 @@ import {
   extractPatientHeader,
   toPendingOrder,
 } from './dashboard.model';
+import { DatePipe } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { OverduePriorAuth } from './prior-auth.service';
 import { CpPatientHeaderComponent } from './components/cp-patient-header/cp-patient-header.component';
 import { CpPatientHeaderSkeletonComponent } from './components/cp-patient-header-skeleton/cp-patient-header-skeleton.component';
 import { CpPanelErrorComponent } from './components/cp-panel-error/cp-panel-error.component';
@@ -64,6 +69,9 @@ type AsyncState<T> = T | null | 'error';
     CpTimelineSkeletonComponent,
     CpCarePanelComponent,
     CpCareSkeletonComponent,
+    DatePipe,
+    MatButtonModule,
+    MatIconModule,
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
@@ -76,6 +84,7 @@ export class DashboardComponent implements AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly canOrder = this.orderDialog.canOrder();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly patientId$ = this.route.paramMap.pipe(
     map((p) => p.get('id') ?? ''),
@@ -84,6 +93,11 @@ export class DashboardComponent implements AfterViewInit {
   );
 
   readonly patientId = toSignal(this.patientId$, { initialValue: '' });
+
+  readonly overdue = linkedSignal<string, OverduePriorAuth | null>({
+    source: this.patientId,
+    computation: () => null,
+  });
 
   private readonly reload$ = new Subject<void>();
   private readonly loadMoreTimeline$ = new Subject<void>();
@@ -308,6 +322,14 @@ export class DashboardComponent implements AfterViewInit {
       .open(this.patientId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((order) => this.onOrderPlaced(order));
+  }
+
+  viewOrder(orderId: string): void {
+    const row = this.host.nativeElement.querySelector<HTMLElement>(
+      `[id="order-${orderId}"]`,
+    );
+    row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row?.focus({ preventScroll: true });
   }
 
   onLoadMore(): void {

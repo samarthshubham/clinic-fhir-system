@@ -175,6 +175,46 @@ describe('DashboardComponent', () => {
     expect(el.querySelector('cp-care-skeleton')).not.toBeNull();
   });
 
+  it('should show an overdue decision banner that leads to the order', async () => {
+    const fixture = await render();
+    dashboardCalls[0].response.next(dashboard);
+    await fixture.whenStable();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.dashboard__overdue')).toBeNull();
+
+    fixture.componentInstance.overdue.set({
+      orderId: 'o1',
+      orderName: 'CBC',
+      decisionDueAt: '2026-12-09T14:36:00',
+    });
+    await fixture.whenStable();
+    const row = el.querySelector('#order-o1') as HTMLElement;
+    row.scrollIntoView = vi.fn();
+
+    expect(
+      el.querySelector('.dashboard__overdue-text')?.textContent?.trim(),
+    ).toBe('Prior authorization decision overdue: CBC, due 9 Dec, 2:36 pm');
+    (
+      el.querySelector('.dashboard__overdue button') as HTMLButtonElement
+    ).click();
+    expect(row.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(row);
+  });
+
+  it('should drop the overdue banner when the patient changes', async () => {
+    const fixture = await render();
+    fixture.componentInstance.overdue.set({
+      orderId: 'o1',
+      orderName: 'CBC',
+      decisionDueAt: '2026-12-09T14:36:00',
+    });
+
+    params.next(convertToParamMap({ id: 'p2' }));
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.overdue()).toBeNull();
+  });
+
   it('should render patient panels once the dashboard loads', async () => {
     const fixture = await render();
     const c = fixture.componentInstance;

@@ -93,11 +93,14 @@ export interface GoalProgress {
   baselineValue: number | null;
 }
 
+export type TargetComparator = '<' | '<=' | '>=' | '>';
+
 export interface GoalSummary {
   id: string;
   description: string | null;
   status: string | null;
   targetValue: number | null;
+  targetComparator?: TargetComparator;
   targetDate: string | null;
   progress?: GoalProgress;
 }

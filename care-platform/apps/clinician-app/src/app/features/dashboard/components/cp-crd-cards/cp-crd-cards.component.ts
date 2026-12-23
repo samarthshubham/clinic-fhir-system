@@ -33,6 +33,7 @@ export class CpCrdCardsComponent {
   readonly coverage = input<CoverageInformation | null | undefined>(null);
   readonly cards = input<CrdCard[] | null | undefined>(null);
   readonly compact = input(false);
+  readonly showBadge = input(true);
 
   protected readonly badge = computed(() => coverageBadge(this.coverage()));
 

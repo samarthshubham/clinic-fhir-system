@@ -217,7 +217,13 @@ class PasDecisionServiceTest {
     fhir.givenSearchResult(Bundle.class, searchPage(tracked));
     var expected =
         new PriorAuthResponse(
-            "0001", Status.PENDED, null, null, null, STANDARD_DUE.atOffset(ZoneOffset.UTC));
+            "0001",
+            Status.PENDED,
+            null,
+            null,
+            null,
+            STANDARD_DUE.atOffset(ZoneOffset.UTC),
+            "Praxis Health Plan");
     assertThat(service.listByPatient("gerald-horton")).containsExactly(expected);
     fhir.givenSearchResult(Bundle.class, searchPage(tracked));
     assertThat(service.listByPatient("other-patient")).isEmpty();

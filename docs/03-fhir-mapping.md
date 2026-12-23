@@ -109,6 +109,22 @@ A saved response is found again by searching `QuestionnaireResponse?subject=Pati
 
 ---
 
+## Goal → FHIR Goal
+
+| Request field | FHIR path |
+|---|---|
+| `patientId` | `Goal.subject` |
+| `description` | `Goal.description.text` |
+| `status` | `Goal.lifecycleStatus` |
+| `targetMeasureCode` / `targetMeasureDisplay` | `Goal.target[0].measure.coding[0]` (LOINC) |
+| `targetValue` / `targetUnit` | `Goal.target[0].detailQuantity.value` / `.unit`, `.code` (UCUM) |
+| `targetComparator` *(optional: `<`, `<=`, `>=`, `>`)* | `Goal.target[0].detailQuantity.comparator` |
+| `targetDate` | `Goal.target[0].dueDate` |
+
+A target is stored only when both `targetMeasureCode` and `targetValue` are given (FHIR `gol-1`: a target detail needs a measure), so the other target fields are dropped without them.
+
+---
+
 ## Insurance → FHIR Coverage and payer Organization
 
 | Request Field | FHIR Path |

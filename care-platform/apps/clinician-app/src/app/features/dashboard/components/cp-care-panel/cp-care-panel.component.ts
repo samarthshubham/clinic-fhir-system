@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import {
+  outputFromObservable,
   takeUntilDestroyed,
   toObservable,
   toSignal,
@@ -46,10 +47,14 @@ import { CpCrdCardsComponent } from '@features/dashboard/components/cp-crd-cards
 import { OrderDialogLauncher } from '@features/dashboard/order-dialog-launcher.service';
 import { CpPriorAuthDialogComponent } from '@features/dashboard/components/cp-prior-auth-dialog/cp-prior-auth-dialog.component';
 import {
-  PRIOR_AUTH_STATUS_LABEL,
+  OverduePriorAuth,
   PriorAuthResponse,
   PriorAuthService,
+  TrackedPriorAuth,
 } from '@features/dashboard/prior-auth.service';
+import { coverageBadge } from '@features/dashboard/crd-coverage';
+import { priorAuthChip } from '@features/dashboard/prior-auth-chip';
+import { CpPriorAuthRequestDialogComponent } from '@features/dashboard/components/cp-prior-auth-request-dialog/cp-prior-auth-request-dialog.component';
 
 type AsyncState<T> = T | null | 'error';
 
@@ -99,7 +104,6 @@ export class CpCarePanelComponent {
 
   protected readonly canOrder = computed(() => this.orderDialog.canOrder());
 
-  protected readonly priorAuthLabels = PRIOR_AUTH_STATUS_LABEL;
   protected readonly priorAuthByOrder = toSignal(
     toObservable(this.patientId).pipe(
       distinctUntilChanged(),
@@ -194,6 +198,54 @@ export class CpCarePanelComponent {
       return (rank[a.priority] ?? 4) - (rank[b.priority] ?? 4);
     }),
   );
+
+  protected readonly orderRows = computed(() => {
+    const statuses = this.priorAuthByOrder();
+    return this.sortedPending().map((order) => {
+      const auth =
+        statuses && statuses !== 'error' ? statuses.get(order.id) : undefined;
+      return {
+        order,
+        orderName: order.code ?? 'Unnamed order',
+        auth,
+        chip: auth ? priorAuthChip(auth) : coverageBadge(order.coverage),
+      };
+    });
+  });
+
+  protected readonly hasTrackedOrder = computed(() =>
+    this.orderRows().some((row) => row.auth),
+  );
+
+  private readonly earliestOverdue = computed<OverduePriorAuth | null>(() => {
+    const overdue = this.orderRows()
+      .flatMap(({ order, orderName, auth }) =>
+        auth?.overdue && auth.decisionDueAt
+          ? [
+              {
+                orderId: order.id,
+                orderName,
+                decisionDueAt: auth.decisionDueAt,
+              },
+            ]
+          : [],
+      )
+      .sort(
+        (a, b) => Date.parse(a.decisionDueAt) - Date.parse(b.decisionDueAt),
+      );
+    return overdue[0] ?? null;
+  });
+
+  readonly overdueChange = outputFromObservable(
+    toObservable(this.earliestOverdue),
+  );
+
+  viewRequest(orderName: string, auth: TrackedPriorAuth): void {
+    this.dialog.open(CpPriorAuthRequestDialogComponent, {
+      data: { orderName, auth },
+      width: '480px',
+    });
+  }
 
   getCategoryIcon(cat: string | null): string {
     return CATEGORY_ICONS[cat?.toLowerCase() ?? ''] ?? 'checklist';
