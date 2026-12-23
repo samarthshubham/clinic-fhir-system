@@ -13,7 +13,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+import compare
+
 ROOT = Path(__file__).resolve().parents[2]
+KNOWN_FAILURES = ROOT / "infra/inferno/known-failures.json"
 API = "http://127.0.0.1:4567/api"
 LOCAL_PAYER = "http://127.0.0.1:9095"
 PAYER = "https://payer-tls"
@@ -405,18 +408,12 @@ def run_case(suite, group, inputs, deadline, sessions, session_key=None):
         }
         for row in results
     ]
-    tests = [row for row in cases if "test_id" in row]
-    failed = any(
-        row["result"] in {"fail", "error", "cancel", "running", "wait"}
-        or (row["result"] == "skip" and not row.get("optional", False))
-        for row in tests
-    )
     return {
+        "run": compare.run_name(group, inputs),
         "group": group,
         "session_id": session["id"],
         "run_id": run["id"],
         "status": run["status"],
-        "passed": run["status"] == "done" and any(row["result"] == "pass" for row in tests) and not failed,
         "results": cases,
     }
 
@@ -440,6 +437,7 @@ def main():
     if args.timeout < 1:
         parser.error("--timeout must be positive")
     args.output.mkdir(parents=True, exist_ok=True)
+    known = compare.load_known_failures(KNOWN_FAILURES, SUITES)
     passed = True
     for kit in args.kits or SUITES:
         suite = SUITES[kit]
@@ -452,14 +450,16 @@ def main():
                 try:
                     records.append(run_case(suite, group, inputs, args.timeout, sessions, *session_key))
                 except (OSError, LookupError, RuntimeError, ValueError) as error:
-                    records.append({"group": group, "status": type(error).__name__, "passed": False})
+                    name = compare.run_name(group, inputs)
+                    records.append({"run": name, "group": group, "status": type(error).__name__})
         except (OSError, LookupError, RuntimeError, ValueError) as error:
-            records.append({"status": type(error).__name__, "passed": False})
-        ok = bool(records) and all(record["passed"] for record in records)
+            records.append({"run": "kit", "status": type(error).__name__})
+        comparison = compare.compare(records, known.get(kit, []))
+        ok = compare.passed(comparison)
         passed &= ok
-        report = {"suite": suite, "passed": ok, "runs": records}
+        report = {"suite": suite, "passed": ok, **comparison, "runs": records}
         (args.output / f"{kit}.json").write_text(json.dumps(report, indent=2) + "\n")
-        print(f"{kit}: {'passed' if ok else 'failed or incomplete'}", flush=True)
+        print(compare.summary(kit, comparison), flush=True)
     return 0 if passed else 1
 
 

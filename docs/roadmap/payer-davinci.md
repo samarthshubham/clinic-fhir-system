@@ -1143,6 +1143,24 @@ Labels: `payer` `davinci` · Size: S
   - [ ] Three cold-start runs
   - [ ] Runbook update
 
+#### E9-S23 · Fail the nightly conformance run only on new Inferno failures
+Labels: `payer` `davinci` · Size: S
+- **AC**
+  - [ ] A committed list names each known Inferno failure by kit and full test ID, with a reason and a link to its issue or its row in Known conformance gaps in `docs/16-payer-test-strategy.md`
+  - [ ] The run passes when every failure is on the list, and fails when a test that is not on the list fails or errors
+  - [ ] The run also fails when a listed test passes or no longer runs, so the list cannot go stale
+  - [ ] An incomplete, empty or timed-out kit still fails the run; entries match exact test IDs only, with no wildcards and no kit-level or group-level entries
+  - [ ] The run output and the uploaded reports show new, known and fixed failures separately for each kit
+  - [ ] The Da Vinci conformance workflow is green on `main` with the list in place
+- **Tests:** tests of the comparison for a known failure, a new failure, a fixed failure, a missing test, an error result and an incomplete kit; one full six-kit conformance run
+- **Data:** the known failure list, taken from a full six-kit run on the then-current `main`
+- **Refs:** NFR-CONF-2; [Inferno runbook](https://github.com/samarthshubham/clinic-fhir-system/blob/main/infra/inferno/README.md); E9-S22 first, so that the PAS result is stable
+- **Tasks**
+  - [ ] Known failure list with reasons and links
+  - [ ] Comparison and output in the runner
+  - [ ] Tests
+  - [ ] Runbook and docs/16 update
+
 #### E9-S24 · Run the adaptive DTR form in the nightly Inferno suite
 Labels: `payer` `davinci` · Size: S
 - **AC**
@@ -1412,5 +1430,5 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S21 #249, S22 #253, S24 #256 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S21 #249, S22 #253, S23 #254, S24 #256 |
 | E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |

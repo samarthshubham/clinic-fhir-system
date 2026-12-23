@@ -8,7 +8,7 @@ import { NgClass } from '@angular/common';
 import { DataPoint } from '@shared/models/patient-app.models';
 import { CpMiniSparkComponent } from '@shared/components/cp-mini-spark/cp-mini-spark.component';
 
-export type VitalStatus = 'ok' | 'elevated' | 'warn';
+export type VitalStatus = 'ok' | 'elevated' | 'warn' | 'low';
 
 @Component({
   selector: 'cp-vital-snapshot-card',
@@ -30,6 +30,8 @@ export class CpVitalSnapshotCardComponent {
     switch (this.status()) {
       case 'warn':
         return { cls: 'pa-pill-warn', text: 'High' };
+      case 'low':
+        return { cls: 'pa-pill-warn', text: 'Low' };
       case 'elevated':
         return { cls: 'pa-pill-info', text: 'Elevated' };
       default:
@@ -37,5 +39,5 @@ export class CpVitalSnapshotCardComponent {
     }
   });
 
-  readonly isFlagged = computed(() => this.status() === 'warn');
+  readonly isFlagged = computed(() => ['warn', 'low'].includes(this.status()));
 }

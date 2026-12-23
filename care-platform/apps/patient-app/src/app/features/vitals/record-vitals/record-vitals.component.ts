@@ -13,6 +13,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { PatientAppService } from '@shared/services/patient-app.service';
 import { PatientSelectService } from '@shared/services/patient-select.service';
 import { PostVitalsRequest } from '@shared/models/patient-app.models';
+import { DEFAULT_SPO2_MIN, spo2Min } from '@shared/utils/spo2-min';
+import { catchError, map, of } from 'rxjs';
 
 @Component({
   selector: 'cp-record-vitals',
@@ -63,7 +65,15 @@ export class RecordVitalsComponent {
     () => this.step() !== 0 || this.bpStatus() === 'VALID',
   );
 
-  readonly spo2Low = computed(() => this.spo2() < 94);
+  readonly spo2Min = toSignal(
+    this.svc.getTrends(this.patientId, 'spo2', '7d').pipe(
+      map(spo2Min),
+      catchError(() => of(DEFAULT_SPO2_MIN)),
+    ),
+    { initialValue: DEFAULT_SPO2_MIN },
+  );
+
+  readonly spo2Low = computed(() => this.spo2() < this.spo2Min());
 
   readonly progressBars = computed(() =>
     [0, 1, 2, 3].map((i) => ({
