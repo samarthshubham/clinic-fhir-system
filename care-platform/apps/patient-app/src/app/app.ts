@@ -9,14 +9,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { AuthService } from '@care-platform/auth';
+import { AuthService, SkipLinkComponent } from '@care-platform/auth';
 
 @Component({
   selector: 'app-root',
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterModule, MatIconModule],
+  imports: [RouterModule, MatIconModule, SkipLinkComponent],
 })
 export class App {
   private readonly router = inject(Router);

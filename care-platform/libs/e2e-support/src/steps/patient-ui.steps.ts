@@ -99,6 +99,20 @@ Then(
   },
 );
 
+When('the patient opens the vitals page', () => {
+  inPatientApp({}, ({ appUrl }) => {
+    cy.visit(`${appUrl}/vitals`);
+    cy.contains('.pa-header-title', 'Your vitals').should('be.visible');
+  });
+});
+
+Then('the patient is still on the vitals page', () => {
+  inPatientApp({}, () => {
+    cy.location('pathname').should('eq', '/vitals');
+    cy.location('hash').should('eq', '');
+  });
+});
+
 Then('the patient app greets {string}', (firstName: string) => {
   inPatientApp({ firstName }, (expected) => {
     cy.contains('.pa-page-title', expected.firstName, {

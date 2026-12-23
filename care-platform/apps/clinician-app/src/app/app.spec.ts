@@ -55,4 +55,16 @@ describe('App', () => {
 
     expect(el.querySelector('cp-topbar')).toBeNull();
   });
+
+  it('should skip to the page content from its one skip link', async () => {
+    const el = await render(fakeAuth('CLINICIAN'));
+    const links = el.querySelectorAll<HTMLElement>('.cp-skip-link');
+    const click = new MouseEvent('click', { cancelable: true });
+
+    links[0].dispatchEvent(click);
+
+    expect(links.length).toBe(1);
+    expect(click.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(el.querySelector('#main-content'));
+  });
 });
