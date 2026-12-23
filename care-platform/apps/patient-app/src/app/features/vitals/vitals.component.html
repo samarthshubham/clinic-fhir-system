@@ -3,7 +3,7 @@
   <div class="pa-header">
     <div>
       <div class="pa-header-title">Your vitals</div>
-      <div class="pa-header-sub">A friendlier look at your numbers.</div>
+      <div class="pa-header-sub">Last {{ periodDays() }} days</div>
     </div>
     <button
       class="pa-header-action"
@@ -37,7 +37,7 @@
 
     @if (isLoading()) {
       <div class="pa-vitals-charts">
-        @for (_ of [1, 2, 3]; track $index) {
+        @for (_ of [1, 2, 3, 4]; track $index) {
           <div
             class="pa-shimmer"
             [class.span-2]="$index === 0"
@@ -116,7 +116,7 @@
                 <span class="label-dot" style="background: #0891b2"></span>
                 Oxygen
               </h3>
-              <div class="pa-chart-sub">Aim for 95% or higher</div>
+              <div class="pa-chart-sub">Aim for {{ spo2Min() }}% or higher</div>
             </div>
             @if (latestVitals()?.spo2Percent?.value) {
               <div class="pa-chart-latest">
@@ -131,9 +131,9 @@
           <cp-line-chart
             [data]="spo2Series()"
             color="#0891b2"
-            [yMin]="92"
+            [yMin]="spo2YMin()"
             [yMax]="100"
-            [dangerBelow]="94"
+            [dangerBelow]="spo2Min()"
             unitLabel="%"
           />
           <div class="pa-chart-legend">
@@ -151,7 +151,7 @@
                   );
                 "
               ></span>
-              Below 94%
+              Below {{ spo2Min() }}%
             </span>
           </div>
           <details class="pa-explainer">
@@ -175,10 +175,38 @@
             </summary>
             <div class="pa-explainer-body">
               Oxygen saturation tells you how much oxygen your blood is
-              carrying. Healthy is 95% or higher. If yours drops below 94% and
-              you feel short of breath, let your care team know.
+              carrying. Healthy is {{ spo2Min() }}% or higher. If yours drops
+              below {{ spo2Min() }}% and you feel short of breath, let your care
+              team know.
             </div>
           </details>
+        </div>
+
+        <!-- Heart rate card -->
+        <div class="pa-card pa-chart-card" style="min-width: 0">
+          <div class="pa-chart-head">
+            <div class="pa-chart-titles">
+              <h3>
+                <span class="label-dot" style="background: #e11d48"></span>
+                Heart rate
+              </h3>
+              <div class="pa-chart-sub">Resting, usually 60 to 100</div>
+            </div>
+            @if (latestVitals()?.heartRate?.value) {
+              <div class="pa-chart-latest">
+                <span class="v">{{ latestVitals()!.heartRate!.value }}</span>
+                <span class="u">bpm</span>
+                <div class="d">
+                  {{ relativeDate(latestVitals()?.heartRate?.date) }}
+                </div>
+              </div>
+            }
+          </div>
+          <cp-line-chart
+            [data]="heartRateSeries()"
+            color="#e11d48"
+            unitLabel="bpm"
+          />
         </div>
 
         <!-- Weight card -->

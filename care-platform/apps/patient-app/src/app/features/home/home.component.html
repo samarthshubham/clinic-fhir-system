@@ -56,44 +56,72 @@
         <div class="pa-dash-main">
           <!-- Status banner -->
           <div class="pa-status-banner" [class.warn]="overallStatus() !== 'ok'">
-            <div class="pa-status-icon">
-              @if (overallStatus() === 'ok') {
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linejoin="round"
-                  />
-                  <path
-                    d="M19 15l.6 1.4L21 17l-1.4.6L19 19l-.6-1.4L17 17l1.4-.6L19 15z"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              } @else {
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2H4.5L6 16z"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linejoin="round"
-                  />
-                  <path
-                    d="M10 20a2 2 0 0 0 4 0"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                  />
-                </svg>
-              }
-            </div>
+            @if (!pendingAuthorizations().length) {
+              <div class="pa-status-icon">
+                @if (overallStatus() === 'ok') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linejoin="round"
+                    />
+                    <path
+                      d="M19 15l.6 1.4L21 17l-1.4.6L19 19l-.6-1.4L17 17l1.4-.6L19 15z"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                } @else {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2H4.5L6 16z"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linejoin="round"
+                    />
+                    <path
+                      d="M10 20a2 2 0 0 0 4 0"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                }
+              </div>
+            }
             <div class="pa-status-text">
-              @if (overallStatus() === 'ok') {
-                <strong>All clear.</strong> You're trending well. Keep it up.
-              } @else {
+              @let pending = pendingAuthorizations();
+              @if (overallStatus() !== 'ok') {
                 <strong>Heads up.</strong> Your care team has been notified.
+              } @else if (pending.length) {
+                <strong>Your vitals look good.</strong>
+              } @else {
+                <strong>All clear.</strong> You're trending well. Keep it up.
+              }
+              @if (pending.length) {
+                {{ pending.length }}
+                {{ pending.length === 1 ? 'thing' : 'things' }} in progress:
+                <ul class="pa-pending">
+                  @for (authorization of pending; track authorization.id) {
+                    <li>
+                      <a class="pa-pending-row" routerLink="/insurance">
+                        <mat-icon aria-hidden="true">schedule</mat-icon>
+                        <span class="pa-pending-body">
+                          <span class="pa-pending-title">{{
+                            authorization.services.join(', ') ||
+                              'Prior authorization'
+                          }}</span>
+                          <span class="pa-pending-meta"
+                            >Waiting for insurer approval</span
+                          >
+                        </span>
+                        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                      </a>
+                    </li>
+                  }
+                </ul>
               }
             </div>
           </div>
@@ -181,7 +209,7 @@
               [value]="latestVitals()?.heartRate?.value ?? null"
               unit="bpm"
               status="ok"
-              [sparkData]="diastolicSpark()"
+              [sparkData]="heartRateSpark()"
               sparkColor="#e11d48"
               iconColor="#e11d48"
             >

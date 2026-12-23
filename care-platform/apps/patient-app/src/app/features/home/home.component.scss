@@ -60,6 +60,56 @@
   gap: 4px;
 }
 
+.pa-status-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pa-pending {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.pa-pending-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--px-border);
+  border-radius: 12px;
+  background: var(--px-surface);
+  color: inherit;
+  text-decoration: none;
+
+  mat-icon {
+    flex: 0 0 auto;
+    color: var(--px-text-muted);
+  }
+
+  mat-icon:first-child {
+    color: var(--px-warn);
+  }
+}
+
+.pa-pending-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.pa-pending-title {
+  font-weight: 600;
+}
+
+.pa-pending-meta {
+  color: var(--px-text-muted);
+}
+
 .pa-vitals-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

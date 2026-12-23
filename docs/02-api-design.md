@@ -542,9 +542,9 @@ At-a-glance clinical state. Lighter than `/dashboard` — use for panel refreshe
 
 `GET /api/patients/{id}/insurance` requires the patient's own clinic access credential. The response returns `coverage` (nullable), `priorAuthorizations`, and `claims` from the payer's Patient Access API. A patient without a verified payer link receives empty lists and null coverage. The endpoint returns 503 when the payer cannot supply the data.
 
-### GET /api/patients/{id}/trends?type=bp,spo2,weight&period=30d
+### GET /api/patients/{id}/trends?type=bp,spo2,weight,hr&period=30d
 
-Chart-ready vitals series. `type=bp` returns paired `systolic[]` + `diastolic[]`. Periods: `7d`, `30d`, `90d`, `1y`.
+Chart-ready vitals series. `type` takes `bp`, `spo2`, `weight` and `hr` (heart rate, LOINC `8867-4`, unit `/min`); unknown types are ignored. `type=bp` returns paired `systolic[]` + `diastolic[]`. `spo2.referenceRange.min` is `clinical.thresholds.spo2-warn`. Periods: `7d`, `30d`, `90d`, `1y`.
 
 **Response `200 OK`:**
 ```json
@@ -552,7 +552,9 @@ Chart-ready vitals series. `type=bp` returns paired `systolic[]` + `diastolic[]`
   "period": "30d", "from": "2026-04-02", "to": "2026-05-02",
   "series": {
     "bp": { "systolic": [{ "date": "2026-04-14", "value": 138 }], "diastolic": [{ "date": "2026-04-14", "value": 88 }], "referenceRange": { "systolicMax": 140, "diastolicMax": 90 } },
-    "weight": { "values": [{ "date": "2026-04-14", "value": 89.5 }], "unit": "kg" }
+    "weight": { "values": [{ "date": "2026-04-14", "value": 89.5 }], "unit": "kg" },
+    "spo2": { "values": [{ "date": "2026-04-14", "value": 97 }], "unit": "%", "referenceRange": { "min": 95.0 } },
+    "hr": { "values": [{ "date": "2026-04-14", "value": 72 }], "unit": "/min" }
   }
 }
 ```

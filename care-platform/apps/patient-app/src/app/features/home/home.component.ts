@@ -5,11 +5,13 @@ import {
   inject,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { MatIconModule } from '@angular/material/icon';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of, shareReplay, startWith } from 'rxjs';
 import { PatientAppService } from '@shared/services/patient-app.service';
 import { PatientSelectService } from '@shared/services/patient-select.service';
+import { spo2Min } from '@shared/utils/spo2-min';
 import { CpAvatarComponent } from '@shared/components/cp-avatar/cp-avatar.component';
 import {
   CpVitalSnapshotCardComponent,
@@ -26,7 +28,13 @@ import {
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CpAvatarComponent, CpVitalSnapshotCardComponent, DatePipe],
+  imports: [
+    CpAvatarComponent,
+    CpVitalSnapshotCardComponent,
+    DatePipe,
+    RouterLink,
+    MatIconModule,
+  ],
 })
 export class HomeComponent {
   private readonly svc = inject(PatientAppService);
@@ -42,7 +50,7 @@ export class HomeComponent {
   );
 
   private readonly trends$ = this.svc
-    .getTrends(this.patientId, 'bp,spo2,weight', '30d')
+    .getTrends(this.patientId, 'bp,spo2,weight,hr', '30d')
     .pipe(
       catchError(() => of(null)),
       startWith(null),
@@ -55,6 +63,20 @@ export class HomeComponent {
       catchError(() => of([])),
       startWith(null),
     );
+
+  private readonly insurance$ = this.svc.getInsurance(this.patientId).pipe(
+    catchError(() => of(null)),
+    startWith(null),
+  );
+
+  readonly insurance = toSignal(this.insurance$, { initialValue: null });
+
+  readonly pendingAuthorizations = computed(
+    () =>
+      this.insurance()?.priorAuthorizations?.filter(
+        (authorization) => authorization.status === 'pending',
+      ) ?? [],
+  );
 
   readonly dashboard = toSignal(this.dashboard$, { initialValue: null });
   readonly trends = toSignal(this.trends$, { initialValue: null });
@@ -103,8 +125,8 @@ export class HomeComponent {
   });
 
   readonly spo2Status = computed((): VitalStatus => {
-    const v = this.latestVitals()?.spo2Percent?.value ?? 100;
-    return v < 94 ? 'warn' : 'ok';
+    const v = this.latestVitals()?.spo2Percent?.value;
+    return v != null && v < spo2Min(this.trends()) ? 'low' : 'ok';
   });
 
   readonly upcomingAppointment = computed(() => {
@@ -125,8 +147,8 @@ export class HomeComponent {
     (): DataPoint[] => this.trends()?.series?.weight?.values ?? [],
   );
 
-  readonly diastolicSpark = computed(
-    (): DataPoint[] => this.trends()?.series?.bp?.diastolic ?? [],
+  readonly heartRateSpark = computed(
+    (): DataPoint[] => this.trends()?.series?.hr?.values ?? [],
   );
 
   formatApptDate(iso: string): {
