@@ -22,6 +22,12 @@
     <nav class="cp-topbar__nav" aria-label="Main navigation">
       <a
         class="cp-topbar__nav-item"
+        routerLink="/today"
+        routerLinkActive="cp-topbar__nav-item--active"
+        >Today</a
+      >
+      <a
+        class="cp-topbar__nav-item"
         routerLink="/patients"
         routerLinkActive="cp-topbar__nav-item--active"
         [routerLinkActiveOptions]="{ exact: true }"

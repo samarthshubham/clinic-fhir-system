@@ -113,7 +113,7 @@ payer-api/          Payer Spring Boot service (Maven, port 9095), client of the 
   integration-tests/ Postman collections for the seeded payer stack
 
 care-platform/      Angular 21 Nx monorepo
-  apps/clinician-app/   Clinician-facing UI: login, patient roster, 3-panel dashboard, Inbox
+  apps/clinician-app/   Clinician-facing UI: login, Today, patient roster, schedule, orders worklist, 3-panel dashboard, Inbox
   apps/patient-app/     Patient-facing UI: login, home, vitals (charts + recording), messages, profile
   apps/payer-app/       Payer UM reviewer UI: login, top bar shell (Queue, Members search + /members/:id detail, Directory, Metrics); proxies /api → payer-api :9095
   apps/clinician-app-e2e/, apps/patient-app-e2e/, apps/payer-app-e2e/  Cypress + Cucumber e2e suites (@api, @ui, @journey)
@@ -700,7 +700,7 @@ color: #334155;
 - Will be replaced by `$cp-space-*` tokens when `libs/design-system` is created
 
 ### Status
-- **clinician-app**: login, schedule, orders worklist, patient roster, 3-panel patient dashboard (snapshot, timeline, care panel with trend charts), alerts Inbox.
+- **clinician-app**: login, Today (landing page; front desk sees the day's visits only), schedule, orders worklist, patient roster, 3-panel patient dashboard (snapshot, timeline, care panel with trend charts), alerts Inbox.
 - **patient-app**: login, home, vitals with charts and recording, messages (static), profile.
 - **payer-app**: login (`reviewer` / `payeradmin`, dev only), top bar shell, prior authorization review queue, member search and detail (coverage, plan, prior auth history); Directory searches published Plan-Net providers, and Metrics shows prior authorization outcomes and median decision time.
 - **libs/design-system, libs/ui, libs/shared**: Defined in `docs/08-design-system.md` but not yet created; each app keeps its own `styles.scss` tokens.

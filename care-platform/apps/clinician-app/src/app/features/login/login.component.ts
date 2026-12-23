@@ -97,7 +97,7 @@ export class LoginComponent {
   }
 
   private returnUrl(): string {
-    return this.route.snapshot.queryParamMap.get('returnUrl') ?? '/patients';
+    return this.route.snapshot.queryParamMap.get('returnUrl') ?? '/today';
   }
 
   private failure(error: unknown): LoginState {
