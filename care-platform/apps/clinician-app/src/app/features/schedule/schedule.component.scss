@@ -67,7 +67,7 @@
   --mat-button-toggle-height: 48px;
   --mat-button-toggle-background-color: var(--px-surface);
   --mat-button-toggle-selected-state-background-color: var(--px-accent-soft);
-  --mat-button-toggle-selected-state-text-color: var(--px-accent);
+  --mat-button-toggle-selected-state-text-color: var(--px-accent-strong);
 
   mat-button-toggle {
     flex: 1;
@@ -126,7 +126,7 @@
 }
 
 a.schedule__patient {
-  color: var(--px-accent);
+  color: var(--px-accent-strong);
   text-decoration: none;
 }
 
@@ -139,7 +139,7 @@ a.schedule__patient {
 .schedule__chip--accent {
   background: var(--px-accent-soft);
   border-color: var(--px-accent-ring);
-  color: var(--px-accent);
+  color: var(--px-accent-strong);
 }
 
 .schedule__chip--mute {
