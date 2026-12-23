@@ -1220,7 +1220,7 @@ Labels: `payer` `frontend` `backend` · Size: M
   - [ ] Metrics shows the 7d, 30d and 90d periods as pills, four tiles (Approved, Denied, Pended as a percentage with "n of N", and Median decision time) with the value as the largest text, and the outcome mix bar with its legend
   - [ ] Loading, empty and error states on both pages keep their current messages and retry buttons
 - **Tests:** payer-api tests for the decided list and the new queue fields; payer-app specs for the pills, Expedited filter, row content and metrics tiles; the payer-app Cypress queue feature covers the Decided pill
-- **Data:** the seed's approved request (Tony Stark) appears under Decided
+- **Data:** the seed's approved request (Ramon Castillo's glucose monitor) appears under Decided; Tony Stark's request stays pended
 - **Refs:** docs/08-design-system.md
 - **Tasks**
   - [ ] Decided list and new queue fields
