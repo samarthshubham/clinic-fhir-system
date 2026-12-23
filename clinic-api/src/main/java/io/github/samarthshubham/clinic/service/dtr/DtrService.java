@@ -24,11 +24,14 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DecimalType;
@@ -41,11 +44,11 @@ import org.hl7.fhir.r4.model.Questionnaire.QuestionnaireItemEnableWhenComponent;
 import org.hl7.fhir.r4.model.Questionnaire.QuestionnaireItemType;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.QuestionnaireResponse.QuestionnaireResponseItemAnswerComponent;
-import org.hl7.fhir.r4.model.QuestionnaireResponse.QuestionnaireResponseItemComponent;
 import org.hl7.fhir.r4.model.QuestionnaireResponse.QuestionnaireResponseStatus;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.Type;
+import org.hl7.fhir.r4.model.ValueSet;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -54,8 +57,12 @@ import org.springframework.stereotype.Service;
  * linked to the order with the DTR {@code qr-context} extension (the DTR profile forbids {@code
  * basedOn}).
  */
+@Slf4j
 @Service
 public class DtrService {
+
+  private static final String REFERENCE_RESOURCE =
+      "http://hl7.org/fhir/StructureDefinition/questionnaire-referenceResource";
 
   static final int MAX_RESPONSES = 100;
 
@@ -105,8 +112,48 @@ public class DtrService {
   /** The saved response for the order, or a new one prefilled from the chart (not saved). */
   public DocumentationResponse getDocumentation(String serviceRequestId) {
     Form form = load(serviceRequestId);
+    if (form.saved() == null) {
+      DtrPrepopulationService.Prefilled prefilled = prefill(form);
+      return documentationMapper.toResponse(
+          serviceRequestId,
+          form.questionnairePackage(),
+          prefilled.response(),
+          prefilled.state().withCandidates(lookupCandidates(form)));
+    }
     return documentationMapper.toResponse(
-        serviceRequestId, form.questionnairePackage(), current(form));
+        serviceRequestId,
+        form.questionnairePackage(),
+        form.saved(),
+        state(form, DocumentationMapper.answersByLinkId(form.saved())));
+  }
+
+  /**
+   * The form with these answers applied and its expressions evaluated against them, without saving
+   * anything: calculated answers and enableWhenExpression results for the form as it is edited.
+   */
+  public DocumentationResponse evaluateDocumentation(
+      String serviceRequestId, DocumentationRequest request, String practitionerId) {
+    Form form = load(serviceRequestId);
+    Prepared prepared = prepare(form, request, practitionerId);
+    QuestionnaireResponse response =
+        documentationMapper.toFhir(
+            serviceRequestId,
+            form.patientId(),
+            form.coverage().getIdPart(),
+            practitionerId,
+            form.questionnairePackage(),
+            form.saved() == null
+                ? QuestionnaireResponseStatus.INPROGRESS
+                : form.saved().getStatus(),
+            Date.from(clock.instant()));
+    if (form.saved() != null) {
+      response.setId(form.saved().getIdElement().getIdPart());
+    }
+    response.setItem(
+        DocumentationMapper.responseItems(
+            form.questionnairePackage().questionnaire().getItem(), prepared.answers()));
+    return documentationMapper.toResponse(
+        serviceRequestId, form.questionnairePackage(), response, prepared.state());
   }
 
   public DocumentationResponse saveDocumentation(
@@ -135,45 +182,19 @@ public class DtrService {
           "The documentation for ServiceRequest '" + serviceRequestId + "' is already completed");
     }
     Questionnaire questionnaire = form.questionnairePackage().questionnaire();
-
-    Map<String, List<QuestionnaireResponseItemAnswerComponent>> previous =
-        DocumentationMapper.answersByLinkId(current(form));
-    Map<String, List<QuestionnaireResponseItemAnswerComponent>> answers =
-        new LinkedHashMap<>(previous);
-    Map<String, QuestionnaireItemComponent> questions = new HashMap<>();
-    collectQuestions(questionnaire.getItem(), questions);
-    List<DocumentationItemAnswers> changes = request == null ? List.of() : request.answers();
-    for (DocumentationItemAnswers change : changes) {
-      QuestionnaireItemComponent question = questions.get(change.linkId());
-      if (question == null) {
-        throw new DocumentationValidationException(
-            "The form has no question '" + change.linkId() + "'");
-      }
-      if (!question.getRepeats() && change.values().size() > 1) {
-        throw new DocumentationValidationException(
-            "Question '" + change.linkId() + "' takes one answer");
-      }
-      List<QuestionnaireResponseItemAnswerComponent> next = new ArrayList<>();
-      for (DocumentationValue value : change.values()) {
-        Type answerValue =
-            documentationMapper.toAnswerValue(question, value, form.questionnairePackage());
-        QuestionnaireResponseItemAnswerComponent answer =
-            new QuestionnaireResponseItemAnswerComponent().setValue(answerValue);
-        answer.addExtension(
-            origin(previous.getOrDefault(change.linkId(), List.of()), answerValue, practitionerId));
-        next.add(answer);
-      }
-      answers.put(change.linkId(), next);
-    }
-
-    Set<String> enabled = new HashSet<>();
-    dropDisabled(questionnaire.getItem(), answers, enabled, true);
+    Prepared prepared = prepare(form, request, practitionerId);
+    Map<String, List<QuestionnaireResponseItemAnswerComponent>> answers = prepared.answers();
+    CodeableConcept signatureType = DocumentationMapper.signatureRequired(questionnaire);
     if (status == QuestionnaireResponseStatus.COMPLETED) {
       List<String> missing = new ArrayList<>();
-      collectMissing(questionnaire.getItem(), answers, enabled, missing);
+      collectMissing(questionnaire.getItem(), answers, prepared.enabled(), missing);
       if (!missing.isEmpty()) {
         throw new DocumentationValidationException(
             "Required questions are not answered: " + String.join(", ", missing));
+      }
+      if (signatureType != null && (request == null || !Boolean.TRUE.equals(request.signed()))) {
+        throw new DocumentationValidationException(
+            "This documentation needs your signature: confirm that you sign it to complete it");
       }
     }
 
@@ -186,14 +207,174 @@ public class DtrService {
             form.questionnairePackage(),
             status,
             Date.from(clock.instant()));
-    response.setItem(responseItems(questionnaire.getItem(), answers));
+    response.setItem(DocumentationMapper.responseItems(questionnaire.getItem(), answers));
+    if (status == QuestionnaireResponseStatus.COMPLETED && signatureType != null) {
+      DocumentationMapper.sign(response, signatureType, practitionerId, Date.from(clock.instant()));
+    }
     if (form.saved() == null) {
       response.setId(fhirClient.create().resource(response).execute().getId().getIdPart());
     } else {
       response.setId(form.saved().getIdElement().getIdPart());
       fhirClient.update().resource(response).execute();
     }
-    return documentationMapper.toResponse(serviceRequestId, form.questionnairePackage(), response);
+    return documentationMapper.toResponse(
+        serviceRequestId, form.questionnairePackage(), response, prepared.state());
+  }
+
+  /**
+   * The saved or prefilled answers with the request's changes, its calculated answers, and the
+   * answers of disabled items removed.
+   */
+  private Prepared prepare(Form form, DocumentationRequest request, String practitionerId) {
+    Questionnaire questionnaire = form.questionnairePackage().questionnaire();
+    Map<String, List<QuestionnaireResponseItemAnswerComponent>> previous =
+        DocumentationMapper.answersByLinkId(
+            form.saved() != null ? form.saved() : prefill(form).response());
+    Map<String, List<QuestionnaireResponseItemAnswerComponent>> answers =
+        new LinkedHashMap<>(previous);
+    Map<String, QuestionnaireItemComponent> questions = new HashMap<>();
+    collectQuestions(questionnaire.getItem(), questions);
+    List<DocumentationItemAnswers> changes = request == null ? List.of() : request.answers();
+    for (DocumentationItemAnswers change : changes) {
+      QuestionnaireItemComponent question = questions.get(change.linkId());
+      if (question == null) {
+        throw new DocumentationValidationException(
+            "The form has no question '" + change.linkId() + "'");
+      }
+      if (question.getReadOnly()) {
+        throw new DocumentationValidationException(
+            "Question '" + change.linkId() + "' is read-only");
+      }
+      if (!question.getRepeats() && change.values().size() > 1) {
+        throw new DocumentationValidationException(
+            "Question '" + change.linkId() + "' takes one answer");
+      }
+      List<QuestionnaireResponseItemAnswerComponent> next = new ArrayList<>();
+      for (DocumentationValue value : change.values()) {
+        Type answerValue =
+            documentationMapper.toAnswerValue(question, value, form.questionnairePackage());
+        if (change.values().size() > 1 && DocumentationMapper.exclusive(question, answerValue)) {
+          throw new DocumentationValidationException(
+              "An exclusive answer to '" + change.linkId() + "' cannot be combined with others");
+        }
+        QuestionnaireResponseItemAnswerComponent answer =
+            new QuestionnaireResponseItemAnswerComponent().setValue(answerValue);
+        answer.addExtension(
+            origin(previous.getOrDefault(change.linkId(), List.of()), answerValue, practitionerId));
+        next.add(answer);
+      }
+      answers.put(change.linkId(), next);
+    }
+
+    DtrFormState state = state(form, answers);
+    for (DocumentationItemAnswers change : changes) {
+      QuestionnaireItemComponent question = questions.get(change.linkId());
+      if (question.getType() == QuestionnaireItemType.REFERENCE) {
+        requireCandidates(question, answers.get(change.linkId()), state);
+      }
+    }
+    state
+        .calculated()
+        .forEach(
+            (linkId, values) ->
+                answers.put(linkId, values.stream().map(DtrService::calculatedAnswer).toList()));
+    Set<String> enabled = new HashSet<>();
+    dropDisabled(questionnaire.getItem(), answers, enabled, true, state.enabledByExpression());
+    return new Prepared(answers, enabled, state);
+  }
+
+  private static QuestionnaireResponseItemAnswerComponent calculatedAnswer(Type value) {
+    QuestionnaireResponseItemAnswerComponent answer =
+        new QuestionnaireResponseItemAnswerComponent().setValue(value.copy());
+    answer.addExtension(DocumentationMapper.origin(DocumentationMapper.AUTO_CLIENT, null));
+    return answer;
+  }
+
+  /** A reference answer must be one the form offers: a candidate or its initial value. */
+  private static void requireCandidates(
+      QuestionnaireItemComponent question,
+      List<QuestionnaireResponseItemAnswerComponent> answers,
+      DtrFormState state) {
+    Set<String> offered = new HashSet<>();
+    state.candidates().getOrDefault(question.getLinkId(), List.of()).stream()
+        .filter(Reference.class::isInstance)
+        .map(candidate -> ((Reference) candidate).getReference())
+        .forEach(offered::add);
+    question.getInitial().stream()
+        .map(Questionnaire.QuestionnaireItemInitialComponent::getValue)
+        .filter(Reference.class::isInstance)
+        .map(initial -> ((Reference) initial).getReference())
+        .forEach(offered::add);
+    for (QuestionnaireResponseItemAnswerComponent answer : answers) {
+      String reference = ((Reference) answer.getValue()).getReference();
+      if (!offered.contains(reference)) {
+        throw new DocumentationValidationException(
+            "'"
+                + reference
+                + "' is not an answer the form offers for '"
+                + question.getLinkId()
+                + "'");
+      }
+    }
+  }
+
+  private DtrPrepopulationService.Prefilled prefill(Form form) {
+    return prepopulationService.prefill(form.questionnairePackage(), form.patientId());
+  }
+
+  private DtrFormState state(
+      Form form, Map<String, List<QuestionnaireResponseItemAnswerComponent>> answers) {
+    return prepopulationService
+        .evaluate(form.questionnairePackage(), form.patientId(), answers)
+        .withCandidates(lookupCandidates(form));
+  }
+
+  /**
+   * For reference items with a lookupQuestionnaire that point at QuestionnaireResponses: the
+   * patient's completed responses to that Questionnaire.
+   */
+  private Map<String, List<Type>> lookupCandidates(Form form) {
+    Map<String, String> lookups = new HashMap<>();
+    collectLookups(form.questionnairePackage().questionnaire().getItem(), lookups);
+    if (lookups.isEmpty()) {
+      return Map.of();
+    }
+    List<QuestionnaireResponse> completed =
+        responses(form.patientId()).stream()
+            .filter(response -> response.getStatus() == QuestionnaireResponseStatus.COMPLETED)
+            .toList();
+    Map<String, List<Type>> candidates = new HashMap<>();
+    lookups.forEach(
+        (linkId, lookup) ->
+            candidates.put(
+                linkId,
+                completed.stream()
+                    .filter(response -> answers(response, lookup))
+                    .map(DtrPrepopulationService::optionValue)
+                    .toList()));
+    return candidates;
+  }
+
+  private static boolean answers(QuestionnaireResponse response, String lookup) {
+    String questionnaire = response.getQuestionnaire();
+    return questionnaire != null
+        && (lookup.contains("|")
+            ? lookup.equals(questionnaire)
+            : lookup.equals(DocumentationMapper.withoutVersion(questionnaire)));
+  }
+
+  private static void collectLookups(
+      List<QuestionnaireItemComponent> items, Map<String, String> lookups) {
+    for (QuestionnaireItemComponent item : items) {
+      Extension lookup = item.getExtensionByUrl(DtrPrepopulationService.LOOKUP_QUESTIONNAIRE);
+      boolean responses =
+          item.getExtensionsByUrl(REFERENCE_RESOURCE).stream()
+              .anyMatch(type -> "QuestionnaireResponse".equals(type.getValue().primitiveValue()));
+      if (item.getType() == QuestionnaireItemType.REFERENCE && lookup != null && responses) {
+        lookups.put(item.getLinkId(), lookup.getValue().primitiveValue());
+      }
+      collectLookups(item.getItem(), lookups);
+    }
   }
 
   private Form load(String serviceRequestId) {
@@ -219,17 +400,60 @@ public class DtrService {
         order,
         patientId,
         coverage,
-        questionnairePackage,
+        withTerminology(questionnairePackage),
         findSavedResponse(serviceRequestId, patientId));
   }
 
-  private QuestionnaireResponse current(Form form) {
-    return form.saved() != null
-        ? form.saved()
-        : prepopulationService.prepopulate(form.questionnairePackage(), form.patientId());
+  /**
+   * Adds the ValueSets the package left out, expanded by the form's preferred terminology server
+   * when that server is the payer's FHIR endpoint; other servers are not contacted.
+   */
+  private DtrPackage withTerminology(DtrPackage questionnairePackage) {
+    Questionnaire questionnaire = questionnairePackage.questionnaire();
+    Extension server = questionnaire.getExtensionByUrl(DocumentationMapper.TERMINOLOGY_SERVER);
+    Set<String> present = new HashSet<>();
+    questionnairePackage.valueSets().forEach(valueSet -> present.add(valueSet.getUrl()));
+    Set<String> missing = new LinkedHashSet<>();
+    collectValueSets(questionnaire.getItem(), missing);
+    missing.removeIf(canonical -> present.contains(DocumentationMapper.withoutVersion(canonical)));
+    if (missing.isEmpty() || server == null) {
+      return questionnairePackage;
+    }
+    String url = server.getValue().primitiveValue();
+    if (!dtrClient.isPayerFhirBase(url)) {
+      log.info("DTR terminology server {} is not the payer's; its ValueSets are not expanded", url);
+      return questionnairePackage;
+    }
+    List<ValueSet> valueSets = new ArrayList<>(questionnairePackage.valueSets());
+    missing.forEach(canonical -> dtrClient.expandValueSet(canonical).ifPresent(valueSets::add));
+    return new DtrPackage(
+        questionnaire,
+        questionnairePackage.response(),
+        valueSets,
+        questionnairePackage.libraries());
+  }
+
+  private static void collectValueSets(List<QuestionnaireItemComponent> items, Set<String> urls) {
+    for (QuestionnaireItemComponent item : items) {
+      if (item.hasAnswerValueSet() && !item.getAnswerValueSet().startsWith("#")) {
+        urls.add(item.getAnswerValueSet());
+      }
+      Extension units = item.getExtensionByUrl(DocumentationMapper.UNIT_VALUE_SET);
+      if (units != null) {
+        urls.add(units.getValue().primitiveValue());
+      }
+      collectValueSets(item.getItem(), urls);
+    }
   }
 
   public QuestionnaireResponse findSavedResponse(String serviceRequestId, String patientId) {
+    return responses(patientId).stream()
+        .filter(response -> documents(response, serviceRequestId))
+        .findFirst()
+        .orElse(null);
+  }
+
+  private List<QuestionnaireResponse> responses(String patientId) {
     Bundle bundle =
         fhirClient
             .search()
@@ -244,9 +468,7 @@ public class DtrService {
         .map(Bundle.BundleEntryComponent::getResource)
         .filter(QuestionnaireResponse.class::isInstance)
         .map(QuestionnaireResponse.class::cast)
-        .filter(response -> documents(response, serviceRequestId))
-        .findFirst()
-        .orElse(null);
+        .toList();
   }
 
   public static boolean documents(QuestionnaireResponse response, String serviceRequestId) {
@@ -290,15 +512,19 @@ public class DtrService {
       List<QuestionnaireItemComponent> items,
       Map<String, List<QuestionnaireResponseItemAnswerComponent>> answers,
       Set<String> enabled,
-      boolean parentEnabled) {
+      boolean parentEnabled,
+      Map<String, Boolean> enabledByExpression) {
     for (QuestionnaireItemComponent item : items) {
-      boolean itemEnabled = parentEnabled && isEnabled(item, answers);
+      boolean itemEnabled =
+          parentEnabled
+              && enabledByExpression.getOrDefault(item.getLinkId(), true)
+              && isEnabled(item, answers);
       if (itemEnabled) {
         enabled.add(item.getLinkId());
       } else {
         answers.remove(item.getLinkId());
       }
-      dropDisabled(item.getItem(), answers, enabled, itemEnabled);
+      dropDisabled(item.getItem(), answers, enabled, itemEnabled, enabledByExpression);
     }
   }
 
@@ -401,28 +627,10 @@ public class DtrService {
     }
   }
 
-  private static List<QuestionnaireResponseItemComponent> responseItems(
-      List<QuestionnaireItemComponent> items,
-      Map<String, List<QuestionnaireResponseItemAnswerComponent>> answers) {
-    List<QuestionnaireResponseItemComponent> result = new ArrayList<>();
-    for (QuestionnaireItemComponent item : items) {
-      QuestionnaireResponseItemComponent responseItem =
-          new QuestionnaireResponseItemComponent()
-              .setLinkId(item.getLinkId())
-              .setText(item.getText());
-      if (item.getType() == QuestionnaireItemType.GROUP) {
-        responseItem.setItem(responseItems(item.getItem(), answers));
-        if (responseItem.hasItem()) {
-          result.add(responseItem);
-        }
-      } else if (item.getType() != QuestionnaireItemType.DISPLAY
-          && !answers.getOrDefault(item.getLinkId(), List.of()).isEmpty()) {
-        answers.get(item.getLinkId()).forEach(answer -> responseItem.addAnswer(answer.copy()));
-        result.add(responseItem);
-      }
-    }
-    return result;
-  }
+  private record Prepared(
+      Map<String, List<QuestionnaireResponseItemAnswerComponent>> answers,
+      Set<String> enabled,
+      DtrFormState state) {}
 
   private record Form(
       ServiceRequest order,

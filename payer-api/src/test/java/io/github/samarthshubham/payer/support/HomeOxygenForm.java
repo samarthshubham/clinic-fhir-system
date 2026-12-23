@@ -6,6 +6,7 @@ import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.DateType;
 import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.IntegerType;
+import org.hl7.fhir.r4.model.Library;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
@@ -34,6 +35,10 @@ public final class HomeOxygenForm {
             fixture(
                 Questionnaire.class,
                 "terminology/questionnaires/questionnaire-polysomnography.json")));
+    payerHapi.givenSearchResult(
+        Library.class,
+        FhirClientStub.bundleOf(
+            fixture(Library.class, "terminology/libraries/library-home-oxygen.json")));
     payerHapi.givenSearchResult(
         ValueSet.class,
         FhirClientStub.bundleOf(

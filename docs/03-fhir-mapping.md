@@ -93,7 +93,7 @@ The schedule searches `Appointment?date=` with `_include=Appointment:patient`. A
 
 ## QuestionnaireResponse (DTR documentation)
 
-`PUT` and `POST .../complete` on `/api/service-requests/{id}/documentation` store one `QuestionnaireResponse` per order in the provider HAPI (`DtrService`, `DocumentationMapper`). Golden output: `fixtures/davinci/dtr/qr-mri-completed.json`, validated by `ig-validate`.
+`PUT` and `POST .../complete` on `/api/service-requests/{id}/documentation` store one `QuestionnaireResponse` per order in the provider HAPI (`DtrService`, `DocumentationMapper`). Golden output: `fixtures/davinci/dtr/qr-mri-completed.json` and `qr-echocardiogram-completed.json` (reference, attachment and calculated answers and a signature), validated by `ig-validate`.
 
 | Request / source | FHIR Path |
 |---|---|
@@ -107,7 +107,8 @@ The schedule searches `Appointment?date=` with `_include=Appointment:patient`. A
 | signed-in clinician's `practitioner_id` claim (required to save) | `author` → `Practitioner/{id}` |
 | *(save time)* | `authored` (UTC) |
 | `answers[].linkId` + `values[]` | `item[linkId].answer[].value[x]`, nested in the Questionnaire's groups; unanswered and disabled (`enableWhen`) items are left out |
-| answer origin | `item.answer.extension[information-origin]`: `source` = `auto-client` (prefilled from the chart and unchanged), `override` (prefilled, then changed) or `manual`; `override` and `manual` carry `author.practitioner` |
+| answer origin | `item.answer.extension[information-origin]`: `source` = `auto-client` (prefilled from the chart, an `initial` value or a `calculatedExpression`, and unchanged), `override` (prefilled, then changed) or `manual`; `override` and `manual` carry `author.practitioner` |
+| `signed: true` on `complete`, when the Questionnaire has `questionnaire-signatureRequired` | `extension[questionnaireresponse-signature].valueSignature`: `type` from the Questionnaire, `when` (UTC), `who` → `Practitioner/{id}` |
 
 A saved response is found again by searching `QuestionnaireResponse?subject=Patient/{id}` and matching `qr-context`, so `GET` and `PUT` reuse it instead of creating another.
 

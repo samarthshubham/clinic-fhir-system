@@ -67,7 +67,7 @@ Tokens carry **roles**; on each request the server expands them into **permissio
 | `practitioner:write` | `POST /api/practitioners` | | | ✓ | |
 | `clinical:read` and `priorauth:read` | `GET /api/orders/worklist` | | ✓ | ✓ | |
 | `clinical:read` | snapshot, trends, timeline, dashboard, `GET /api/vitals` | | ✓ | ✓ | own |
-| `clinical:read` | every other clinical `GET`: encounters, conditions, medications, service-requests (and their `documentation`), diagnostic-reports, care-plans, goals | | ✓ | ✓ | |
+| `clinical:read` | every other clinical `GET`: encounters, conditions, medications, service-requests (and their `documentation`, including `POST .../documentation/evaluate`, which saves nothing), diagnostic-reports, care-plans, goals | | ✓ | ✓ | |
 | `vitals:write` | `POST /api/vitals` | | ✓ | ✓ | own |
 | `encounter:write`, `condition:write`, `medication:write` | matching `POST` | | ✓ | ✓ | |
 | `order:write` | `POST /api/service-requests`, `PUT /api/service-requests/{id}/documentation`, `POST /api/service-requests/{id}/documentation/complete`, `POST /api/diagnostic-reports` | | ✓ | ✓ | |
@@ -368,6 +368,7 @@ Requires `appointment:write`. Body `{ "status": "arrived" }`. Allowed changes: `
 | `GET` | `/api/service-requests/{id}/documentation` | The order's DTR form: saved answers, or answers prefilled from the chart |
 | `PUT` | `/api/service-requests/{id}/documentation` | Save answers as an `in-progress` QuestionnaireResponse |
 | `POST` | `/api/service-requests/{id}/documentation/complete` | Check required items and save the response as `completed` |
+| `POST` | `/api/service-requests/{id}/documentation/evaluate` | The form with these answers and its expressions evaluated against them; nothing is saved |
 
 ### POST /api/service-requests
 ```json
@@ -411,10 +412,14 @@ The form comes from the payer: clinic-api calls payer-api `POST /fhir/Questionna
           "options": [], "enableWhen": [{ "question": "neurological-deficit", "operator": "=", "answer": { "valueBoolean": true, … } }], "enableBehavior": null, "answers": [], "items": [] } ] } ] }
 ```
 
-- `items` follow the Questionnaire, `display` and `group` items included. `type` is the FHIR item type (`group`, `display`, `string`, `text`, `boolean`, `integer`, `decimal`, `date`, `dateTime`, `choice`, `open-choice`).
-- A value has exactly one of `valueString`, `valueInteger`, `valueDecimal`, `valueBoolean`, `valueDate`, `valueDateTime`, `valueCoding` (`{system, code, display}`); the others are `null`.
-- `options` are the item's `answerOption`s, or the codes of its `answerValueSet` from the package.
-- `prefilled` is `true` when the answer came from the chart (`information-origin` `auto-client`) and has not been changed.
+- `items` follow the Questionnaire, `display` and `group` items included. `type` is the FHIR item type (`group`, `display`, `string`, `text`, `boolean`, `integer`, `decimal`, `date`, `dateTime`, `choice`, `open-choice`, `quantity`, `reference`, `attachment`).
+- A value has exactly one of `valueString`, `valueInteger`, `valueDecimal`, `valueBoolean`, `valueDate`, `valueDateTime`, `valueCoding` (`{system, code, display}`), `valueQuantity` (`{value, unit, system, code}`), `valueReference` (`{reference, display}`) or `valueAttachment` (`{contentType, data, title, size}`, `data` base64); the others are `null`.
+- `options` are `{value, exclusive, xhtml}`: the item's `answerOption`s (`exclusive` from `questionnaire-optionExclusive`, `xhtml` from `rendering-xhtml`), or the codes of its `answerValueSet` from the package, followed by the results of its `candidateExpression` (chart resources become references) and, for a `reference` item with a `lookupQuestionnaire`, the patient's completed responses to that Questionnaire.
+- `prefix`, `textXhtml` (`rendering-xhtml` on the text), `hidden` (`questionnaire-hidden`; not shown, answers kept), `readOnly`, `mimeTypes`, `unitOptions` (`questionnaire-unitOption`, or the `questionnaire-unitValueSet` codes), `referenceResources` and `lookupQuestionnaire` come from the item. `context[]` is `{label, values}` from each `contextExpression`.
+- `calculated` items take their answers from their `calculatedExpression`; `enabledByExpression` is the result of the item's `enableWhenExpression`, or `null` when it has none. Expressions are FHIRPath or CQL (with the package Libraries) and see the answers as `%resource`; `itemPopulationContext` sets a variable for them.
+- `signatureRequired` is `true` when the Questionnaire has `questionnaire-signatureRequired`; `signedAt` is the time of the clinician's signature once completed.
+- `prefilled` is `true` when the answer came from the chart, a calculation or the item's `initial` value (`information-origin` `auto-client`) and has not been changed.
+- ValueSets the package leaves out are expanded with `ValueSet/$expand` at the form's `preferredTerminologyServer` when that is payer-api's FHIR endpoint; no other server is contacted.
 
 **`PUT` with `DocumentationRequest` → `DocumentationResponse`:**
 
@@ -425,17 +430,20 @@ The form comes from the payer: clinic-api calls payer-api `POST /fhir/Questionna
 
 - Each listed `linkId` gets exactly these values; an empty `values` clears it. Items not listed keep their saved (or, before the first save, prefilled) answers.
 - The first save creates the response; later saves update the same one.
-- Answers of items whose `enableWhen` is not met are dropped.
+- Answers of items whose `enableWhen` or `enableWhenExpression` is not met are dropped, and calculated items get the answers their expression gives (`auto-client`).
+- `reference` answers must be one of the item's `options` or its `initial` value; `readOnly` items take no answers; an `exclusive` option cannot be combined with other answers; a file is at most 1 MB and of one of the item's `mimeTypes`.
 - An unchanged prefilled answer stays `auto-client`; a changed one is `override` and a new one `manual`, both with the signed-in clinician (`practitioner_id` claim) as author. A login without `practitioner_id` cannot save (`422`).
 
-**`POST .../complete`** takes the same body (optional) and saves the response as `completed` once every enabled `required` question has an answer.
+**`POST .../complete`** takes the same body (optional) and saves the response as `completed` once every enabled `required` question has an answer. When the form needs a signature the body must have `"signed": true`; the response then carries a `questionnaireresponse-signature` (type from `signatureRequired`, the clinician as `who`).
+
+**`POST .../evaluate`** takes the same body and returns the `DocumentationResponse` with the answers applied, calculated answers and `enabledByExpression` updated. Nothing is saved; the clinician-app calls it, debounced, while a form with calculated or `enableWhenExpression` items is edited.
 
 | Status | When |
 |---|---|
 | `400` | `answers` or a `linkId` is missing |
 | `404` | unknown order, the patient has no active Coverage with this payer (nothing is sent to the payer), or the payer needs no documentation for the order |
 | `409` | the documentation is already `completed` |
-| `422` | an unknown `linkId`, a value that does not fit the item type or its options, several values for a non-repeating item, missing required answers on `complete` (`"Required questions are not answered: …"`), or a login without a `practitioner_id` (`PUT` and `complete`) |
+| `422` | an unknown `linkId`, a value that does not fit the item type or its options, several values for a non-repeating item, an answer to a `readOnly` item, an exclusive option with other answers, missing required answers on `complete` (`"Required questions are not answered: …"`), a missing signature on `complete`, or a login without a `practitioner_id` (`PUT` and `complete`) |
 | `503` | payer-api could not be reached, timed out (2 s) or answered with an error; the form cannot be built without the Questionnaire, so there is no fallback |
 
 **Note:** When a DiagnosticReport is created with `serviceRequestId`, the linked ServiceRequest is automatically marked `completed`. If that ServiceRequest belongs to a different patient, the request fails with `422` and nothing is stored.

@@ -8,4 +8,6 @@ public record DocumentationResponse(
     String questionnaire,
     String title,
     String status,
+    boolean signatureRequired,
+    String signedAt,
     List<DocumentationItem> items) {}

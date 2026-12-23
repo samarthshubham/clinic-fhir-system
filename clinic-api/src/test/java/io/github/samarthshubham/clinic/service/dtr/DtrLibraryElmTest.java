@@ -46,7 +46,11 @@ class DtrLibraryElmTest {
       "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression";
   private static final List<String> FORMS =
       List.of(
-          "continuous-glucose-monitor", "echocardiogram", "mri-lumbar-spine", "polysomnography");
+          "continuous-glucose-monitor",
+          "echocardiogram",
+          "home-oxygen",
+          "mri-lumbar-spine",
+          "polysomnography");
   private static final String CQF_LIBRARY = "http://hl7.org/fhir/StructureDefinition/cqf-library";
   private static final Pattern QUALIFIED_STATEMENT =
       Pattern.compile("^(?:\"[^\"]+\"|[A-Za-z_][A-Za-z0-9_]*)\\.(.+)$");
@@ -61,6 +65,7 @@ class DtrLibraryElmTest {
       strings = {
         "continuous-glucose-monitor",
         "echocardiogram",
+        "home-oxygen",
         "mri-lumbar-spine",
         "polysomnography"
       })
@@ -79,6 +84,7 @@ class DtrLibraryElmTest {
       strings = {
         "continuous-glucose-monitor",
         "echocardiogram",
+        "home-oxygen",
         "mri-lumbar-spine",
         "polysomnography"
       })

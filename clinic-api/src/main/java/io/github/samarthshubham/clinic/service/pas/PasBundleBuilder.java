@@ -386,11 +386,36 @@ public class PasBundleBuilder {
     response.setAuthoredElement(source.getAuthoredElement().copy());
     response.setSubject(reference(patient));
     response.setAuthor(source.getAuthor().copy());
+    source
+        .getExtensionsByUrl(DocumentationMapper.RESPONSE_SIGNATURE)
+        .forEach(signature -> response.addExtension(signature.copy()));
     response.setItem(
         source.getItem().stream()
             .map(QuestionnaireResponse.QuestionnaireResponseItemComponent::copy)
             .toList());
+    displayOnlyAnswerReferences(response.getItem());
     return response;
+  }
+
+  /**
+   * Answer references point at the clinic's chart or the payer's directory, outside the request
+   * Bundle, so they travel as their display text.
+   */
+  private static void displayOnlyAnswerReferences(
+      List<QuestionnaireResponse.QuestionnaireResponseItemComponent> items) {
+    for (QuestionnaireResponse.QuestionnaireResponseItemComponent item : items) {
+      for (QuestionnaireResponse.QuestionnaireResponseItemAnswerComponent answer :
+          item.getAnswer()) {
+        if (answer.getValue() instanceof Reference reference) {
+          answer.setValue(
+              new Reference()
+                  .setDisplay(
+                      reference.hasDisplay() ? reference.getDisplay() : reference.getReference()));
+        }
+        displayOnlyAnswerReferences(answer.getItem());
+      }
+      displayOnlyAnswerReferences(item.getItem());
+    }
   }
 
   private static CodeableConcept productOrService(ServiceRequest order, Coding service) {

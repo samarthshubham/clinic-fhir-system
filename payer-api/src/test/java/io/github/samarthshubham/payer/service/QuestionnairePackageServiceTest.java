@@ -84,8 +84,8 @@ class QuestionnairePackageServiceTest {
         FhirClientStub.bundleOf(
             fixture(
                 ValueSet.class, "terminology/valuesets/valueset-sleep-study-comorbidities.json"),
-            fixture(
-                ValueSet.class, "terminology/valuesets/valueset-lumbar-spine-indications.json")));
+            fixture(ValueSet.class, "terminology/valuesets/valueset-lumbar-spine-indications.json"),
+            fixture(ValueSet.class, "terminology/valuesets/valueset-body-height-units.json")));
   }
 
   @Test
@@ -101,13 +101,20 @@ class QuestionnairePackageServiceTest {
             "Questionnaire/polysomnography",
             "QuestionnaireResponse/" + bundle.getEntry().get(1).getResource().getIdPart(),
             "Library/polysomnography-prepopulation",
+            "ValueSet/body-height-units",
             "ValueSet/sleep-study-comorbidities");
     assertThat(payerHapi.lastSearchCriteria(Questionnaire.class))
         .containsExactly("url=" + PSG, "_count=100");
     assertThat(payerHapi.lastSearchCriteria(Library.class))
         .containsExactly("url=" + BASE + "Library/polysomnography-prepopulation", "_count=100");
     assertThat(payerHapi.lastSearchCriteria(ValueSet.class))
-        .containsExactly("url=" + BASE + "ValueSet/sleep-study-comorbidities", "_count=100");
+        .containsExactly(
+            "url="
+                + BASE
+                + "ValueSet/body-height-units,"
+                + BASE
+                + "ValueSet/sleep-study-comorbidities",
+            "_count=100");
     assertThat(output.getParameter("outcome")).isNull();
   }
 
@@ -263,7 +270,7 @@ class QuestionnairePackageServiceTest {
 
     assertThat(onlyPackage(output).getEntry())
         .extracting(entry -> entry.getResource().fhirType())
-        .containsExactly("Questionnaire", "QuestionnaireResponse", "ValueSet");
+        .containsExactly("Questionnaire", "QuestionnaireResponse", "ValueSet", "ValueSet");
     assertThat(issue(output).getDiagnostics()).contains("Library/polysomnography-prepopulation");
   }
 
@@ -383,6 +390,8 @@ class QuestionnairePackageServiceTest {
             onlyPackage(packages(List.of(), List.of(PSG), null)).getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(ValueSet.class::isInstance)
+                .map(ValueSet.class::cast)
+                .filter(candidate -> candidate.getUrl().equals(valueSet.getUrl()))
                 .findFirst()
                 .orElseThrow();
 
@@ -422,6 +431,35 @@ class QuestionnairePackageServiceTest {
             coverage(), List.of(), List.of(HomeOxygenForm.URL), null, null, FHIR_BASE);
 
     assertMatchesGolden(output, "dtr/questionnaire-package-output-home-oxygen.json");
+  }
+
+  @Test
+  void preferredTerminologyServerIsThisServersFhirBase() {
+    payerHapi.givenSearchResult(Questionnaire.class, FhirClientStub.bundleOf(polysomnography, mri));
+
+    Bundle bundle =
+        onlyPackage(
+            service.questionnairePackages(
+                coverage(),
+                List.of(),
+                List.of(PSG),
+                null,
+                null,
+                "https://payer.example.test/fhir"));
+
+    Questionnaire published = (Questionnaire) bundle.getEntryFirstRep().getResource();
+    assertThat(
+            published
+                .getExtensionByUrl(QuestionnairePackageService.TERMINOLOGY_SERVER)
+                .getValue()
+                .primitiveValue())
+        .isEqualTo("https://payer.example.test/fhir");
+    assertThat(
+            polysomnography
+                .getExtensionByUrl(QuestionnairePackageService.TERMINOLOGY_SERVER)
+                .getValue()
+                .primitiveValue())
+        .isEqualTo(QuestionnairePackageService.PAYER_BASE);
   }
 
   @Test

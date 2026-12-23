@@ -41,6 +41,31 @@
       ]
     },
     {
+      "url": "http://hl7.org/fhir/StructureDefinition/variable",
+      "valueExpression": {
+        "name": "conditions",
+        "language": "application/x-fhir-query",
+        "expression": "Condition?patient={{%patient.id}}&clinical-status=active&_count=100"
+      }
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext",
+      "valueExpression": {
+        "name": "indicationConditions",
+        "language": "text/cql",
+        "expression": "\"EchocardiogramPrepopulation\".\"Indication Conditions\"",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
+            "valueExpression": {
+              "language": "application/elm+json",
+              "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Query\",\"source\":[{\"type\":\"AliasedQuerySource\",\"expression\":{\"type\":\"Retrieve\",\"locator\":\"8:3-8:13\",\"dataType\":\"{http://hl7.org/fhir}Condition\",\"templateId\":\"http://hl7.org/fhir/StructureDefinition/Condition\"},\"locator\":\"8:3-8:15\",\"alias\":\"C\"}],\"where\":{\"type\":\"Exists\",\"operand\":{\"type\":\"Query\",\"source\":[{\"type\":\"AliasedQuerySource\",\"expression\":{\"type\":\"Property\",\"source\":{\"type\":\"Property\",\"path\":\"code\",\"scope\":\"C\"},\"locator\":\"9:18-9:30\",\"path\":\"coding\"},\"locator\":\"9:18-9:33\",\"alias\":\"CC\"}],\"where\":{\"type\":\"In\",\"operand\":[{\"type\":\"Property\",\"source\":{\"type\":\"Property\",\"locator\":\"10:13-10:19\",\"path\":\"code\",\"scope\":\"CC\"},\"locator\":\"10:13-10:25\",\"path\":\"value\"},{\"type\":\"List\",\"element\":[{\"type\":\"Literal\",\"locator\":\"10:32-10:41\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"84114007\"},{\"type\":\"Literal\",\"locator\":\"10:44-10:53\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"49436004\"},{\"type\":\"Literal\",\"locator\":\"10:56-10:65\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"88610006\"},{\"type\":\"Literal\",\"locator\":\"10:68-10:78\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"267036007\"},{\"type\":\"Literal\",\"locator\":\"10:81-10:90\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"29857009\"},{\"type\":\"Literal\",\"locator\":\"10:93-10:103\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"271594007\"}],\"locator\":\"10:30-10:105\"}],\"locator\":\"10:7-10:105\"},\"locator\":\"9:17-10:106\"},\"locator\":\"9:5-10:106\"},\"locator\":\"8:3-10:106\"},\"locator\":\"7:1-10:106\",\"name\":\"Indication Conditions\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+            }
+          }
+        ]
+      }
+    },
+    {
       "url": "http://hl7.org/fhir/StructureDefinition/cqf-library",
       "valueCanonical": "http://praxishealthplan.example/fhir/Library/echocardiogram-prepopulation|1.0.0"
     },
@@ -62,6 +87,22 @@
     {
       "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/request-specific",
       "valueBoolean": true
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer",
+      "valueUrl": "http://praxishealthplan.example/fhir"
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-signatureRequired",
+      "valueCodeableConcept": {
+        "coding": [
+          {
+            "system": "urn:iso-astm:E1762-95:2013",
+            "code": "1.2.840.10065.1.12.1.1",
+            "display": "Author's Signature"
+          }
+        ]
+      }
     }
   ],
   "url": "http://praxishealthplan.example/fhir/Questionnaire/echocardiogram",
@@ -82,23 +123,178 @@
     {
       "linkId": "instructions",
       "text": "Praxis Health Plan needs this documentation for a transthoracic echocardiogram.",
-      "type": "display"
+      "type": "display",
+      "_text": {
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/rendering-xhtml",
+            "valueString": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Praxis Health Plan needs this documentation for a <b>transthoracic</b> echocardiogram.</div>"
+          }
+        ]
+      }
     },
     {
       "linkId": "indication",
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-contextExpression",
+          "extension": [
+            {
+              "url": "label",
+              "valueString": "Indications on the chart"
+            },
+            {
+              "url": "expression",
+              "valueExpression": {
+                "language": "text/cql",
+                "expression": "\"EchocardiogramPrepopulation\".\"Indication Conditions\"",
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
+                    "valueExpression": {
+                      "language": "application/elm+json",
+                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Query\",\"source\":[{\"type\":\"AliasedQuerySource\",\"expression\":{\"type\":\"Retrieve\",\"locator\":\"8:3-8:13\",\"dataType\":\"{http://hl7.org/fhir}Condition\",\"templateId\":\"http://hl7.org/fhir/StructureDefinition/Condition\"},\"locator\":\"8:3-8:15\",\"alias\":\"C\"}],\"where\":{\"type\":\"Exists\",\"operand\":{\"type\":\"Query\",\"source\":[{\"type\":\"AliasedQuerySource\",\"expression\":{\"type\":\"Property\",\"source\":{\"type\":\"Property\",\"path\":\"code\",\"scope\":\"C\"},\"locator\":\"9:18-9:30\",\"path\":\"coding\"},\"locator\":\"9:18-9:33\",\"alias\":\"CC\"}],\"where\":{\"type\":\"In\",\"operand\":[{\"type\":\"Property\",\"source\":{\"type\":\"Property\",\"locator\":\"10:13-10:19\",\"path\":\"code\",\"scope\":\"CC\"},\"locator\":\"10:13-10:25\",\"path\":\"value\"},{\"type\":\"List\",\"element\":[{\"type\":\"Literal\",\"locator\":\"10:32-10:41\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"84114007\"},{\"type\":\"Literal\",\"locator\":\"10:44-10:53\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"49436004\"},{\"type\":\"Literal\",\"locator\":\"10:56-10:65\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"88610006\"},{\"type\":\"Literal\",\"locator\":\"10:68-10:78\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"267036007\"},{\"type\":\"Literal\",\"locator\":\"10:81-10:90\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"29857009\"},{\"type\":\"Literal\",\"locator\":\"10:93-10:103\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"271594007\"}],\"locator\":\"10:30-10:105\"}],\"locator\":\"10:7-10:105\"},\"locator\":\"9:17-10:106\"},\"locator\":\"9:5-10:106\"},\"locator\":\"8:3-10:106\"},\"locator\":\"7:1-10:106\",\"name\":\"Indication Conditions\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+          "valueExpression": {
+            "language": "text/fhirpath",
+            "expression": "%indicationConditions.first().code.text"
+          }
+        }
+      ],
+      "prefix": "1",
       "text": "Indication for the echocardiogram",
       "type": "open-choice",
       "required": true,
       "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/echocardiogram-indications|1.0.0"
     },
     {
+      "linkId": "indication-condition",
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-referenceResource",
+          "valueCode": "Condition"
+        },
+        {
+          "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-referenceProfile",
+          "valueCanonical": "http://hl7.org/fhir/us/core/StructureDefinition/us-core-condition-problems-health-concerns"
+        },
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-candidateExpression",
+          "valueExpression": {
+            "language": "text/cql",
+            "expression": "\"EchocardiogramPrepopulation\".\"Indication Conditions\"",
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
+                "valueExpression": {
+                  "language": "application/elm+json",
+                  "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Query\",\"source\":[{\"type\":\"AliasedQuerySource\",\"expression\":{\"type\":\"Retrieve\",\"locator\":\"8:3-8:13\",\"dataType\":\"{http://hl7.org/fhir}Condition\",\"templateId\":\"http://hl7.org/fhir/StructureDefinition/Condition\"},\"locator\":\"8:3-8:15\",\"alias\":\"C\"}],\"where\":{\"type\":\"Exists\",\"operand\":{\"type\":\"Query\",\"source\":[{\"type\":\"AliasedQuerySource\",\"expression\":{\"type\":\"Property\",\"source\":{\"type\":\"Property\",\"path\":\"code\",\"scope\":\"C\"},\"locator\":\"9:18-9:30\",\"path\":\"coding\"},\"locator\":\"9:18-9:33\",\"alias\":\"CC\"}],\"where\":{\"type\":\"In\",\"operand\":[{\"type\":\"Property\",\"source\":{\"type\":\"Property\",\"locator\":\"10:13-10:19\",\"path\":\"code\",\"scope\":\"CC\"},\"locator\":\"10:13-10:25\",\"path\":\"value\"},{\"type\":\"List\",\"element\":[{\"type\":\"Literal\",\"locator\":\"10:32-10:41\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"84114007\"},{\"type\":\"Literal\",\"locator\":\"10:44-10:53\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"49436004\"},{\"type\":\"Literal\",\"locator\":\"10:56-10:65\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"88610006\"},{\"type\":\"Literal\",\"locator\":\"10:68-10:78\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"267036007\"},{\"type\":\"Literal\",\"locator\":\"10:81-10:90\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"29857009\"},{\"type\":\"Literal\",\"locator\":\"10:93-10:103\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"271594007\"}],\"locator\":\"10:30-10:105\"}],\"locator\":\"10:7-10:105\"},\"locator\":\"9:17-10:106\"},\"locator\":\"9:5-10:106\"},\"locator\":\"8:3-10:106\"},\"locator\":\"7:1-10:106\",\"name\":\"Indication Conditions\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "prefix": "2",
+      "text": "Chart diagnosis that supports the indication",
+      "type": "reference"
+    },
+    {
+      "linkId": "chart-indication-found",
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-hidden",
+          "valueBoolean": true
+        },
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression",
+          "valueExpression": {
+            "language": "text/cql",
+            "expression": "\"EchocardiogramPrepopulation\".\"Has Indication Condition\"",
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
+                "valueExpression": {
+                  "language": "application/elm+json",
+                  "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Exists\",\"operand\":{\"type\":\"ExpressionRef\",\"locator\":\"16:10-16:32\",\"name\":\"Indication Conditions\"},\"locator\":\"16:3-16:32\"},\"locator\":\"15:1-16:32\",\"name\":\"Has Indication Condition\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "text": "An indication for the echocardiogram is on the chart",
+      "type": "boolean",
+      "readOnly": true
+    },
+    {
       "linkId": "symptoms-new-or-worse",
+      "prefix": "3",
       "text": "Are the symptoms new or worse since the last evaluation?",
       "type": "boolean",
       "required": true
     },
     {
+      "linkId": "current-symptoms",
+      "prefix": "4",
+      "text": "Current symptoms",
+      "type": "choice",
+      "repeats": true,
+      "answerOption": [
+        {
+          "valueCoding": {
+            "system": "http://praxishealthplan.example/fhir/CodeSystem/dtr-answers",
+            "code": "dyspnea-on-exertion",
+            "display": "Dyspnea on exertion"
+          }
+        },
+        {
+          "valueCoding": {
+            "system": "http://praxishealthplan.example/fhir/CodeSystem/dtr-answers",
+            "code": "chest-pain",
+            "display": "Chest pain"
+          }
+        },
+        {
+          "valueCoding": {
+            "system": "http://praxishealthplan.example/fhir/CodeSystem/dtr-answers",
+            "code": "palpitations",
+            "display": "Palpitations"
+          }
+        },
+        {
+          "valueCoding": {
+            "system": "http://praxishealthplan.example/fhir/CodeSystem/dtr-answers",
+            "code": "syncope",
+            "display": "Syncope"
+          }
+        },
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-optionExclusive",
+              "valueBoolean": true
+            }
+          ],
+          "valueCoding": {
+            "system": "http://praxishealthplan.example/fhir/CodeSystem/dtr-answers",
+            "code": "no-current-symptoms",
+            "display": "No current symptoms"
+          }
+        }
+      ]
+    },
+    {
       "linkId": "prior-echocardiogram",
+      "prefix": "5",
       "text": "Prior echocardiogram",
       "type": "group",
       "item": [
@@ -122,6 +318,24 @@
           ]
         },
         {
+          "linkId": "prior-echo-report",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/mimeType",
+              "valueCode": "application/pdf"
+            }
+          ],
+          "text": "Report of the most recent echocardiogram (PDF)",
+          "type": "attachment",
+          "enableWhen": [
+            {
+              "question": "prior-echo-done",
+              "operator": "=",
+              "answerBoolean": true
+            }
+          ]
+        },
+        {
           "linkId": "last-ejection-fraction",
           "text": "Last left ventricular ejection fraction (%)",
           "type": "decimal",
@@ -132,16 +346,56 @@
               "answerBoolean": true
             }
           ]
+        },
+        {
+          "linkId": "reduced-ejection-fraction-plan",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression",
+              "valueExpression": {
+                "language": "text/fhirpath",
+                "expression": "%resource.repeat(item).where(linkId = 'last-ejection-fraction').answer.value.exists($this < 40)"
+              }
+            }
+          ],
+          "text": "Treatment changes since the ejection fraction below 40%",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "linkId": "review-network",
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-referenceResource",
+          "valueCode": "Organization"
+        },
+        {
+          "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-referenceProfile",
+          "valueCanonical": "http://hl7.org/fhir/us/davinci-pdex-plan-net/StructureDefinition/plannet-Network"
+        }
+      ],
+      "text": "Network that reviews the request",
+      "type": "reference",
+      "readOnly": true,
+      "initial": [
+        {
+          "valueReference": {
+            "reference": "http://praxishealthplan.example/fhir/Organization/praxis-standard-network",
+            "display": "Praxis Standard Network"
+          }
         }
       ]
     },
     {
       "linkId": "requesting-specialty",
+      "prefix": "6",
       "text": "Specialty of the ordering clinician",
       "type": "string"
     },
     {
       "linkId": "clinical-notes",
+      "prefix": "7",
       "text": "Anything else the reviewer should know",
       "type": "text"
     }

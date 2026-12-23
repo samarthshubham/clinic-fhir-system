@@ -62,6 +62,10 @@
     {
       "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/request-specific",
       "valueBoolean": true
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer",
+      "valueUrl": "http://praxishealthplan.example/fhir"
     }
   ],
   "url": "http://praxishealthplan.example/fhir/Questionnaire/polysomnography",
@@ -124,9 +128,69 @@
       "type": "group",
       "item": [
         {
+          "linkId": "body-weight",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption",
+              "valueCoding": {
+                "system": "http://unitsofmeasure.org",
+                "code": "kg",
+                "display": "(kilogram)"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption",
+              "valueCoding": {
+                "system": "http://unitsofmeasure.org",
+                "code": "[lb_av]",
+                "display": "(pound)"
+              }
+            }
+          ],
+          "text": "Body weight",
+          "type": "quantity"
+        },
+        {
+          "linkId": "body-height",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-unitValueSet",
+              "valueCanonical": "http://praxishealthplan.example/fhir/ValueSet/body-height-units|1.0.0"
+            }
+          ],
+          "text": "Height",
+          "type": "quantity"
+        },
+        {
           "linkId": "bmi",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/variable",
+              "valueExpression": {
+                "name": "weightKg",
+                "language": "text/fhirpath",
+                "expression": "%resource.repeat(item).where(linkId = 'body-weight').answer.value.select(iif(code = '[lb_av]', value * 0.45359237, value))"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/variable",
+              "valueExpression": {
+                "name": "heightM",
+                "language": "text/fhirpath",
+                "expression": "%resource.repeat(item).where(linkId = 'body-height').answer.value.select(iif(code = '[in_i]', value * 0.0254, value / 100))"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression",
+              "valueExpression": {
+                "language": "text/fhirpath",
+                "expression": "iif(%weightKg.exists() and %heightM.exists(), (%weightKg / (%heightM * %heightM)).round(1), {})"
+              }
+            }
+          ],
           "text": "Body mass index (kg/m2)",
-          "type": "decimal"
+          "type": "decimal",
+          "readOnly": true
         },
         {
           "linkId": "neck-circumference-cm",
@@ -141,6 +205,32 @@
       "type": "choice",
       "answerValueSet": "http://praxishealthplan.example/fhir/ValueSet/sleep-study-comorbidities|1.0.0",
       "repeats": true
+    },
+    {
+      "linkId": "cardiac-evaluation",
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-referenceResource",
+          "valueCode": "QuestionnaireResponse"
+        },
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-lookupQuestionnaire",
+          "valueCanonical": "http://praxishealthplan.example/fhir/Questionnaire/echocardiogram|1.0.0"
+        }
+      ],
+      "text": "Completed echocardiogram documentation for the heart failure",
+      "type": "reference",
+      "enableWhen": [
+        {
+          "question": "comorbidities",
+          "operator": "=",
+          "answerCoding": {
+            "system": "http://snomed.info/sct",
+            "code": "84114007",
+            "display": "Heart failure"
+          }
+        }
+      ]
     },
     {
       "linkId": "home-sleep-test-done",

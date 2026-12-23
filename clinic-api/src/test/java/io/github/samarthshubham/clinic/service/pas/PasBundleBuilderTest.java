@@ -11,6 +11,7 @@ import io.github.samarthshubham.clinic.exception.PasRequestException;
 import io.github.samarthshubham.clinic.mapper.CoverageMapper;
 import io.github.samarthshubham.clinic.mapper.DocumentationMapper;
 import io.github.samarthshubham.clinic.mapper.PractitionerMapper;
+import java.util.Date;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -34,6 +35,7 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Range;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.hl7.fhir.r4.model.Signature;
 import org.hl7.fhir.r4.model.SimpleQuantity;
 import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Test;
@@ -70,6 +72,44 @@ class PasBundleBuilderTest {
     assertThat(FHIR.newJsonParser().encodeResourceToString(input.order())).isEqualTo(chartOrder);
     assertThat(FHIR.newJsonParser().encodeResourceToString(input.response()))
         .isEqualTo(chartResponse);
+  }
+
+  @Test
+  void documentationKeepsItsSignatureAndSendsAnswerReferencesAsTheirDisplay() {
+    var input = mri();
+    QuestionnaireResponse signed = input.response();
+    DocumentationMapper.sign(
+        signed,
+        new CodeableConcept(
+            new Coding(
+                "urn:iso-astm:E1762-95:2013", "1.2.840.10065.1.12.1.1", "Author's Signature")),
+        PRACTITIONER,
+        new Date(0));
+    QuestionnaireResponse.QuestionnaireResponseItemComponent location = signed.addItem();
+    location.setLinkId("performing-location");
+    location
+        .addAnswer()
+        .setValue(
+            new Reference(BASE + "/Location/praxis-clinic-location")
+                .setDisplay("Praxis Clinic Springfield"));
+    location.addAnswer().setValue(new Reference("Condition/c1"));
+
+    Bundle bundle = build(input);
+
+    QuestionnaireResponse sent = resource(bundle, QuestionnaireResponse.class);
+    Signature signature =
+        (Signature) sent.getExtensionByUrl(DocumentationMapper.RESPONSE_SIGNATURE).getValue();
+    assertThat(signature.getWho().getReference()).startsWith(BASE + "/Practitioner/");
+    QuestionnaireResponse.QuestionnaireResponseItemComponent sentLocation =
+        sent.getItem().stream()
+            .filter(item -> item.getLinkId().equals("performing-location"))
+            .findFirst()
+            .orElseThrow();
+    assertThat(sentLocation.getAnswer())
+        .extracting(answer -> (Reference) answer.getValue())
+        .allSatisfy(reference -> assertThat(reference.hasReference()).isFalse())
+        .extracting(Reference::getDisplay)
+        .containsExactly("Praxis Clinic Springfield", "Condition/c1");
   }
 
   @Test

@@ -2,6 +2,7 @@ package io.github.samarthshubham.clinic.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.ExpectedCount.twice;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -61,7 +62,8 @@ class DtrClientTest {
     RestClient.Builder builder = RestClient.builder().baseUrl(PAYER);
     server = MockRestServiceServer.bindTo(builder).build();
     RestClient restClient = builder.build();
-    client = new DtrClient(restClient, new PayerTokenClient(restClient, PROPERTIES), FHIR);
+    client =
+        new DtrClient(restClient, new PayerTokenClient(restClient, PROPERTIES), FHIR, PROPERTIES);
   }
 
   @Test
@@ -133,6 +135,50 @@ class DtrClientTest {
     assertThat(order.getExtension())
         .extracting(e -> e.getUrl())
         .containsExactly(CrdClient.COVERAGE_INFORMATION);
+  }
+
+  @Test
+  void expandsAValueSetAtThePayerTerminologyServer() {
+    expectToken();
+    server
+        .expect(
+            once(),
+            requestTo(
+                PAYER
+                    + "/fhir/ValueSet/$expand?url=http%3A%2F%2Fpraxishealthplan.example%2Ffhir%2FValueSet%2Fbody-height-units%7C1.0.0"))
+        .andExpect(method(HttpMethod.GET))
+        .andExpect(header("Authorization", "Bearer system-token"))
+        .andRespond(
+            withSuccess(
+                GoldenFhir.read("terminology/valuesets/valueset-body-height-units.json"),
+                DtrClient.FHIR_JSON));
+
+    Optional<ValueSet> expanded =
+        client.expandValueSet(
+            "http://praxishealthplan.example/fhir/ValueSet/body-height-units|1.0.0");
+
+    server.verify();
+    assertThat(expanded)
+        .hasValueSatisfying(
+            valueSet -> assertThat(valueSet.getExpansion().getContains()).hasSize(2));
+  }
+
+  @Test
+  void aFailedExpansionGivesNoValueSet() {
+    expectToken();
+    server
+        .expect(once(), requestTo(startsWith(PAYER + "/fhir/ValueSet/")))
+        .andRespond(withServerError());
+
+    assertThat(client.expandValueSet("http://example.org/ValueSet/x")).isEmpty();
+  }
+
+  @Test
+  void onlyThePayersFhirBaseIsItsTerminologyServer() {
+    assertThat(client.isPayerFhirBase(PAYER + "/fhir")).isTrue();
+    assertThat(client.isPayerFhirBase(PAYER + "/fhir/")).isTrue();
+    assertThat(client.isPayerFhirBase("http://praxishealthplan.example/fhir")).isFalse();
+    assertThat(client.isPayerFhirBase(null)).isFalse();
   }
 
   @Test

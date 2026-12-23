@@ -134,6 +134,10 @@
     {
       "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/request-specific",
       "valueBoolean": true
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer",
+      "valueUrl": "http://praxishealthplan.example/fhir"
     }
   ],
   "url": "http://praxishealthplan.example/fhir/Questionnaire/mri-lumbar-spine",
@@ -292,6 +296,19 @@
                 "system": "http://praxishealthplan.example/fhir/CodeSystem/dtr-answers",
                 "code": "epidural-steroid-injection",
                 "display": "Epidural steroid injection"
+              }
+            },
+            {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-optionExclusive",
+                  "valueBoolean": true
+                }
+              ],
+              "valueCoding": {
+                "system": "http://praxishealthplan.example/fhir/CodeSystem/dtr-answers",
+                "code": "no-conservative-therapy",
+                "display": "No conservative therapy"
               }
             }
           ],

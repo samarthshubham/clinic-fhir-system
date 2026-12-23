@@ -5,6 +5,7 @@ import io.github.samarthshubham.clinic.client.DtrPackage;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.hl7.fhir.r4.model.Base;
@@ -16,6 +17,7 @@ import org.hl7.fhir.r4.model.Expression;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.IdType;
 import org.hl7.fhir.r4.model.Library;
+import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Patient;
 import org.opencds.cqf.fhir.cql.EvaluationSettings;
@@ -81,13 +83,15 @@ class DtrCqlEvaluator {
                 null,
                 null);
     if (result.getParameter().stream()
-        .anyMatch(Parameters.ParametersParameterComponent::hasResource)) {
+        .anyMatch(parameter -> parameter.getResource() instanceof OperationOutcome)) {
       throw new IllegalArgumentException("CQL library evaluation failed");
     }
     String name = statement;
     return result.getParameter().stream()
-        .filter(parameter -> name.equals(parameter.getName()) && parameter.hasValue())
-        .map(parameter -> (Base) parameter.getValue())
+        .filter(parameter -> name.equals(parameter.getName()))
+        .map(parameter -> parameter.hasValue() ? parameter.getValue() : parameter.getResource())
+        .filter(Objects::nonNull)
+        .map(Base.class::cast)
         .toList();
   }
 

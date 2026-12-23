@@ -451,6 +451,26 @@ describe('ensureMriDtrFixtures', () => {
   });
 });
 
+describe('ensureEchocardiogramDtrFixtures', () => {
+  it('upserts the echocardiogram fixture package into the payer HAPI', async () => {
+    const { e2eTasks } = await loadTasks();
+    payer.putPayerResource.mockClear();
+    await expect(
+      e2eTasks.ensureEchocardiogramDtrFixtures(),
+    ).resolves.toBeNull();
+    expect(
+      payer.putPayerResource.mock.calls.map(([resource]) => [
+        resource.resourceType,
+        resource.id,
+      ]),
+    ).toEqual([
+      ['ValueSet', 'echocardiogram-indications'],
+      ['Library', 'echocardiogram-prepopulation'],
+      ['Questionnaire', 'echocardiogram'],
+    ]);
+  });
+});
+
 describe('ensurePlanNetFixtures', () => {
   const period = { start: '2020-01-01' };
   const formularyUrl = `${PAYER_HAPI}/InsurancePlan/praxis-formulary-2026`;

@@ -14,9 +14,11 @@ import io.github.samarthshubham.clinic.config.JwtConfig;
 import io.github.samarthshubham.clinic.config.SecurityConfig;
 import io.github.samarthshubham.clinic.dto.DocumentationAnswer;
 import io.github.samarthshubham.clinic.dto.DocumentationCoding;
+import io.github.samarthshubham.clinic.dto.DocumentationContext;
 import io.github.samarthshubham.clinic.dto.DocumentationEnableWhen;
 import io.github.samarthshubham.clinic.dto.DocumentationItem;
 import io.github.samarthshubham.clinic.dto.DocumentationItemAnswers;
+import io.github.samarthshubham.clinic.dto.DocumentationOption;
 import io.github.samarthshubham.clinic.dto.DocumentationRequest;
 import io.github.samarthshubham.clinic.dto.DocumentationResponse;
 import io.github.samarthshubham.clinic.dto.DocumentationValue;
@@ -50,76 +52,112 @@ class DocumentationControllerTest {
       new DocumentationResponse(
           "sr1",
           "qr1",
-          "http://praxishealthplan.example/fhir/Questionnaire/mri-lumbar-spine",
-          "MRI lumbar spine",
+          "http://praxishealthplan.example/fhir/Questionnaire/echocardiogram",
+          "Echocardiogram documentation",
           "in-progress",
+          true,
+          null,
           List.of(
               new DocumentationItem(
-                  "neurological-deficit",
-                  "Deficit?",
+                  "prior-echo-done",
+                  null,
+                  "Prior echo?",
+                  null,
                   "boolean",
                   true,
+                  false,
+                  false,
                   false,
                   false,
                   List.of(),
                   List.of(),
                   null,
+                  null,
+                  List.of(),
+                  List.of(),
+                  List.of(),
+                  null,
+                  List.of(),
                   List.of(new DocumentationAnswer(YES, true)),
                   List.of()),
               new DocumentationItem(
-                  "deficit-type",
-                  "Type",
+                  "current-symptoms",
+                  "4",
+                  "Symptoms",
+                  "<div>Symptoms</div>",
                   "choice",
+                  false,
+                  true,
                   false,
                   false,
                   false,
                   List.of(
-                      new DocumentationValue(
-                          null,
-                          null,
-                          null,
-                          null,
-                          null,
-                          null,
-                          new DocumentationCoding("http://example.org", "motor", "Motor"))),
-                  List.of(new DocumentationEnableWhen("neurological-deficit", "=", YES)),
+                      new DocumentationOption(
+                          new DocumentationValue(
+                              null,
+                              null,
+                              null,
+                              null,
+                              null,
+                              null,
+                              new DocumentationCoding("http://example.org", "none", "None")),
+                          true,
+                          null)),
+                  List.of(new DocumentationEnableWhen("prior-echo-done", "=", YES)),
                   "all",
+                  false,
+                  List.of(),
+                  List.of(),
+                  List.of(),
+                  null,
+                  List.of(new DocumentationContext("On the chart", List.of("Heart failure"))),
                   List.of(),
                   List.of())));
 
   private static final String YES_JSON =
       """
       {"valueString":null,"valueInteger":null,"valueDecimal":null,"valueBoolean":true,
-       "valueDate":null,"valueDateTime":null,"valueCoding":null}
+       "valueDate":null,"valueDateTime":null,"valueCoding":null,"valueQuantity":null,
+       "valueReference":null,"valueAttachment":null}
       """;
 
   private static final String FORM_JSON =
       """
       {"serviceRequestId":"sr1","questionnaireResponseId":"qr1",
-       "questionnaire":"http://praxishealthplan.example/fhir/Questionnaire/mri-lumbar-spine",
-       "title":"MRI lumbar spine","status":"in-progress",
+       "questionnaire":"http://praxishealthplan.example/fhir/Questionnaire/echocardiogram",
+       "title":"Echocardiogram documentation","status":"in-progress",
+       "signatureRequired":true,"signedAt":null,
        "items":[
-        {"linkId":"neurological-deficit","text":"Deficit?","type":"boolean","required":true,
-         "repeats":false,"readOnly":false,"options":[],"enableWhen":[],"enableBehavior":null,
+        {"linkId":"prior-echo-done","prefix":null,"text":"Prior echo?","textXhtml":null,
+         "type":"boolean","required":true,"repeats":false,"readOnly":false,"hidden":false,
+         "calculated":false,"options":[],"enableWhen":[],"enableBehavior":null,
+         "enabledByExpression":null,"mimeTypes":[],"unitOptions":[],"referenceResources":[],
+         "lookupQuestionnaire":null,"context":[],
          "answers":[{"value":%1$s,"prefilled":true}],"items":[]},
-        {"linkId":"deficit-type","text":"Type","type":"choice","required":false,
-         "repeats":false,"readOnly":false,
-         "options":[{"valueString":null,"valueInteger":null,"valueDecimal":null,
+        {"linkId":"current-symptoms","prefix":"4","text":"Symptoms",
+         "textXhtml":"<div>Symptoms</div>","type":"choice","required":false,"repeats":true,
+         "readOnly":false,"hidden":false,"calculated":false,
+         "options":[{"value":{"valueString":null,"valueInteger":null,"valueDecimal":null,
           "valueBoolean":null,"valueDate":null,"valueDateTime":null,
-          "valueCoding":{"system":"http://example.org","code":"motor","display":"Motor"}}],
-         "enableWhen":[{"question":"neurological-deficit","operator":"=","answer":%1$s}],
-         "enableBehavior":"all","answers":[],"items":[]}]}
+          "valueCoding":{"system":"http://example.org","code":"none","display":"None"},
+          "valueQuantity":null,"valueReference":null,"valueAttachment":null},
+          "exclusive":true,"xhtml":null}],
+         "enableWhen":[{"question":"prior-echo-done","operator":"=","answer":%1$s}],
+         "enableBehavior":"all","enabledByExpression":false,"mimeTypes":[],"unitOptions":[],
+         "referenceResources":[],"lookupQuestionnaire":null,
+         "context":[{"label":"On the chart","values":["Heart failure"]}],
+         "answers":[],"items":[]}]}
       """
           .formatted(YES_JSON);
 
   private static final String SAVE_BODY =
       """
-      {"answers":[{"linkId":"neurological-deficit","values":[{"valueBoolean":true}]}]}
+      {"answers":[{"linkId":"prior-echo-done","values":[{"valueBoolean":true}]}]}
       """;
 
   private static final DocumentationRequest SAVE_REQUEST =
       new DocumentationRequest(
-          List.of(new DocumentationItemAnswers("neurological-deficit", List.of(YES))));
+          List.of(new DocumentationItemAnswers("prior-echo-done", List.of(YES))));
 
   @Autowired private MockMvcTester mvc;
 
@@ -166,6 +204,50 @@ class DocumentationControllerTest {
                 .content(SAVE_BODY))
         .hasStatusOk();
     verify(dtrService).completeDocumentation("sr1", SAVE_REQUEST, null);
+  }
+
+  @Test
+  void completeCarriesTheSignature() {
+    when(dtrService.completeDocumentation(eq("sr1"), any(), isNull())).thenReturn(FORM);
+
+    assertThat(
+            mvc.post()
+                .uri(URI + "/complete")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"answers":[],"signed":true}
+                    """))
+        .hasStatusOk();
+    verify(dtrService)
+        .completeDocumentation("sr1", new DocumentationRequest(List.of(), true), null);
+  }
+
+  @Test
+  void evaluateReturnsTheFormForTheAnswersAsTheSignedInPractitioner() {
+    when(dtrService.evaluateDocumentation(eq("sr1"), any(), eq("pr1"))).thenReturn(FORM);
+
+    assertThat(
+            mvc.post()
+                .uri(URI + "/evaluate")
+                .with(
+                    jwt()
+                        .jwt(token -> token.claim(JwtConfig.PRACTITIONER_ID_CLAIM, "pr1"))
+                        .authorities(RolePermissions.authoritiesFor(List.of(Role.CLINICIAN))))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(SAVE_BODY))
+        .hasStatusOk()
+        .bodyJson()
+        .isStrictlyEqualTo(FORM_JSON);
+    verify(dtrService).evaluateDocumentation("sr1", SAVE_REQUEST, "pr1");
+  }
+
+  @Test
+  void evaluateWithoutAnswersIsABadRequest() {
+    assertThat(
+            mvc.post().uri(URI + "/evaluate").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        .hasStatus(HttpStatus.BAD_REQUEST);
+    verifyNoInteractions(dtrService);
   }
 
   @Test
