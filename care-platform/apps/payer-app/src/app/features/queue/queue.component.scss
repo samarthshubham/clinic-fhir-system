@@ -5,6 +5,11 @@
   max-width: 1400px;
 }
 
+.cp-person,
+time {
+  white-space: nowrap;
+}
+
 .app-queue__row {
   cursor: pointer;
 }

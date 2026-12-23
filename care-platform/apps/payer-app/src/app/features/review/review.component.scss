@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 :host {
   display: flex;
   flex-direction: column;
@@ -126,8 +128,12 @@ h1 {
 }
 
 .app-review__deny {
-  border-color: var(--px-crit);
-  color: var(--px-crit);
+  @include mat.button-overrides(
+    (
+      outlined-outline-color: var(--px-crit),
+      outlined-label-text-color: var(--px-crit),
+    )
+  );
 }
 
 .app-review__denial {

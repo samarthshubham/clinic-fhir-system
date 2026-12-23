@@ -55,8 +55,8 @@
     <section class="app-member-detail__coverages" aria-label="Coverage">
       @for (coverage of s.member.coverages; track coverage.id) {
         <mat-card appearance="outlined" class="app-member-detail__coverage">
-          <mat-card-header>
-            <h2 mat-card-title class="cp-section-title">Coverage</h2>
+          <mat-card-content class="app-member-detail__card-head">
+            <h2 class="cp-section-title">Coverage</h2>
             <span
               [class]="
                 'app-member-detail__status cp-status-badge cp-status-badge--tag cp-status-badge--' +
@@ -64,7 +64,7 @@
               "
               >{{ coverage.status ?? 'unknown' | titlecase }}</span
             >
-          </mat-card-header>
+          </mat-card-content>
           <mat-card-content>
             <dl class="app-member-detail__rows">
               <dt>Plan</dt>

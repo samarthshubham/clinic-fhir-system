@@ -43,7 +43,8 @@ section {
   max-width: 640px;
 }
 
-.app-member-detail__coverage mat-card-header {
+.app-member-detail__card-head {
+  padding-top: 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
