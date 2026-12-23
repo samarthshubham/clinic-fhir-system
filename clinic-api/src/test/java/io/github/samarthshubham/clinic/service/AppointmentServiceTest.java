@@ -3,6 +3,7 @@ package io.github.samarthshubham.clinic.service;
 import static io.github.samarthshubham.clinic.support.FhirClientStub.bundleOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -13,16 +14,29 @@ import io.github.samarthshubham.clinic.client.CrdClient;
 import io.github.samarthshubham.clinic.client.CrdResult;
 import io.github.samarthshubham.clinic.dto.AppointmentRequest;
 import io.github.samarthshubham.clinic.dto.AppointmentResponse;
+import io.github.samarthshubham.clinic.dto.ScheduledAppointment;
+import io.github.samarthshubham.clinic.exception.InvalidDateRangeException;
 import io.github.samarthshubham.clinic.exception.ResourceNotFoundException;
+import io.github.samarthshubham.clinic.exception.StatusTransitionException;
 import io.github.samarthshubham.clinic.mapper.AppointmentMapper;
+import io.github.samarthshubham.clinic.mapper.CoverageMapper;
+import io.github.samarthshubham.clinic.mapper.PatientMapper;
 import io.github.samarthshubham.clinic.support.FhirClientStub;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import org.hl7.fhir.r4.model.Appointment;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.Extension;
+import org.hl7.fhir.r4.model.InstantType;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Reference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class AppointmentServiceTest {
 
@@ -35,7 +49,14 @@ class AppointmentServiceTest {
     fhir = new FhirClientStub();
     crd = mock(CrdService.class);
     when(crd.checkAppointment(any(), any(), any())).thenReturn(CrdResult.none());
-    service = new AppointmentService(fhir.client(), new AppointmentMapper(), crd);
+    service =
+        new AppointmentService(
+            fhir.client(),
+            new AppointmentMapper(),
+            crd,
+            new CoverageService(fhir.client(), new CoverageMapper()),
+            new PatientMapper(),
+            ZoneId.of("Asia/Kolkata"));
   }
 
   @Test
@@ -119,5 +140,131 @@ class AppointmentServiceTest {
             c ->
                 assertThat(LocalDate.parse(c.substring("date=ge".length())))
                     .isBetween(before, LocalDate.now()));
+  }
+
+  @Test
+  void scheduleSearchesWholeDaysInTheClinicZone() {
+    service.getSchedule(LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 5), null);
+
+    assertThat(fhir.lastSearchCriteria(Appointment.class))
+        .containsExactlyInAnyOrder(
+            "date=ge2026-06-01T00:00:00+05:30", "date=lt2026-06-06T00:00:00+05:30", "_count=200");
+  }
+
+  @Test
+  void scheduleCanBeLimitedToOnePractitioner() {
+    service.getSchedule(LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 1), "dr1");
+
+    assertThat(fhir.lastSearchCriteria(Appointment.class)).contains("actor=Practitioner/dr1");
+  }
+
+  @Test
+  void scheduleReadsEveryPageSortedByStartWithPatientAndCoverage() {
+    Bundle first = bundleOf(appointment("a2", "p2", "2026-06-01T11:00:00+05:30"), patient("p2"));
+    first.addLink().setRelation(Bundle.LINK_NEXT).setUrl("page2");
+    fhir.givenSearchResult(Appointment.class, first);
+    fhir.givenPage(
+        "page2", bundleOf(appointment("a1", "p1", "2026-06-01T09:00:00+05:30"), patient("p1")));
+    Coverage coverage = new Coverage();
+    coverage.setBeneficiary(new Reference("Patient/p1"));
+    fhir.givenSearchResult(Coverage.class, bundleOf(coverage));
+
+    var schedule = service.getSchedule(LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 1), null);
+
+    assertThat(schedule.total()).isEqualTo(2);
+    assertThat(schedule.items())
+        .extracting(
+            ScheduledAppointment::id,
+            ScheduledAppointment::patientName,
+            ScheduledAppointment::mrn,
+            ScheduledAppointment::coverageStatus)
+        .containsExactly(
+            tuple("a1", "Test p1", "PX-p1", "active"), tuple("a2", "Test p2", "PX-p2", null));
+    assertThat(fhir.searchCount(Coverage.class)).isEqualTo(1);
+    assertThat(fhir.lastSearchCriteria(Coverage.class))
+        .contains("status=active", "beneficiary=Patient/p1,Patient/p2");
+  }
+
+  @Test
+  void scheduleKeepsAnAppointmentWhosePatientWasNotReturned() {
+    fhir.givenSearchResult(
+        Appointment.class, bundleOf(appointment("a1", "p1", "2026-06-01T09:00:00+05:30")));
+
+    var schedule = service.getSchedule(LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 1), null);
+
+    assertThat(schedule.items())
+        .singleElement()
+        .satisfies(
+            item -> {
+              assertThat(item.patientName()).isNull();
+              assertThat(item.mrn()).isNull();
+              assertThat(item.coverageStatus()).isNull();
+            });
+  }
+
+  @ParameterizedTest
+  @CsvSource({"2026-06-02,2026-06-01", "2026-06-01,2026-07-02"})
+  void scheduleRejectsAReversedOrOverlongRange(LocalDate from, LocalDate to) {
+    assertThatThrownBy(() -> service.getSchedule(from, to, null))
+        .isInstanceOf(InvalidDateRangeException.class);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"booked,arrived", "booked,noshow", "booked,cancelled", "arrived,fulfilled"})
+  void changesStatusAlongAnAllowedTransition(String from, String to) {
+    givenAppointmentIn(from);
+
+    assertThat(service.changeStatus("a1", to).status()).isEqualTo(to);
+    assertThat(fhir.stored(Appointment.class, "a1").getStatus().toCode()).isEqualTo(to);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "booked,fulfilled",
+    "booked,booked",
+    "booked,waitlist",
+    "booked,unknown-status",
+    "arrived,booked",
+    "arrived,noshow",
+    "arrived,cancelled",
+    "fulfilled,arrived",
+    "noshow,arrived",
+    "cancelled,booked",
+    "pending,arrived"
+  })
+  void rejectsAnyOtherStatusChange(String from, String to) {
+    givenAppointmentIn(from);
+
+    assertThatThrownBy(() -> service.changeStatus("a1", to))
+        .isInstanceOf(StatusTransitionException.class);
+    assertThat(fhir.updated()).isEmpty();
+  }
+
+  @Test
+  void changingAnUnknownAppointmentThrowsNotFound() {
+    assertThatThrownBy(() -> service.changeStatus("missing", "arrived"))
+        .isInstanceOf(ResourceNotFoundException.class);
+  }
+
+  private void givenAppointmentIn(String status) {
+    Appointment stored = new Appointment();
+    stored.setStatus(Appointment.AppointmentStatus.fromCode(status));
+    fhir.givenStored(stored, "a1");
+  }
+
+  private static Appointment appointment(String id, String patientId, String start) {
+    Appointment appointment = new Appointment();
+    appointment.setId(id);
+    appointment.setStartElement(new InstantType(start));
+    appointment.addParticipant().setActor(new Reference("Patient/" + patientId));
+    return appointment;
+  }
+
+  private static Patient patient(String id) {
+    Patient patient = new Patient();
+    patient.setId(id);
+    patient.addName().setFamily(id).addGiven("Test");
+    patient.addIdentifier().setSystem(PatientMapper.MRN_SYSTEM).setValue("PX-" + id);
+    return patient;
   }
 }

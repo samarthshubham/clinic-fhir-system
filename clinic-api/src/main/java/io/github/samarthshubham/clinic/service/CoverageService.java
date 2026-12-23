@@ -10,7 +10,10 @@ import io.github.samarthshubham.clinic.exception.ReferenceValidationException;
 import io.github.samarthshubham.clinic.exception.ResourceNotFoundException;
 import io.github.samarthshubham.clinic.mapper.CoverageMapper;
 import io.github.samarthshubham.clinic.mapper.PageMapper;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.Identifier;
@@ -18,6 +21,9 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class CoverageService {
+
+  private static final int PATIENTS_PER_SEARCH = 100;
+  private static final int SEARCH_PAGE_SIZE = 200;
 
   private final IGenericClient fhirClient;
   private final CoverageMapper coverageMapper;
@@ -95,6 +101,29 @@ public class CoverageService {
             .distinct()
             .toList();
     return memberIds.size() == 1 ? Optional.of(memberIds.getFirst()) : Optional.empty();
+  }
+
+  public Set<String> patientsWithActiveCoverage(List<String> patientIds) {
+    Set<String> covered = new HashSet<>();
+    for (int from = 0; from < patientIds.size(); from += PATIENTS_PER_SEARCH) {
+      List<String> batch =
+          patientIds.subList(from, Math.min(from + PATIENTS_PER_SEARCH, patientIds.size()));
+      Bundle first =
+          fhirClient
+              .search()
+              .forResource(Coverage.class)
+              .where(
+                  new ReferenceClientParam("beneficiary")
+                      .hasAnyOfIds(batch.stream().map(id -> "Patient/" + id).toList()))
+              .and(new TokenClientParam("status").exactly().code("active"))
+              .count(SEARCH_PAGE_SIZE)
+              .returnBundle(Bundle.class)
+              .execute();
+      FhirPages.resources(fhirClient, first, Coverage.class)
+          .forEach(
+              coverage -> covered.add(coverage.getBeneficiary().getReferenceElement().getIdPart()));
+    }
+    return covered;
   }
 
   public CoverageResponse findActiveCoverage(String patientId) {

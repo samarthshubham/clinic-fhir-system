@@ -1,0 +1,189 @@
+<section class="schedule" aria-labelledby="schedule-title">
+  <header class="schedule__header">
+    <h1 id="schedule-title" class="schedule__title">Schedule</h1>
+    <span class="schedule__summary cp-font-mono" aria-live="polite">
+      {{ scope() === 'mine' ? userName : 'All clinicians' }}
+      @if (!isLoading() && !hasError()) {
+        · {{ visitCount() }} {{ visitCount() === 1 ? 'visit' : 'visits' }}
+      }
+    </span>
+    <div class="schedule__actions">
+      @if (practitionerId) {
+        <mat-button-toggle-group
+          class="schedule__scope"
+          aria-label="Whose visits"
+          hideSingleSelectionIndicator
+          [value]="scope()"
+          (change)="setScope($event.value)"
+        >
+          <mat-button-toggle value="mine">Mine</mat-button-toggle>
+          <mat-button-toggle value="all">All clinicians</mat-button-toggle>
+        </mat-button-toggle-group>
+      }
+      <button mat-flat-button type="button" (click)="newAppointment()">
+        <mat-icon aria-hidden="true">add</mat-icon>
+        New appointment
+      </button>
+    </div>
+  </header>
+
+  <div class="schedule__week">
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Previous week"
+      (click)="shiftWeek(-1)"
+    >
+      <mat-icon aria-hidden="true">chevron_left</mat-icon>
+    </button>
+    <mat-button-toggle-group
+      class="schedule__days"
+      aria-label="Day"
+      hideSingleSelectionIndicator
+      [value]="selected()"
+      (change)="selectDay($event.value)"
+    >
+      @for (day of days(); track day.iso) {
+        <mat-button-toggle [value]="day.iso">
+          <span class="schedule__weekday">{{ day.date | date: 'EEE' }}</span>
+          <span class="schedule__date">
+            {{ day.date | date: 'd' }}
+            <span class="schedule__count cp-font-mono"
+              >· {{ isLoading() || hasError() ? '–' : day.count }}</span
+            >
+          </span>
+        </mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Next week"
+      (click)="shiftWeek(1)"
+    >
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    </button>
+  </div>
+
+  <div class="schedule__card">
+    @if (isLoading()) {
+      <p class="schedule__state" role="status">Loading schedule…</p>
+    } @else if (hasError()) {
+      <div class="schedule__state" role="alert">
+        <p>Could not load the schedule.</p>
+        <button mat-stroked-button type="button" (click)="retry()">
+          Try again
+        </button>
+      </div>
+    } @else if (rows().length === 0) {
+      <p class="schedule__state">
+        No visits on {{ selected() | date: 'd MMM' }}.
+      </p>
+    } @else {
+      <table mat-table [dataSource]="rows()" aria-label="Visits">
+        <ng-container matColumnDef="time">
+          <th mat-header-cell *matHeaderCellDef>Time</th>
+          <td mat-cell *matCellDef="let visit">
+            <span class="schedule__time cp-font-mono">{{
+              visit.start | date: 'HH:mm'
+            }}</span>
+            @if (minutes(visit); as length) {
+              <span class="schedule__sub cp-font-mono">{{ length }} min</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="patient">
+          <th mat-header-cell *matHeaderCellDef>Patient</th>
+          <td mat-cell *matCellDef="let visit">
+            @if (canOpenChart && visit.patientId) {
+              <a
+                class="schedule__patient"
+                [routerLink]="['/patients', visit.patientId]"
+                >{{ visit.patientName ?? 'Unknown patient' }}</a
+              >
+            } @else {
+              <span class="schedule__patient">{{
+                visit.patientName ?? 'Unknown patient'
+              }}</span>
+            }
+            @if (visit.mrn) {
+              <span class="schedule__sub cp-font-mono">{{ visit.mrn }}</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="reason">
+          <th mat-header-cell *matHeaderCellDef>Reason</th>
+          <td mat-cell *matCellDef="let visit">
+            {{ visit.description ?? '—' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="coverage">
+          <th mat-header-cell *matHeaderCellDef>Coverage</th>
+          <td mat-cell *matCellDef="let visit">
+            @if (visit.coverageStatus === 'active') {
+              <span
+                class="cp-status-badge cp-status-badge--success schedule__chip"
+                >Active</span
+              >
+            } @else {
+              <span class="cp-status-badge schedule__chip schedule__chip--mute"
+                >None</span
+              >
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let visit">
+            <span
+              class="cp-status-badge schedule__chip"
+              [class.cp-status-badge--info]="visit.status === 'arrived'"
+              [class.schedule__chip--accent]="visit.status === 'booked'"
+              [class.schedule__chip--mute]="
+                visit.status !== 'arrived' && visit.status !== 'booked'
+              "
+              >{{ visit.status === 'noshow' ? 'No show' : visit.status }}</span
+            >
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="action">
+          <th mat-header-cell *matHeaderCellDef aria-label="Action"></th>
+          <td mat-cell *matCellDef="let visit" class="schedule__action">
+            @if (visit.status === 'booked') {
+              <button mat-button type="button" (click)="checkIn(visit)">
+                Check in
+              </button>
+            } @else if (canOpenChart && visit.patientId) {
+              @if (visit.status === 'arrived') {
+                <button mat-button type="button" (click)="startVisit(visit)">
+                  Start visit
+                </button>
+              } @else {
+                <a mat-button [routerLink]="['/patients', visit.patientId]"
+                  >Open chart</a
+                >
+              }
+            }
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let visit; columns: columns"
+          [class.schedule__row--arrived]="visit.status === 'arrived'"
+        ></tr>
+      </table>
+    }
+  </div>
+
+  <p class="schedule__note">
+    Status follows the FHIR Appointment: booked, arrived, fulfilled, noshow,
+    cancelled. Booking runs the payer's appointment-book coverage check.
+  </p>
+</section>

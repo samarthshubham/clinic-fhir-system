@@ -1,0 +1,76 @@
+<h2 mat-dialog-title>New appointment</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content class="app-appointment-dialog__fields">
+    <mat-form-field appearance="outline" class="app-appointment-dialog__wide">
+      <mat-label>Patient</mat-label>
+      <input
+        matInput
+        formControlName="patient"
+        placeholder="Search by name"
+        required
+        [matAutocomplete]="patients"
+      />
+      <mat-autocomplete #patients="matAutocomplete" [displayWith]="patientName">
+        @for (patient of matches() ?? []; track patient.id) {
+          <mat-option [value]="patient"
+            >{{ patient.name }} · {{ patient.dob }}</mat-option
+          >
+        }
+      </mat-autocomplete>
+      @if (matches() === null) {
+        <mat-hint>Could not search patients</mat-hint>
+      }
+      <mat-error>Choose a patient from the list</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Date</mat-label>
+      <input matInput type="date" formControlName="day" required />
+      <mat-error>Date is required</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Start time</mat-label>
+      <input matInput type="time" formControlName="time" required />
+      <mat-error>Start time is required</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Length</mat-label>
+      <mat-select formControlName="minutes">
+        @for (length of lengths; track length) {
+          <mat-option [value]="length">{{ length }} min</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Reason</mat-label>
+      <input matInput formControlName="reason" />
+    </mat-form-field>
+
+    @if (data.practitionerId) {
+      <mat-checkbox formControlName="withMe">Book with me</mat-checkbox>
+    }
+
+    @if (state(); as s) {
+      @if (s.status === 'error') {
+        <p class="app-appointment-dialog__error" role="alert">
+          {{ s.message }}
+        </p>
+      }
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancel</button>
+    <button
+      mat-flat-button
+      type="submit"
+      [disabled]="state().status === 'saving'"
+    >
+      {{ state().status === 'saving' ? 'Booking…' : 'Book' }}
+    </button>
+  </mat-dialog-actions>
+</form>

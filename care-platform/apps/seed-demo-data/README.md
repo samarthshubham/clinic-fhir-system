@@ -122,6 +122,10 @@ The RxNorm fragment pins the November 2026 RxNorm concepts used by the formulary
 - Payer dates are set by the first run and stay fixed after that. The provider `Coverage` reuses the payer `Coverage`'s start date (and its end date, when the provider row has one), so both sides keep the same period on every rerun.
 - Each payer scenario first gets a payer-api system token (`client_credentials`) and keeps it on the world as `payerApiToken`, for payer stories that will call payer-api. The defaults are the dev client `clinic-api` / `dev-only-clinic-api-client-secret` from payer-api's `application-dev.yaml`. Override them with `PAYER_CLIENT_ID` / `PAYER_CLIENT_SECRET`, and the URLs with `PAYER_FHIR_URL` (default `http://localhost:8081/fhir`) and `PAYER_API_URL` (default `http://localhost:9095`).
 
+### Today's visits (`src/features/visits/visits-today.feature`)
+
+Runs last. Books one visit today for each demo patient, at a fixed local time, with `user-clinician`, then moves it to its status through `POST /api/appointments/{id}/status` (two fulfilled, one arrived, the rest booked). A rerun, on the same day or later, replaces that visit.
+
 ---
 
 ## Patient profiles

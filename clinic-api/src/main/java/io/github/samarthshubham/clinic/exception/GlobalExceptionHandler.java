@@ -55,6 +55,17 @@ public class GlobalExceptionHandler {
     return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(409, ex.getMessage()));
   }
 
+  @ExceptionHandler(StatusTransitionException.class)
+  public ResponseEntity<ErrorResponse> handleStatusTransition(StatusTransitionException ex) {
+    return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+        .body(new ErrorResponse(422, ex.getMessage()));
+  }
+
+  @ExceptionHandler(InvalidDateRangeException.class)
+  public ResponseEntity<ErrorResponse> handleInvalidDateRange(InvalidDateRangeException ex) {
+    return ResponseEntity.badRequest().body(new ErrorResponse(400, ex.getMessage()));
+  }
+
   @ExceptionHandler(PasRequestException.class)
   public ResponseEntity<ErrorResponse> handlePasRequest(PasRequestException ex) {
     return ResponseEntity.badRequest().body(new ErrorResponse(400, ex.getMessage()));

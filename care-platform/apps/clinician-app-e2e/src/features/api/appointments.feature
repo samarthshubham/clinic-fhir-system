@@ -41,3 +41,52 @@ Feature: Appointments
       {"patientId":"{patient}","end":"{daysAhead:2}T09:30:00","status":"booked"}
       """
     Then the response status is 400
+
+  Scenario: The schedule lists a day's appointments with patient details
+    Given "clinician" creates "appointment" with POST "/api/appointments":
+      """
+      {"patientId":"{patient}","start":"{localDay:40}T00:15:00","end":"{localDay:40}T00:45:00","description":"Early visit","status":"booked"}
+      """
+    When I send GET "/api/appointments?from={localDay:40}&to={localDay:40}"
+    Then the response status is 200
+    And some item in "items" has "patientId" equal to "{patient}"
+    And the response field "items.0.patientName" is not empty
+
+  Scenario: An appointment moves from booked to arrived to fulfilled
+    Given "clinician" creates "appointment" with POST "/api/appointments":
+      """
+      {"patientId":"{patient}","start":"{localDay:2}T09:00:00","end":"{localDay:2}T09:30:00","status":"booked"}
+      """
+    When I send POST "/api/appointments/{appointment}/status" with body:
+      """
+      {"status":"arrived"}
+      """
+    Then the response status is 200
+    And the response field "status" is "arrived"
+    When I send POST "/api/appointments/{appointment}/status" with body:
+      """
+      {"status":"fulfilled"}
+      """
+    Then the response status is 200
+    And the response field "status" is "fulfilled"
+    When I send POST "/api/appointments/{appointment}/status" with body:
+      """
+      {"status":"cancelled"}
+      """
+    Then the response status is 422
+
+  Scenario: A booked appointment cannot be fulfilled without arriving
+    Given "clinician" creates "appointment" with POST "/api/appointments":
+      """
+      {"patientId":"{patient}","start":"{localDay:2}T10:00:00","end":"{localDay:2}T10:30:00","status":"booked"}
+      """
+    When I send POST "/api/appointments/{appointment}/status" with body:
+      """
+      {"status":"fulfilled"}
+      """
+    Then the response status is 422
+    When I send POST "/api/appointments/{appointment}/status" with body:
+      """
+      {"status":"noshow"}
+      """
+    Then the response status is 200
