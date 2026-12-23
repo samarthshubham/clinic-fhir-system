@@ -2,7 +2,8 @@
 Feature: Clinician Today page
 
   Scenario: A clinician sees today's visit and the next patient
-    Given a test patient "today"
+    Given I open the clinician app without signing in
+    And a test patient "today"
     And "clinician" creates "appointment" with POST "/api/appointments":
       """
       {"patientId":"{patient}","practitionerId":"user-clinician","start":"{localDay:0}T00:05:00","end":"{localDay:0}T00:20:00","description":"Today page check","status":"booked"}
