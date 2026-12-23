@@ -113,7 +113,7 @@ payer-api/          Payer Spring Boot service (Maven, port 9095), client of the 
   integration-tests/ Postman collections for the seeded payer stack
 
 care-platform/      Angular 21 Nx monorepo
-  apps/clinician-app/   Clinician-facing UI: login, patient roster, 3-panel dashboard, Inbox
+  apps/clinician-app/   Clinician-facing UI: login, Today, patient roster, schedule, orders worklist, 3-panel dashboard, Inbox
   apps/patient-app/     Patient-facing UI: login, home, vitals (charts + recording), messages, profile
   apps/payer-app/       Payer UM reviewer UI: login, top bar shell (Queue, Members search + /members/:id detail, Directory, Metrics); proxies /api → payer-api :9095
   apps/clinician-app-e2e/, apps/patient-app-e2e/, apps/payer-app-e2e/  Cypress + Cucumber e2e suites (@api, @ui, @journey)
