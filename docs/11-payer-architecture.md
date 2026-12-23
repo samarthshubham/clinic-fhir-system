@@ -6,28 +6,28 @@ How the payer side (a fictional health plan, **Praxis Health Plan**) sits next t
 
 ![Payer and provider architecture](diagrams/payer-architecture.png)
 
-| Layer      | Provider side (exists)                                                               | Payer side (new)                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| UI         | clinician-app, patient-app                                                           | payer-app: utilization management (UM) reviewer                                                               |
-| API        | clinic-api :9090: JSON for its apps, and the **client** of the payer's Da Vinci APIs | payer-api :9095: `/fhir` interop **server**, `/cds-services` (CRD), `/oauth/token`, `/api` JSON for payer-app |
-| FHIR store | provider HAPI :8080 (database `hapi`)                                                | payer HAPI :8081 (database `hapi_payer`, IG packages loaded)                                                  |
-| Storage    | one PostgreSQL 15 container                                                          |                                                                                                               |
+| Layer | Provider side (exists) | Payer side (new) |
+|---|---|---|
+| UI | clinician-app, patient-app | payer-app: utilization management (UM) reviewer |
+| API | clinic-api :9090: JSON for its apps, and the **client** of the payer's Da Vinci APIs | payer-api :9095: `/fhir` interop **server**, `/cds-services` (CRD), `/oauth/token`, `/api` JSON for payer-app |
+| FHIR store | provider HAPI :8080 (database `hapi`) | payer HAPI :8081 (database `hapi_payer`, IG packages loaded) |
+| Storage | one PostgreSQL 15 container | |
 
 The two sides share nothing but HTTP. A patient in the clinic and a member at the payer are different FHIR resources in different servers, linked by the member id on `Coverage`. This mirrors real life and is why Payer-to-Payer needs `$member-match` ([ADR 0001](adr/0001-separate-payer-service.md)).
 
 ## 2. Who calls whom
 
-| From → to               | Call                                                                        | IG                  |
-| ----------------------- | --------------------------------------------------------------------------- | ------------------- |
-| clinic-api → payer-api  | `POST /cds-services/{hook}` on order sign and appointment book              | CRD                 |
-| clinic-api → payer-api  | `Questionnaire/$questionnaire-package`                                      | DTR                 |
-| clinic-api → payer-api  | `Claim/$submit`, `Claim/$inquire`                                           | PAS                 |
-| payer HAPI → clinic-api | rest-hook on `ClaimResponse` change (shared secret)                         | PAS notification    |
-| payer-api → clinic-api  | `POST /fhir/Task` (attachment request)                                      | CDex                |
-| clinic-api → payer-api  | `Claim/$submit-attachment`                                                  | CDex                |
-| clinic-api → payer-api  | Patient Access reads (member token), `Group/{id}/$export` (Provider Access) | PDex, ATR           |
-| other payer → payer-api | `Patient/$member-match`, then a member-scoped `$export`                     | PDex, HRex          |
-| anyone → payer-api      | Plan-Net and Formulary search, no auth                                      | Plan-Net, Formulary |
+| From → to | Call | IG |
+|---|---|---|
+| clinic-api → payer-api | `POST /cds-services/{hook}` on order sign and appointment book | CRD |
+| clinic-api → payer-api | `Questionnaire/$questionnaire-package` | DTR |
+| clinic-api → payer-api | `Claim/$submit`, `Claim/$inquire` | PAS |
+| payer HAPI → clinic-api | rest-hook on `ClaimResponse` change (shared secret) | PAS notification |
+| payer-api → clinic-api | `POST /fhir/Task` (attachment request) | CDex |
+| clinic-api → payer-api | `Claim/$submit-attachment` | CDex |
+| clinic-api → payer-api | Patient Access reads (member token), `Group/{id}/$export` (Provider Access) | PDex, ATR |
+| other payer → payer-api | `Patient/$member-match`, then a member-scoped `$export` | PDex, HRex |
+| anyone → payer-api | Plan-Net and Formulary search, no auth | Plan-Net, Formulary |
 
 ### Prior auth sequence
 
@@ -40,6 +40,7 @@ The Patient Access API serves member-scoped R4 reads and searches at `/fhir/{typ
 ExplanationOfBenefit includes CARIN claims and PDex prior authorizations. Select prior authorizations with the standard `_profile=http://hl7.org/fhir/us/davinci-pdex/StructureDefinition/pdex-priorauthorization` filter. The public CapabilityStatement lists supported profiles and search parameters for each type. The supported grants and scopes are published at `/fhir/.well-known/smart-configuration`. [PDex 2.2 prior authorization profile](https://hl7.org/fhir/us/davinci-pdex/STU2.2/StructureDefinition-pdex-priorauthorization.html)
 
 My insurance reads `GET /api/patients/{id}/insurance` from clinic-api. The endpoint requires patient self-access. clinic-api exchanges for a member token using the chart's payer link, then searches Coverage and ExplanationOfBenefit at payer-api. The JSON summary includes current or most recent coverage, claims, and prior authorization decisions from the PDex review action codes. Historical claims remain available when coverage ends. See [member authentication](15-payer-auth.md#4-members-patientrs-and-the-patient-claim).
+
 
 ![PDex flows](diagrams/pdex-flows.png)
 
@@ -73,23 +74,23 @@ clinic-api gets two additions:
 
 Staff bearer token from `POST /api/auth/login` ([15-payer-auth.md](15-payer-auth.md)). Errors are `{ "status", "message" }`: 404 for an unknown member, 503 when the payer HAPI is down, 502 when it answers with an error (its diagnostics are not passed on).
 
-| Method | Path                           | Permission    | Returns                                                            |
-| ------ | ------------------------------ | ------------- | ------------------------------------------------------------------ |
-| `GET`  | `/api/members?name=&memberId=` | `member:read` | `PageResponse<MemberSummary>`: `{items, total}`, up to 100 members |
-| `GET`  | `/api/members/{id}`            | `member:read` | `MemberResponse`                                                   |
+| Method | Path | Permission | Returns |
+|---|---|---|---|
+| `GET` | `/api/members?name=&memberId=` | `member:read` | `PageResponse<MemberSummary>`: `{items, total}`, up to 100 members |
+| `GET` | `/api/members/{id}` | `member:read` | `MemberResponse` |
 
 How `MemberService` reads the payer HAPI:
 
-| DTO field                                        | Payer HAPI query / FHIR path                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| search                                           | `Patient?identifier=http://praxishealthplan.example/fhir/identifier/member-id\|{memberId}` (system only when `memberId` is blank, so only members match), `&name={name}`, `&_revinclude=Coverage:beneficiary`                                                                                                                                                                                                                                                                             |
-| `id`                                             | `Patient.id`, the path variable of the detail endpoint                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `memberId`                                       | `Patient.identifier[system=…/member-id].value`; a Patient without one is not a member (404)                                                                                                                                                                                                                                                                                                                                                                                               |
-| `firstName`, `lastName`, `dateOfBirth`, `gender` | `Patient.name[0].given`, `.family`, `Patient.birthDate`, `Patient.gender`                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `planName`, `coverageStatus` (search)            | the current Coverage: the newest `active` one, else the newest by `period.start`; `Coverage.class[type=plan].name`, `Coverage.status`                                                                                                                                                                                                                                                                                                                                                     |
-| `coverages[]` (detail)                           | `Coverage?beneficiary=Patient/{id}`, newest first: `status`, `period`, `payor[0].display`, `relationship`                                                                                                                                                                                                                                                                                                                                                                                 |
-| `coverages[].plan`                               | `InsurancePlan?identifier=…/insurance-plan\|{Coverage.class[type=plan].value}`: `id`, `name`, `plan[0].type.text`; falls back to the Coverage class when the plan is missing                                                                                                                                                                                                                                                                                                              |
-| `priorAuths[]` (detail)                          | `Claim?patient=Patient/{id}&use=preauthorization&_revinclude=ClaimResponse:request&_sort=-created`: `Claim.status`, `created`, `item[0].productOrService`, and `ClaimResponse.outcome` / `preAuthRef`. `decision` is read from the current ClaimResponse review actions (X12 306 `A4` pended, `A3` denied, `A1` approved, otherwise null) because `outcome` only says processing completed. `serviceCode` and `serviceCodeSystem` come from the item coding. `Claim/$submit` stores them. |
+| DTO field | Payer HAPI query / FHIR path |
+|---|---|
+| search | `Patient?identifier=http://praxishealthplan.example/fhir/identifier/member-id\|{memberId}` (system only when `memberId` is blank, so only members match), `&name={name}`, `&_revinclude=Coverage:beneficiary` |
+| `id` | `Patient.id`, the path variable of the detail endpoint |
+| `memberId` | `Patient.identifier[system=…/member-id].value`; a Patient without one is not a member (404) |
+| `firstName`, `lastName`, `dateOfBirth`, `gender` | `Patient.name[0].given`, `.family`, `Patient.birthDate`, `Patient.gender` |
+| `planName`, `coverageStatus` (search) | the current Coverage: the newest `active` one, else the newest by `period.start`; `Coverage.class[type=plan].name`, `Coverage.status` |
+| `coverages[]` (detail) | `Coverage?beneficiary=Patient/{id}`, newest first: `status`, `period`, `payor[0].display`, `relationship` |
+| `coverages[].plan` | `InsurancePlan?identifier=…/insurance-plan\|{Coverage.class[type=plan].value}`: `id`, `name`, `plan[0].type.text`; falls back to the Coverage class when the plan is missing |
+| `priorAuths[]` (detail) | `Claim?patient=Patient/{id}&use=preauthorization&_revinclude=ClaimResponse:request&_sort=-created`: `Claim.status`, `created`, `item[0].productOrService`, and `ClaimResponse.outcome` / `preAuthRef`. `decision` is read from the current ClaimResponse review actions (X12 306 `A4` pended, `A3` denied, `A1` approved, otherwise null) because `outcome` only says processing completed. `serviceCode` and `serviceCodeSystem` come from the item coding. `Claim/$submit` stores them. |
 
 payer-app shows the search at `/members` (a sortable, paged `mat-table`) and the detail at `/members/:id`.
 
@@ -97,21 +98,21 @@ payer-app shows the search at `/members` (a sortable, paged `mat-table`) and the
 
 The `cdshooks` package serves [CRD 2.2.1](https://hl7.org/fhir/us/davinci-crd/STU2.2/) over CDS Hooks. Bodies are CDS Hooks JSON with FHIR R4 resources inside; errors are an `OperationOutcome` with the HTTP status.
 
-| Method | Path                                 | Auth                                                               | Returns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------ | ------------------------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/cds-services`                      | public                                                             | discovery: `order-sign-crd`, `order-select-crd`, `appointment-book-crd`, `encounter-start-crd` and `order-dispatch-crd`, each with `davinci-crd.version: ["2.2"]`, one `davinci-crd.configuration-options` entry (`coverage-info`, boolean, default `true`) and the prefetch templates below. A request with `extension."davinci-crd.configuration"."coverage-info": false` gets empty `cards` and no `systemActions` (CDS Hooks omits an empty array); unknown configuration keys are ignored |
-| `POST` | `/cds-services/order-sign-crd`       | system token with `system/Coverage.r`, or a trusted CDS client JWT | cards + `systemActions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `POST` | `/cds-services/order-select-crd`     | same                                                               | same, without documentation                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `POST` | `/cds-services/appointment-book-crd` | same                                                               | same as order-sign, for each `Appointment` in `context.appointments` (code: `serviceType[0]`)                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `POST` | `/cds-services/encounter-start-crd`  | same                                                               | same as order-select (a CRD secondary hook, so no documentation), for the `encounter` prefetch, which must be `context.encounterId` (code: `type[0]`)                                                                                                                                                                                                                                                                                                                                          |
-| `POST` | `/cds-services/order-dispatch-crd`   | same                                                               | same as order-sign, for the `ServiceRequest`s in the `dispatchedOrders` prefetch named in `context.dispatchedOrders`; the card names the performer (`context.performer`, else the `owner` of the order's Task in `context.fulfillmentTasks`). Each fulfillment Task's `focus` must be a dispatched order, and performer and owner must be references, else 400                                                                                                                                 |
+| Method | Path | Auth | Returns |
+|---|---|---|---|
+| `GET` | `/cds-services` | public | discovery: `order-sign-crd`, `order-select-crd`, `appointment-book-crd`, `encounter-start-crd` and `order-dispatch-crd`, each with `davinci-crd.version: ["2.2"]`, one `davinci-crd.configuration-options` entry (`coverage-info`, boolean, default `true`) and the prefetch templates below. A request with `extension."davinci-crd.configuration"."coverage-info": false` gets empty `cards` and no `systemActions` (CDS Hooks omits an empty array); unknown configuration keys are ignored |
+| `POST` | `/cds-services/order-sign-crd` | system token with `system/Coverage.r`, or a trusted CDS client JWT | cards + `systemActions` |
+| `POST` | `/cds-services/order-select-crd` | same | same, without documentation |
+| `POST` | `/cds-services/appointment-book-crd` | same | same as order-sign, for each `Appointment` in `context.appointments` (code: `serviceType[0]`) |
+| `POST` | `/cds-services/encounter-start-crd` | same | same as order-select (a CRD secondary hook, so no documentation), for the `encounter` prefetch, which must be `context.encounterId` (code: `type[0]`) |
+| `POST` | `/cds-services/order-dispatch-crd` | same | same as order-sign, for the `ServiceRequest`s in the `dispatchedOrders` prefetch named in `context.dispatchedOrders`; the card names the performer (`context.performer`, else the `owner` of the order's Task in `context.fulfillmentTasks`). Each fulfillment Task's `focus` must be a dispatched order, and performer and owner must be references, else 400 |
 
-| Prefetch key       | Template                                                                                  |
-| ------------------ | ----------------------------------------------------------------------------------------- |
-| `patient`          | `Patient/{{context.patientId}}`                                                           |
-| `coverage`         | `Coverage?patient={{context.patientId}}&status=active`                                    |
-| `practitioner`     | `{{context.userId}}` (not on order-dispatch, which has no `userId`)                       |
-| `encounter`        | `Encounter/{{context.encounterId}}` (encounter-start only)                                |
+| Prefetch key | Template |
+|---|---|
+| `patient` | `Patient/{{context.patientId}}` |
+| `coverage` | `Coverage?patient={{context.patientId}}&status=active` |
+| `practitioner` | `{{context.userId}}` (not on order-dispatch, which has no `userId`) |
+| `encounter` | `Encounter/{{context.encounterId}}` (encounter-start only) |
 | `dispatchedOrders` | `ServiceRequest?_id={{context.dispatchedOrders.ServiceRequest.id}}` (order-dispatch only) |
 
 How a hook is answered:
@@ -123,12 +124,12 @@ How a hook is answered:
 
 Each order, appointment or encounter gets a `systemActions` entry of type `update`: the resource with the `ext-coverage-information` extension added. The card detail names what it is about ("this order", "this appointment", "this encounter", "this order at Organization/…").
 
-| Case                                                              | `covered`     | `pa-needed`   | Also                                                         | Card                                              |
-| ----------------------------------------------------------------- | ------------- | ------------- | ------------------------------------------------------------ | ------------------------------------------------- |
-| no PA (or waived for `stat`)                                      | `covered`     | `no-auth`     |                                                              | info, "Covered, no prior authorization needed: …" |
-| PA, no documentation                                              | `covered`     | `auth-needed` |                                                              | warning, "Prior authorization needed: …"          |
-| PA + documentation (order-sign, appointment-book, order-dispatch) | `covered`     | `auth-needed` | `doc-needed=clinical`, `reason`, `questionnaire`             | warning, "Prior authorization needed: …"          |
-| member not found / no active coverage                             | `not-covered` |               | `reason` = CRD `temp#no-member-found` / `no-active-coverage` | warning, "Coverage could not be verified"         |
+| Case | `covered` | `pa-needed` | Also | Card |
+|---|---|---|---|---|
+| no PA (or waived for `stat`) | `covered` | `no-auth` | | info, "Covered, no prior authorization needed: …" |
+| PA, no documentation | `covered` | `auth-needed` | | warning, "Prior authorization needed: …" |
+| PA + documentation (order-sign, appointment-book, order-dispatch) | `covered` | `auth-needed` | `doc-needed=clinical`, `reason`, `questionnaire` | warning, "Prior authorization needed: …" |
+| member not found / no active coverage | `not-covered` | | `reason` = CRD `temp#no-member-found` / `no-active-coverage` | warning, "Coverage could not be verified" |
 
 Every extension also has `coverage` (the client's Coverage), `date` and a `coverage-assertion-id`. Card and assertion ids are UUIDs derived from `hookInstance` and the order, so a retried hook gets the same ids.
 
@@ -213,6 +214,7 @@ The payer API registers one named R4 rest-hook in the payer HAPI for `ClaimRespo
 `GET /api/prior-auths/{orderId}/documents` lists eligible chart documents for the order's patient. On submit, clinic-api checks the patient's active coverage with this payer and rereads each selection to verify patient ownership and eligibility. The dialog can send up to ten same-patient report summaries and visit notes. Diagnostic report selections generate progress notes that identify the source report and quote its recorded conclusion.
 
 Unsolicited documents go in the original PAS request as inline PAS DocumentReferences referenced by `Claim.supportingInfo:AdditionalInformation`. Payer-api checks each document subject against the Claim patient, then saves the Claim and attachments together. The reviewer sees them on the authorization's review page. [PAS Claim supporting information](https://hl7.org/fhir/us/davinci-pas/2.2.1/en/StructureDefinition-profile-claim-definitions.html#Claim.supportingInfo:AdditionalInformation)
+
 
 The tracker conditionally creates one provider HAPI Bundle per clinic Claim identifier. The Bundle stores the minimum inquiry context and current ClaimResponse, excluding the submitted documentation and claim lines. The webhook and the scheduled poll (default one minute, configurable with `PAS_DECISION_POLL_INTERVAL`) refresh pending records from `Claim/$inquire`. The clinic checks the returned patient, provider, payer and authorization reference before applying a final result. An Inbox Flag's conditional create makes replay safe even if the decision write has to be retried after a clinician acknowledges the Flag.
 
@@ -306,37 +308,38 @@ The seed adds a drug coverage benefit and a reference to the published formulary
 
 The clinician medication dialog queries clinic-api for the patient's current plan. Clinic-api resolves the exact plan and its published formulary references, then searches the associated FormularyItems with their MedicationKnowledge entries. Only the public plan and medication search terms go to payer-api. Tier, prior authorization and quantity limits come from the matched FormularyItem and are returned as JSON hints. [Formulary server capability statement](https://hl7.org/fhir/us/davinci-drug-formulary/STU2.1/CapabilityStatement-usdf-server.html)
 
+
 ## 4. What we reuse instead of building
 
-| Need                                               | Reused                                                                                                      |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Need | Reused |
+|---|---|
 | Bulk export for Provider Access and Payer-to-Payer | HAPI JPA `$export` (`hapi.fhir.bulk_export_enabled`). payer-api only authorizes the request and proxies it. |
-| Profile validation                                 | HAPI `$validate` against the IG packages loaded into the payer HAPI; the HL7 validator CLI in CI            |
-| Decision notifications                             | rest-hook `Subscription`, the same pattern as the high BP alerts (`HighBpAlertService`, `AlertController`)  |
-| Auth                                               | clinic-api's `JwtConfig`, `TokenService` and `RolePermissions` patterns; `libs/auth` in payer-app           |
-| Seeding and e2e                                    | `apps/seed-demo-data`, `libs/e2e-support`                                                                   |
+| Profile validation | HAPI `$validate` against the IG packages loaded into the payer HAPI; the HL7 validator CLI in CI |
+| Decision notifications | rest-hook `Subscription`, the same pattern as the high BP alerts (`HighBpAlertService`, `AlertController`) |
+| Auth | clinic-api's `JwtConfig`, `TokenService` and `RolePermissions` patterns; `libs/auth` in payer-app |
+| Seeding and e2e | `apps/seed-demo-data`, `libs/e2e-support` |
 
 ## 5. Implementation guides
 
 The payer HAPI (`hapi-fhir-payer` in `infra/docker-compose.yml`, HAPI 8.12.0; the provider HAPI stays on 7.4.0) installs these packages at startup with `installMode: STORE_AND_INSTALL`. Versions were checked on packages.fhir.org on 2026-11-07, and all of them are FHIR R4.
 
-| Package                            | Version          | Note                                                                                                                                                                        |
-| ---------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| hl7.fhir.us.core                   | 7.0.0            | 9.0.0 is the latest, but every Da Vinci IG below is built on 7.0.0                                                                                                          |
-| hl7.fhir.us.davinci-hrex           | 1.2.0            |                                                                                                                                                                             |
-| hl7.fhir.us.davinci-crd            | 2.2.1            |                                                                                                                                                                             |
-| hl7.fhir.us.davinci-dtr            | 2.2.0            | the registry's 3.0.1 is an STU3 package                                                                                                                                     |
-| hl7.fhir.us.davinci-pas            | 2.2.1            |                                                                                                                                                                             |
-| hl7.fhir.us.davinci-cdex           | 2.1.0            |                                                                                                                                                                             |
-| hl7.fhir.us.davinci-pdex           | 2.2.0            |                                                                                                                                                                             |
-| hl7.fhir.us.carin-bb               | 2.2.0            |                                                                                                                                                                             |
-| hl7.fhir.us.davinci-pdex-plan-net  | 1.2.0            |                                                                                                                                                                             |
-| hl7.fhir.us.davinci-drug-formulary | 2.1.0            |                                                                                                                                                                             |
-| hl7.fhir.us.davinci-atr            | 2.1.0            |                                                                                                                                                                             |
-| hl7.terminology.r4                 | 7.1.0            | shared dependency                                                                                                                                                           |
-| hl7.fhir.uv.extensions.r4          | 5.3.0-ballot-tc1 | shared dependency; DTR 2.2.0 and SDC 4.0.0 need it for `questionnaire-supportHyperlink`                                                                                     |
-| hl7.fhir.uv.sdc                    | 4.0.0            | profiles behind the DTR Questionnaire and Library profiles                                                                                                                  |
-| hl7.fhir.uv.xver-r5.r4             | 0.1.0            | StructureDefinitions only: the SDC Questionnaire profiles slice on R5 cross-version extensions, and 10 of its ValueSets have ids over HAPI's 64-character limit (HAPI-0521) |
+| Package | Version | Note |
+|---|---|---|
+| hl7.fhir.us.core | 7.0.0 | 9.0.0 is the latest, but every Da Vinci IG below is built on 7.0.0 |
+| hl7.fhir.us.davinci-hrex | 1.2.0 | |
+| hl7.fhir.us.davinci-crd | 2.2.1 | |
+| hl7.fhir.us.davinci-dtr | 2.2.0 | the registry's 3.0.1 is an STU3 package |
+| hl7.fhir.us.davinci-pas | 2.2.1 | |
+| hl7.fhir.us.davinci-cdex | 2.1.0 | |
+| hl7.fhir.us.davinci-pdex | 2.2.0 | |
+| hl7.fhir.us.carin-bb | 2.2.0 | |
+| hl7.fhir.us.davinci-pdex-plan-net | 1.2.0 | |
+| hl7.fhir.us.davinci-drug-formulary | 2.1.0 | |
+| hl7.fhir.us.davinci-atr | 2.1.0 | |
+| hl7.terminology.r4 | 7.1.0 | shared dependency |
+| hl7.fhir.uv.extensions.r4 | 5.3.0-ballot-tc1 | shared dependency; DTR 2.2.0 and SDC 4.0.0 need it for `questionnaire-supportHyperlink` |
+| hl7.fhir.uv.sdc | 4.0.0 | profiles behind the DTR Questionnaire and Library profiles |
+| hl7.fhir.uv.xver-r5.r4 | 0.1.0 | StructureDefinitions only: the SDC Questionnaire profiles slice on R5 cross-version extensions, and 10 of its ValueSets have ids over HAPI's 64-character limit (HAPI-0521) |
 
 How the packages are loaded:
 
@@ -352,20 +355,20 @@ How the packages are loaded:
 
 `payer-api/src/main/resources/coverage-rules.yaml` is the one rules source for CRD, DTR and PAS ([ADR 0007](adr/0007-one-coverage-rules-source.md)). `CoverageRuleService` loads it at startup and refuses to start on an invalid file. Lookups are by code system + code, and an unknown code means "no PA needed". These codes are the canonical ones for the §5 demo orders, seeds and fixtures.
 
-| Service                              | System                                                    | Code        | PA                      | Docs | Questionnaire                |
-| ------------------------------------ | --------------------------------------------------------- | ----------- | ----------------------- | ---- | ---------------------------- |
-| CBC                                  | `http://loinc.org`                                        | `58410-2`   | no                      | no   |                              |
-| Thyroid panel (free T4 + TSH)        | `http://loinc.org`                                        | `24348-5`   | no                      | no   |                              |
-| Continuous glucose monitor           | `http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets` | `E2103`     | yes                     | yes  | `continuous-glucose-monitor` |
-| Polysomnography                      | `http://snomed.info/sct`                                  | `60554003`  | yes                     | yes  | `polysomnography`            |
-| Polysomnography (PAS claim line)     | `http://www.ama-assn.org/go/cpt`                          | `95810`     | yes                     | yes  | `polysomnography`            |
-| Echocardiogram                       | `http://snomed.info/sct`                                  | `40701008`  | yes                     | yes  | `echocardiogram`             |
-| Echocardiogram (PAS claim line)      | `http://www.ama-assn.org/go/cpt`                          | `93306`     | yes                     | yes  | `echocardiogram`             |
-| MRI lumbar spine without contrast    | `http://www.ama-assn.org/go/cpt`                          | `72148`     | yes                     | yes  | `mri-lumbar-spine`           |
-| Cardiac stress test                  | `http://snomed.info/sct`                                  | `76746007`  | yes                     | no   |                              |
-| Cardiac stress test (PAS claim line) | `http://www.ama-assn.org/go/cpt`                          | `93015`     | yes                     | no   |                              |
-| Emergency services (PAS claim line)  | `https://codesystem.x12.org/005010/1365`                  | `86`        | yes, waived when `stat` | no   |                              |
-| Emergency cardiac workup             | `http://snomed.info/sct`                                  | `276341003` | yes, waived when `stat` | no   |                              |
+| Service | System | Code | PA | Docs | Questionnaire |
+|---|---|---|---|---|---|
+| CBC | `http://loinc.org` | `58410-2` | no | no | |
+| Thyroid panel (free T4 + TSH) | `http://loinc.org` | `24348-5` | no | no | |
+| Continuous glucose monitor | `http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets` | `E2103` | yes | yes | `continuous-glucose-monitor` |
+| Polysomnography | `http://snomed.info/sct` | `60554003` | yes | yes | `polysomnography` |
+| Polysomnography (PAS claim line) | `http://www.ama-assn.org/go/cpt` | `95810` | yes | yes | `polysomnography` |
+| Echocardiogram | `http://snomed.info/sct` | `40701008` | yes | yes | `echocardiogram` |
+| Echocardiogram (PAS claim line) | `http://www.ama-assn.org/go/cpt` | `93306` | yes | yes | `echocardiogram` |
+| MRI lumbar spine without contrast | `http://www.ama-assn.org/go/cpt` | `72148` | yes | yes | `mri-lumbar-spine` |
+| Cardiac stress test | `http://snomed.info/sct` | `76746007` | yes | no | |
+| Cardiac stress test (PAS claim line) | `http://www.ama-assn.org/go/cpt` | `93015` | yes | no | |
+| Emergency services (PAS claim line) | `https://codesystem.x12.org/005010/1365` | `86` | yes, waived when `stat` | no | |
+| Emergency cardiac workup | `http://snomed.info/sct` | `276341003` | yes, waived when `stat` | no | |
 
 - Questionnaire canonicals are `http://praxishealthplan.example/fhir/Questionnaire/<name>`. The order forms, their CQL Libraries (`Library/<name>-prepopulation`) and ValueSets live in `terminology/questionnaires/`, `terminology/libraries/` and `terminology/valuesets/`; the golden tests read those files and `payer-terminology.feature` seeds them into the payer HAPI. The `autoApproveCriteria` linkIds are required items in them (`DtrQuestionnaireFixturesTest`).
 - `POST /fhir/Questionnaire/$questionnaire-package` (DTR, `system/Questionnaire.r`, system tokens only) looks up each `order` code here and adds any requested `questionnaire` canonicals. A `context` id is a CRD `coverage-assertion-id`: CRD keeps every assertion that asks for documentation as a `CoverageEligibilityResponse` in the payer HAPI ([ADR 0008](adr/0008-crd-assertions-as-dtr-context.md)), and the package adds the Questionnaire that assertion named. Each form comes back as a `packagebundle`: the Questionnaire, an empty `in-progress` QuestionnaireResponse for the coverage and orders, then the `cqf-library` Libraries and the `answerValueSet` ValueSets from the payer HAPI. ValueSets that list their codes are expanded again with the current timestamp (DTR oper-15). The forms name their Libraries and ValueSets with version-specific canonicals (oper-16). An `outcome` explains orders that need no documentation and anything missing. `changedsince` leaves out packages that haven't changed. A Coverage whose member id the payer doesn't know, or a context id the payer didn't issue for that member, gets a 422 OperationOutcome (DTR spec-130).
