@@ -61,7 +61,8 @@ Tokens carry **roles**; on each request the server expands them into **permissio
 | `patient:read` | `GET /api/patients/{id}` | ✓ | ✓ | ✓ | own |
 | `patient:write` | `POST /api/patients` | ✓ | ✓ | ✓ | |
 | `appointment:read` | `GET /api/appointments?patientId=` | ✓ | ✓ | ✓ | own |
-| `appointment:write` | `POST /api/appointments` | ✓ | ✓ | ✓ | |
+| `appointment:read` | `GET /api/appointments?from=&to=` | ✓ | ✓ | ✓ | |
+| `appointment:write` | `POST /api/appointments`, `POST /api/appointments/{id}/status` | ✓ | ✓ | ✓ | |
 | `practitioner:read` | `GET /api/practitioners/{id}` | ✓ | ✓ | ✓ | |
 | `practitioner:write` | `POST /api/practitioners` | | | ✓ | |
 | `clinical:read` and `priorauth:read` | `GET /api/orders/worklist` | | ✓ | ✓ | |
@@ -332,6 +333,8 @@ Requires `clinical:read` and `priorauth:read`. `view` is `needs-action` (default
 |---|---|---|
 | `POST` | `/api/appointments` | Schedule an appointment |
 | `GET` | `/api/appointments?patientId={id}` | List appointments for patient |
+| `GET` | `/api/appointments?from={date}&to={date}&practitionerId={id}` | Schedule across patients (`practitionerId` optional) |
+| `POST` | `/api/appointments/{id}/status` | Change an appointment's status |
 
 ### POST /api/appointments
 ```json
@@ -344,6 +347,14 @@ Requires `clinical:read` and `priorauth:read`. `view` is `needs-action` (default
 ```
 
 `start` and `end` carry the server's UTC offset. The list returns `PageResponse<AppointmentResponse>`.
+
+### GET /api/appointments?from=&to=
+
+Requires `appointment:read`; patients can't use it. `from` and `to` are whole days in the server's time zone, both inclusive, at most 31 days apart (otherwise 400). Every appointment in the range is returned, sorted by `start`, as `PageResponse<ScheduledAppointment>`: the `AppointmentResponse` fields plus `patientName`, `mrn` and `coverageStatus` (`active` when the patient has an active Coverage, otherwise `null`). No clinical data is included.
+
+### POST /api/appointments/{id}/status
+
+Requires `appointment:write`. Body `{ "status": "arrived" }`. Allowed changes: `booked` to `arrived`, `noshow` or `cancelled`, and `arrived` to `fulfilled`. Any other change returns 422. Returns the `AppointmentResponse`.
 
 ---
 

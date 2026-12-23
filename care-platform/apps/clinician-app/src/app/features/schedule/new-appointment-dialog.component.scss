@@ -1,0 +1,18 @@
+// New appointment dialog — layout only. Colors via --px-* tokens.
+
+.app-appointment-dialog__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12px;
+  row-gap: 12px;
+}
+
+.app-appointment-dialog__wide,
+.app-appointment-dialog__error {
+  grid-column: 1 / -1;
+}
+
+.app-appointment-dialog__error {
+  margin: 0;
+  color: var(--px-crit);
+}

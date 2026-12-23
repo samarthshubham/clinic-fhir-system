@@ -1478,6 +1478,45 @@ describe('clinic prior authorization', () => {
   });
 });
 
+describe('appointment seed client', () => {
+  it('removes only the appointments with the given description', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          items: [
+            { id: 'a1', description: 'Lab results' },
+            { id: 'a2', description: 'Annual review' },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({}));
+
+    await apiClient.removeAppointments('p1', 'Lab results');
+
+    expect(calls().map(({ url }) => url)).toEqual([
+      `${SPRING}/appointments?patientId=p1`,
+      `${HAPI}/Appointment/a1`,
+    ]);
+  });
+
+  it('fails when the appointments cannot be listed', async () => {
+    fetchMock.mockResolvedValueOnce(textResponse('down', 503));
+
+    await expect(apiClient.removeAppointments('p1', 'x')).rejects.toThrow(
+      'GET /api/appointments failed [503]',
+    );
+  });
+
+  it('changes an appointment status through the clinic API', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'a1' }));
+
+    await apiClient.changeAppointmentStatus('a1', 'arrived');
+
+    expect(calls()[0].url).toBe(`${SPRING}/appointments/a1/status`);
+    expect(calls()[0].init?.body).toBe('{"status":"arrived"}');
+  });
+});
+
 describe('documentation seed client', () => {
   it('saves answers for an order through the clinic API', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({}));

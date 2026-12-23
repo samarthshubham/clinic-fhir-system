@@ -87,6 +87,8 @@ The order worklist reads `ServiceRequest?status=active,completed` with `_include
 
 The draft sent to `order-sign` gets the CRD ServiceRequest profile, `status = draft` and a `draft-<hookInstance>` id; the stored order keeps the US Core profile. `appointment-book` sends the draft Appointment (`status = proposed`) and its `coverage-information` is stored on the Appointment.
 
+The schedule searches `Appointment?date=` with `_include=Appointment:patient`. A status change updates `Appointment.status` along booked to arrived, noshow or cancelled, and arrived to fulfilled ([AppointmentStatus](https://hl7.org/fhir/R4/valueset-appointmentstatus.html)).
+
 ---
 
 ## QuestionnaireResponse (DTR documentation)

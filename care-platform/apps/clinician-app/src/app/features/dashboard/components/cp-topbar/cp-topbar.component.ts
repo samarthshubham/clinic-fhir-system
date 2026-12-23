@@ -62,8 +62,4 @@ export class CpTopbarComponent {
   protected readonly roleLabel = computed(() =>
     (this.auth.user()?.roles ?? []).map((role) => ROLE_LABELS[role]).join(', '),
   );
-
-  placeholder(label: string): void {
-    this.toastService.show(`${label} is a placeholder in this prototype`);
-  }
 }

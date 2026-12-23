@@ -91,6 +91,9 @@ class AuthorizationMatrixTest {
               """,
               EVERYONE),
           get("/api/appointments?patientId=p1", EVERYONE_AND_OWNER),
+          get("/api/appointments?from=2024-06-01&to=2024-06-05", EVERYONE),
+          get("/api/appointments?from=2024-06-01&to=2024-06-05&patientId=p1", EVERYONE),
+          post("/api/appointments/a1/status", "{\"status\":\"arrived\"}", EVERYONE),
           post(
               "/api/appointments",
               """
