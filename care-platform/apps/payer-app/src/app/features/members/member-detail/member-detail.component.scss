@@ -2,12 +2,12 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 1200px;
+  max-width: 1400px;
 }
 
-h1,
-h2 {
+h1 {
   margin: 0;
+  font-size: 20px;
   color: var(--px-text-strong);
 }
 
@@ -21,39 +21,50 @@ section {
   align-self: flex-start;
 }
 
-.app-member-detail__header {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .app-member-detail__facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
-  margin: 0;
+  gap: 4px 16px;
+  margin: 4px 0 0;
+  color: var(--px-text-muted);
+
+  div {
+    display: flex;
+    gap: 4px;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--px-text);
+  }
+}
+
+.app-member-detail__coverage {
+  max-width: 640px;
+}
+
+.app-member-detail__coverage mat-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.app-member-detail__rows {
+  display: grid;
+  grid-template-columns: minmax(0, 140px) minmax(0, 1fr);
+  gap: 8px 12px;
+  margin: 12px 0 0;
 
   dt {
     color: var(--px-text-muted);
   }
 
   dd {
-    margin: 4px 0 0;
+    margin: 0;
   }
 }
 
 .app-member-detail__error {
   margin: 0;
   color: var(--px-crit);
-}
-
-.app-member-detail__table {
-  overflow-x: auto;
-  background: var(--px-surface);
-  border: 1px solid var(--px-border);
-  border-radius: var(--px-radius);
-
-  table {
-    width: 100%;
-  }
 }
