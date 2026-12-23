@@ -26,37 +26,62 @@ When(
   'the seed submits the PAS fixture {string} {int} days ago',
   { timeout: 90_000 },
   async function (this: SeedWorld, fixture: string, age: number) {
-    if (!this.payerApiToken) throw new Error('Missing payer API token');
-    const submission = JSON.parse(
-      readFileSync(repoPath('fixtures/davinci/pas', fixture), 'utf8'),
-    ) as FhirResource & {
-      entry: { resource: FhirResource & { identifier?: FhirIdentifier[] } }[];
-    };
-    const claim = submission.entry[0].resource;
-    const identifier = claim.identifier?.[0];
-    if (!identifier)
-      throw new Error('PAS fixture is missing the Claim identifier');
-    const existing = await apiClient.findPriorAuthDecision(identifier);
-    if (existing && isPended(existing)) {
-      this.pasDecision = existing;
-      return;
-    }
-    if (existing) await apiClient.discardPriorAuthDecision(existing);
-
-    const created = `${daysAgo(age)}T00:00:00Z`;
-    claim['created'] = created;
-    submission['timestamp'] = created;
-    const response = await apiClient.submitPriorAuth(
-      this.payerApiToken,
-      submission,
-    );
-    this.pasDecision = (
-      response as FhirResource & { entry: { resource: PasDecision }[] }
-    ).entry[0].resource;
+    await submitFixture(this, fixture, age, isPended);
   },
 );
 
+When(
+  'the seed submits the PAS fixture {string} for an automatic approval',
+  { timeout: 90_000 },
+  async function (this: SeedWorld, fixture: string) {
+    await submitFixture(this, fixture, 0, isApproved);
+  },
+);
+
+async function submitFixture(
+  world: SeedWorld,
+  fixture: string,
+  age: number,
+  stillWanted: (decision: FhirResource) => boolean | undefined,
+) {
+  if (!world.payerApiToken) throw new Error('Missing payer API token');
+  const submission = JSON.parse(
+    readFileSync(repoPath('fixtures/davinci/pas', fixture), 'utf8'),
+  ) as FhirResource & {
+    entry: { resource: FhirResource & { identifier?: FhirIdentifier[] } }[];
+  };
+  const claim = submission.entry[0].resource;
+  const identifier = claim.identifier?.[0];
+  if (!identifier)
+    throw new Error('PAS fixture is missing the Claim identifier');
+  const existing = await apiClient.findPriorAuthDecision(identifier);
+  if (existing && stillWanted(existing)) {
+    world.pasDecision = existing;
+    return;
+  }
+  if (existing) await apiClient.discardPriorAuthDecision(existing);
+
+  const created = `${daysAgo(age)}T00:00:00Z`;
+  claim['created'] = created;
+  submission['timestamp'] = created;
+  const response = await apiClient.submitPriorAuth(
+    world.payerApiToken,
+    submission,
+  );
+  world.pasDecision = (
+    response as FhirResource & { entry: { resource: PasDecision }[] }
+  ).entry[0].resource;
+}
+
 function isPended(decision: FhirResource | null) {
+  return hasReviewAction(decision, 'A4');
+}
+
+function isApproved(decision: FhirResource | null) {
+  return hasReviewAction(decision, 'A1');
+}
+
+function hasReviewAction(decision: FhirResource | null, reviewCode: string) {
   const response = decision as PasDecision | null;
   return (
     response?.resourceType === 'ClaimResponse' &&
@@ -71,7 +96,7 @@ function isPended(decision: FhirResource | null) {
                 code.valueCodeableConcept?.coding?.some(
                   (coding) =>
                     coding.system === 'https://codesystem.x12.org/005010/306' &&
-                    coding.code === 'A4',
+                    coding.code === reviewCode,
                 ),
             ),
         ),
@@ -79,6 +104,14 @@ function isPended(decision: FhirResource | null) {
     )
   );
 }
+
+Then(
+  'the authorization response has an approved review action',
+  function (this: SeedWorld) {
+    if (!isApproved(this.pasDecision))
+      throw new Error('Expected an approved PAS ClaimResponse');
+  },
+);
 
 Then(
   'the authorization response has a pended review action',
