@@ -55,8 +55,8 @@ public final class FormularyMapper {
   }
 
   public static boolean includesDate(Period period, LocalDate today) {
-    LocalDate start = FhirValues.localDate(period.getStartElement());
-    LocalDate end = FhirValues.localDate(period.getEndElement());
+    LocalDate start = FhirValues.firstDayCovered(period.getStartElement());
+    LocalDate end = FhirValues.lastDayCovered(period.getEndElement());
     return (start == null || !start.isAfter(today)) && (end == null || !end.isBefore(today));
   }
 
