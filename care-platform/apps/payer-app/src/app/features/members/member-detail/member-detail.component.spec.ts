@@ -72,7 +72,11 @@ describe('MemberDetailComponent', () => {
     expect(text(fixture)).toContain('Member IDPHP-10001');
     expect(text(fixture)).toContain('14 Mar 1985');
     expect(text(fixture)).toContain('Praxis Gold PPO');
-    expect(text(fixture)).toContain('Praxis Health Plan · PPO');
+    expect(text(fixture)).toContain('Praxis Gold PPO · PPO');
+    expect(text(fixture)).toContain('PayerPraxis Health Plan');
+    expect(
+      fixture.nativeElement.querySelector('.cp-avatar').textContent.trim(),
+    ).toBe('PN');
     expect(text(fixture)).toContain('09 Nov 2025 – ongoing');
     expect(
       fixture.nativeElement.querySelector('.cp-status-badge--success')
@@ -113,6 +117,9 @@ describe('MemberDetailComponent', () => {
             service: 'Echocardiography',
             outcome: 'complete',
             preAuthRef: 'PA-0001',
+            decision: 'approved',
+            serviceCode: '93306',
+            serviceCodeSystem: 'http://www.ama-assn.org/go/cpt',
           },
           {
             id: 'pa2',
@@ -132,14 +139,41 @@ describe('MemberDetailComponent', () => {
       (row: Element) => row.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(rows).toEqual([
-      '01 Nov 2026 Echocardiography Active Complete PA-0001',
-      '— — — Pending —',
+      '01 Nov 2026 EchocardiographyCPT 93306 Active Approved PA-0001',
+      '— — — — —',
     ]);
     expect(text(fixture)).toContain('Unknown plan');
     expect(text(fixture)).toContain('— – 10 Oct 2026');
     expect(
       fixture.nativeElement.querySelector('.cp-status-badge--warning'),
     ).toBeTruthy();
+  });
+
+  it('should show the stored decision, never the processing outcome', async () => {
+    getMember.mockReturnValue(
+      of({
+        ...priya,
+        priorAuths: (['pended', 'denied', null] as const).map(
+          (decision, index) => ({
+            id: `pa${index}`,
+            status: 'active',
+            submitted: null,
+            service: 'Echocardiography',
+            outcome: 'complete',
+            preAuthRef: null,
+            decision,
+          }),
+        ),
+      }),
+    );
+    const fixture = await render();
+
+    const cells = Array.from(
+      fixture.nativeElement.querySelectorAll('td.mat-column-decision'),
+      (cell: Element) => cell.textContent?.trim(),
+    );
+    expect(cells).toEqual(['Pended', 'Denied', '—']);
+    expect(text(fixture)).not.toContain('Complete');
   });
 
   it('should say when a member has no coverage', async () => {

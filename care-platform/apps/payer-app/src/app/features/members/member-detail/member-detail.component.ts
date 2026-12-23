@@ -15,16 +15,24 @@ import { MatTableModule } from '@angular/material/table';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { EmptyStateComponent } from '@shared/empty-state/empty-state.component';
+import { initials } from '@shared/initials';
+import { serviceCodeLabel } from '@shared/service-code';
 import { MemberService } from '@features/members/member.service';
 import {
   MemberResponse,
   coverageTone,
+  decisionTone,
   displayName,
 } from '@features/members/member.models';
 
 type DetailState =
   | { status: 'loading' }
-  | { status: 'loaded'; member: MemberResponse; name: string }
+  | {
+      status: 'loaded';
+      member: MemberResponse;
+      name: string;
+      initials: string;
+    }
   | { status: 'not-found' }
   | { status: 'error' };
 
@@ -50,11 +58,13 @@ export class MemberDetailComponent {
 
   readonly id = input.required<string>();
   readonly coverageTone = coverageTone;
+  readonly decisionTone = decisionTone;
+  readonly codeLabel = serviceCodeLabel;
   readonly priorAuthColumns = [
     'submitted',
     'service',
     'status',
-    'outcome',
+    'decision',
     'preAuthRef',
   ];
 
@@ -67,6 +77,9 @@ export class MemberDetailComponent {
               status: 'loaded',
               member,
               name: displayName(member),
+              initials: initials(
+                [member.firstName, member.lastName].filter(Boolean).join(' '),
+              ),
             }),
           ),
           catchError((error: unknown) =>

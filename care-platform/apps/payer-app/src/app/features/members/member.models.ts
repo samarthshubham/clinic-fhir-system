@@ -38,6 +38,9 @@ export interface PriorAuthSummary {
   service: string | null;
   outcome: string | null;
   preAuthRef: string | null;
+  decision?: 'approved' | 'denied' | 'pended' | null;
+  serviceCode?: string | null;
+  serviceCodeSystem?: string | null;
 }
 
 export interface MemberResponse {
@@ -62,6 +65,13 @@ export function coverageTone(status: string | null): BadgeTone {
   if (status === 'active') return 'success';
   if (status === 'cancelled') return 'warning';
   return 'info';
+}
+
+export function decisionTone(
+  decision: 'approved' | 'denied' | 'pended',
+): BadgeTone {
+  if (decision === 'approved') return 'success';
+  return decision === 'denied' ? 'critical' : 'warning';
 }
 
 export function displayName(member: {

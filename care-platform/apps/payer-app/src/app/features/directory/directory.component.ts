@@ -3,18 +3,19 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-
+import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Subject, catchError, of, startWith, switchMap } from 'rxjs';
+import { initials } from '@shared/initials';
 
 interface DirectoryProvider {
   id: string;
   name: string;
   specialties: string[];
   location: string | null;
-  address: string;
+  address: string | null;
   organization: string | null;
 }
 type DirectoryResult = DirectoryProvider[];
@@ -24,6 +25,7 @@ type DirectoryResult = DirectoryProvider[];
   imports: [
     ReactiveFormsModule,
     MatButtonModule,
+    MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
@@ -34,6 +36,8 @@ type DirectoryResult = DirectoryProvider[];
 })
 export class CpDirectoryComponent {
   private readonly http = inject(HttpClient);
+
+  protected readonly initials = initials;
 
   private readonly search$ = new Subject<void>();
 

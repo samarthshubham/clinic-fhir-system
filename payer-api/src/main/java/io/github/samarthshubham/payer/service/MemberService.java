@@ -9,9 +9,12 @@ import io.github.samarthshubham.payer.dto.PriorAuthSummary;
 import io.github.samarthshubham.payer.exception.ResourceNotFoundException;
 import io.github.samarthshubham.payer.mapper.MemberMapper;
 import io.github.samarthshubham.payer.mapper.PageMapper;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.hl7.fhir.r4.model.Bundle;
@@ -65,6 +68,14 @@ public class MemberService {
             memberMapper.toSummary(
                 patient,
                 coveragesByMember.getOrDefault(patient.getIdElement().getIdPart(), List.of())));
+  }
+
+  public Optional<MemberSummary> findSummary(String id) {
+    try {
+      return Optional.of(memberMapper.toSummary(findMember(id), coverages(id)));
+    } catch (ResourceNotFoundException e) {
+      return Optional.empty();
+    }
   }
 
   public MemberResponse getMember(String id) {
@@ -140,7 +151,10 @@ public class MemberService {
                 Collectors.toMap(
                     response -> response.getRequest().getReferenceElement().getIdPart(),
                     Function.identity(),
-                    (first, second) -> first));
+                    BinaryOperator.maxBy(
+                        Comparator.comparing(
+                            ClaimResponse::getCreated,
+                            Comparator.nullsFirst(Comparator.naturalOrder())))));
     return PageMapper.resources(bundle, Claim.class).stream()
         .map(
             claim ->

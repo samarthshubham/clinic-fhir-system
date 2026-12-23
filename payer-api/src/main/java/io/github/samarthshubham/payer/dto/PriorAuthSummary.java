@@ -8,4 +8,7 @@ public record PriorAuthSummary(
     LocalDate submitted,
     String service,
     String outcome,
-    String preAuthRef) {}
+    String preAuthRef,
+    String decision,
+    String serviceCode,
+    String serviceCodeSystem) {}

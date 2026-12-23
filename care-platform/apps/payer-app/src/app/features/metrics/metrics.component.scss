@@ -1,9 +1,78 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1400px;
+}
+
 .app-metrics__summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr));
   gap: 16px;
 }
 
-mat-card-content {
-  padding-top: 12px;
+.app-metrics__label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--px-text-muted);
+}
+
+.app-metrics__value {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--px-text-strong);
+}
+
+.app-metrics__value--approved {
+  color: var(--px-ok);
+}
+
+.app-metrics__value--denied {
+  color: var(--px-crit);
+}
+
+.app-metrics__value--pended {
+  color: var(--px-warn);
+}
+
+.app-metrics__unit {
+  font-size: 14px;
+}
+
+.app-metrics__bar {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--px-bg);
+}
+
+.app-metrics__segment--approved {
+  background: var(--px-ok);
+}
+
+.app-metrics__segment--denied {
+  background: var(--px-crit);
+}
+
+.app-metrics__segment--pended {
+  background: var(--px-warn);
+}
+
+.app-metrics__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-metrics__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
 }

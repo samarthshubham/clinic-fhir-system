@@ -1,4 +1,7 @@
-<h1>Directory</h1>
+<div class="cp-page-header">
+  <h1>Provider directory</h1>
+  <span class="cp-muted">Published Plan-Net network</span>
+</div>
 
 <form
   [formGroup]="form"
@@ -29,26 +32,42 @@
     Could not load the provider directory. Search again to retry.
   </p>
 } @else if (state) {
-  <p role="status">{{ state.length }} providers found</p>
+  <p role="status" class="cp-muted">{{ state.length }} providers found</p>
   <ul class="cp-directory__results">
     @for (provider of state; track provider.id) {
       <li>
-        <strong>{{ provider.name }}</strong>
-        @if (provider.specialties.length) {
-          <div>{{ provider.specialties.join(', ') }}</div>
-        }
-        @if (provider.organization) {
-          <div>{{ provider.organization }}</div>
-        }
-        @if (provider.location || provider.address) {
-          <div>
-            {{ provider.location }}
-            @if (provider.location && provider.address) {
-              ·
-            }
-            {{ provider.address }}
-          </div>
-        }
+        <mat-card appearance="outlined">
+          <mat-card-content class="cp-directory__card">
+            <span class="cp-avatar cp-avatar--large" aria-hidden="true">{{
+              initials(provider.name)
+            }}</span>
+            <div class="cp-directory__details">
+              <strong>{{ provider.name }}</strong>
+              @if (provider.specialties.length || provider.organization) {
+                <div>
+                  {{ provider.specialties.join(', ') }}
+                  @if (provider.specialties.length && provider.organization) {
+                    ·
+                  }
+                  {{ provider.organization }}
+                </div>
+              }
+              @if (provider.location || provider.address) {
+                <div class="cp-muted">
+                  {{ provider.location }}
+                  @if (provider.location && provider.address) {
+                    ·
+                  }
+                  {{ provider.address }}
+                </div>
+              }
+            </div>
+            <span
+              class="cp-status-badge cp-status-badge--tag cp-status-badge--success"
+              >In network</span
+            >
+          </mat-card-content>
+        </mat-card>
       </li>
     } @empty {
       <li>No providers match. Try a different specialty or city.</li>

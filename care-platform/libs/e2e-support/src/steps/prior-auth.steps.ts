@@ -343,6 +343,7 @@ Then(
           cy.contains('mat-card-title, h2', 'Attachments')
             .closest('mat-card')
             .contains('li', title)
+            .scrollIntoView()
             .should('be.visible');
           cy.get('@payerConsoleErrors').should('not.have.been.called');
         },

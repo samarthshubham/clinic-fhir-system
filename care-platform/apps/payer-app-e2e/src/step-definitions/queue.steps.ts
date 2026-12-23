@@ -17,6 +17,8 @@ Then('the queue shows the pended request with its deadline and breach', () => {
     cy.contains('cp-queue tbody tr', `E2E-Queue-${memberId}`)
       .should('be.visible')
       .and('contain.text', 'Cardiac stress test')
+      .and('contain.text', 'CPT 93015')
+      .and('contain.text', 'Praxis Clinic')
       .and('contain.text', 'Standard')
       .and('contain.text', 'Breached')
       .and('contain.text', 'overdue')
@@ -69,5 +71,16 @@ Then('denial requires both a reason code and reason text', () => {
     .find('textarea')
     .type('Criteria not met');
   cy.contains('button', 'Confirm denial').should('be.enabled');
+  cy.get('@queueConsoleErrors').should('not.have.been.called');
+});
+
+Then('the authorization is listed as approved under Decided', () => {
+  cy.contains('cp-filter-pills button', 'Decided').click();
+  cy.get('mat-progress-bar').should('not.exist');
+  cy.get<string>('@queueMemberId').then((memberId) => {
+    cy.contains('cp-queue tbody tr', `E2E-Queue-${memberId}`)
+      .should('be.visible')
+      .and('contain.text', 'Approved');
+  });
   cy.get('@queueConsoleErrors').should('not.have.been.called');
 });

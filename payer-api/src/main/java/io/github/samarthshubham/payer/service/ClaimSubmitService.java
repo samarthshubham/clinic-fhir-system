@@ -61,11 +61,11 @@ public class ClaimSubmitService {
       "http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-pas-response-bundle";
   static final String PAS_CLAIM_RESPONSE =
       "http://hl7.org/fhir/us/davinci-pas/StructureDefinition/profile-claimresponse";
-  static final String REVIEW_ACTION =
+  public static final String REVIEW_ACTION =
       "http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-reviewAction";
-  static final String REVIEW_ACTION_CODE =
+  public static final String REVIEW_ACTION_CODE =
       "http://hl7.org/fhir/us/davinci-pas/StructureDefinition/extension-reviewActionCode";
-  static final String X12_REVIEW_ACTION_SYSTEM = "https://codesystem.x12.org/005010/306";
+  public static final String X12_REVIEW_ACTION_SYSTEM = "https://codesystem.x12.org/005010/306";
   static final String ADJUDICATION_SYSTEM = "http://terminology.hl7.org/CodeSystem/adjudication";
   public static final String DECISION_DEADLINE =
       QuestionnairePackageService.PAYER_BASE + "/StructureDefinition/decision-deadline";
@@ -182,6 +182,9 @@ public class ClaimSubmitService {
     }
     if (storedClaim.getProvider().hasReference()) {
       request.providerNpi().ifPresent(npi -> storedClaim.getProvider().setIdentifier(npi.copy()));
+    }
+    if (!storedClaim.getProvider().hasDisplay()) {
+      request.providerName().ifPresent(storedClaim.getProvider()::setDisplay);
     }
     return storedResponse(identifier, storedClaim, payerReferences)
         .orElseGet(
