@@ -182,6 +182,16 @@ describe('MemberSearchComponent', () => {
     expect(search).toHaveBeenCalledExactlyOnceWith({ name: '', memberId: '' });
   });
 
+  it('should search again from the Search button', async () => {
+    const fixture = await render();
+    search.mockClear();
+
+    fixture.nativeElement.querySelector('button[type="submit"]').click();
+    await fixture.whenStable();
+
+    expect(search).toHaveBeenCalledExactlyOnceWith({ name: '', memberId: '' });
+  });
+
   it('should show a progress bar while loading', async () => {
     const pending = new Subject<PageResponse<MemberSummary>>();
     search.mockReturnValue(pending);

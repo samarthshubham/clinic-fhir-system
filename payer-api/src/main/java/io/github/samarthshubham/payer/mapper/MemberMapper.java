@@ -80,13 +80,17 @@ public class MemberMapper {
   }
 
   public PriorAuthSummary toPriorAuth(Claim claim, ClaimResponse response) {
+    Coding coding = claim.getItemFirstRep().getProductOrService().getCodingFirstRep();
     return new PriorAuthSummary(
         claim.getIdElement().getIdPart(),
         claim.hasStatus() ? claim.getStatus().toCode() : null,
         date(claim.getCreatedElement()),
         service(claim.getItemFirstRep().getProductOrService()),
         response != null && response.hasOutcome() ? response.getOutcome().toCode() : null,
-        response != null ? response.getPreAuthRef() : null);
+        response != null ? response.getPreAuthRef() : null,
+        ReviewActions.decision(response),
+        coding.getCode(),
+        coding.getSystem());
   }
 
   public static String memberId(Patient patient) {

@@ -1,3 +1,4 @@
+import { DatePipe, TitleCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -13,18 +14,23 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '@care-platform/auth';
+import { coverageTone } from '@features/members/member.models';
+import { initials } from '@shared/initials';
 import {
   Subject,
   catchError,
   exhaustMap,
   map,
+  mergeMap,
   of,
   startWith,
   switchMap,
@@ -57,11 +63,33 @@ interface PriorAuthReview {
     title: string | null;
     contentType: string | null;
     size: number | null;
+    contentIndex?: number | null;
   }[];
+  member?: {
+    id: string;
+    memberId: string | null;
+    name: string;
+    dateOfBirth: string | null;
+    planName: string | null;
+    coverageStatus: string | null;
+  } | null;
+  decisionDeadline?: string | null;
+  breached?: boolean;
+  decision?: 'approved' | 'denied' | 'pended' | null;
 }
 
 type Decision = 'APPROVE' | 'DENY' | 'PEND';
 type Action = Decision | 'REQUEST_DOCUMENTS';
+
+const DENIAL_REASONS = [
+  { code: 'not-medically-necessary', label: 'Not medically necessary' },
+  {
+    code: 'conservative-therapy-not-met',
+    label: 'Conservative therapy not met',
+  },
+  { code: 'no-member-found', label: 'Member not found' },
+  { code: 'no-active-coverage', label: 'No active coverage' },
+];
 
 interface Submission {
   claimId: string;
@@ -74,14 +102,26 @@ function reviewUrl(claimId: string): string {
   return '/api/prior-auths/' + encodeURIComponent(claimId);
 }
 
+function download(content: Blob, title: string): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(content);
+  link.download = title;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
 @Component({
   selector: 'cp-prior-auth-review',
   imports: [
+    DatePipe,
+    TitleCasePipe,
+    MatAutocompleteModule,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
+    MatTableModule,
     ReactiveFormsModule,
     RouterLink,
   ],
@@ -99,7 +139,10 @@ export class CpPriorAuthReviewComponent {
     const roles: readonly string[] = this.auth.user()?.roles ?? [];
     return roles.includes('UM_REVIEWER');
   });
+  readonly lineColumns = ['sequence', 'service', 'rule', 'priorAuth'];
   readonly denialOpen = signal(false);
+  readonly initials = initials;
+  readonly coverageTone = coverageTone;
   readonly denial = new FormGroup({
     reasonCode: new FormControl('', {
       nonNullable: true,
@@ -117,6 +160,42 @@ export class CpPriorAuthReviewComponent {
       ],
     }),
   });
+
+  private readonly reasonCode = toSignal(
+    this.denial.controls.reasonCode.valueChanges,
+    { initialValue: '' },
+  );
+  readonly reasonSuggestions = computed(() => {
+    const typed = this.reasonCode().toLowerCase();
+    return DENIAL_REASONS.filter(
+      ({ code, label }) =>
+        code.includes(typed) || label.toLowerCase().includes(typed),
+    );
+  });
+
+  private readonly openings = new Subject<{
+    claimId: string;
+    index: number;
+    title: string;
+  }>();
+  readonly attachmentFailed = toSignal(
+    this.openings.pipe(
+      mergeMap(({ claimId, index, title }) =>
+        this.http
+          .get(reviewUrl(claimId) + '/attachments/' + index, {
+            responseType: 'blob',
+          })
+          .pipe(
+            map((content) => {
+              download(content, title);
+              return false;
+            }),
+            catchError(() => of(true)),
+          ),
+      ),
+    ),
+    { initialValue: false },
+  );
 
   readonly loaded = toSignal(
     this.route.paramMap.pipe(
@@ -184,6 +263,10 @@ export class CpPriorAuthReviewComponent {
       : null;
   });
 
+  openAttachment(claimId: string, index: number, title: string | null): void {
+    this.openings.next({ claimId, index, title: title ?? 'attachment' });
+  }
+
   submit(decision: Action): void {
     const review = this.review();
     if (!review || review === 'error' || !review.pended || !this.canDecide())
@@ -204,6 +287,7 @@ export class CpPriorAuthReviewComponent {
         reasonText: reasonText.trim(),
       });
     } else {
+      this.denialOpen.set(false);
       this.submissions.next({ claimId: review.claimId, decision });
     }
   }

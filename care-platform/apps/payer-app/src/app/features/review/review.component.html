@@ -1,4 +1,6 @@
-<a mat-button routerLink="/queue">Back to review queue</a>
+<a mat-button routerLink="/queue" class="app-review__back">
+  <span aria-hidden="true">←</span> Back to review queue
+</a>
 <h1>Prior authorization review</h1>
 
 @let item = review();
@@ -7,109 +9,316 @@
 } @else if (item === 'error') {
   <p role="alert">Could not load the prior authorization.</p>
 } @else {
-  <p>
-    @if (item.authorizationReference) {
-      <strong class="cp-font-mono">{{ item.authorizationReference }}</strong>
-    }
-    {{ item.disposition || 'Pended for clinical review' }}
-  </p>
-  <div class="app-review__sections">
-    <mat-card appearance="outlined">
-      <mat-card-header
-        ><h2 mat-card-title>Claim lines and rules</h2></mat-card-header
-      >
-      <mat-card-content>
-        <ol>
-          @for (line of item.lines; track line.sequence) {
-            <li [value]="line.sequence">
-              <strong>{{
-                line.service || line.code || 'Requested service'
-              }}</strong>
-              @if (line.service && line.code) {
-                <span class="cp-font-mono"> {{ line.code }}</span>
-              }
-              @if (line.rule; as rule) {
-                <p>
-                  {{ rule.name }} ·
-                  {{
-                    rule.requiresPriorAuth
-                      ? 'Prior authorization required'
-                      : 'No prior authorization required'
-                  }}
-                </p>
-                @if (rule.criteria.length) {
-                  <ul>
-                    @for (criterion of rule.criteria; track $index) {
-                      <li>
-                        {{ criterion.linkId }}
-                        {{ criterion.operator.toLowerCase().replace('_', ' ') }}
-                        {{ criterion.expected }} ·
-                        {{ criterion.matched ? 'Matched' : 'Not matched' }}
-                      </li>
-                    }
-                  </ul>
-                }
+  <mat-card appearance="outlined">
+    <mat-card-content class="app-review__member">
+      @if (item.member; as member) {
+        <div class="cp-person">
+          <span class="cp-avatar cp-avatar--large" aria-hidden="true">{{
+            initials(member.name)
+          }}</span>
+          <div>
+            <a
+              class="app-review__name"
+              [routerLink]="['/members', member.id]"
+              >{{ member.name || 'Unknown member' }}</a
+            >
+            <div class="cp-font-mono cp-muted">
+              {{ member.memberId ?? '—' }}
+            </div>
+          </div>
+        </div>
+        <dl class="app-review__facts">
+          <div>
+            <dt>Date of birth</dt>
+            <dd>
+              {{
+                member.dateOfBirth
+                  ? (member.dateOfBirth | date: 'dd MMM yyyy')
+                  : '—'
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>Plan</dt>
+            <dd>{{ member.planName ?? '—' }}</dd>
+          </div>
+          <div>
+            <dt>Coverage</dt>
+            <dd>
+              @if (member.coverageStatus) {
+                <span
+                  [class]="
+                    'cp-status-badge cp-status-badge--tag cp-status-badge--' +
+                    coverageTone(member.coverageStatus)
+                  "
+                  >{{ member.coverageStatus | titlecase }}</span
+                >
               } @else {
-                <p>No matching coverage rule.</p>
+                —
               }
-            </li>
+            </dd>
+          </div>
+        </dl>
+      } @else {
+        <p class="cp-muted">Member details are not on file.</p>
+      }
+      <div class="app-review__reference">
+        @if (item.authorizationReference) {
+          <strong class="cp-font-mono">{{
+            item.authorizationReference
+          }}</strong>
+        }
+        <div>
+          @if (item.pended) {
+            <span
+              class="cp-status-badge cp-status-badge--tag cp-status-badge--warning"
+              >Pended</span
+            >
+          } @else if (item.decision === 'approved') {
+            <span
+              class="cp-status-badge cp-status-badge--tag cp-status-badge--success"
+              >Approved</span
+            >
+          } @else if (item.decision === 'denied') {
+            <span
+              class="cp-status-badge cp-status-badge--tag cp-status-badge--critical"
+              >Denied</span
+            >
           }
-        </ol>
-      </mat-card-content>
-    </mat-card>
+          @if (item.breached) {
+            <span
+              class="cp-status-badge cp-status-badge--tag cp-status-badge--critical"
+              >Breached</span
+            >
+          }
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
 
-    <mat-card appearance="outlined">
-      <mat-card-header
-        ><h2 mat-card-title>Questionnaire answers</h2></mat-card-header
-      >
-      <mat-card-content>
-        @if (item.answers.length) {
-          <dl>
-            @for (answer of item.answers; track $index) {
-              <dt>{{ answer.question || answer.linkId }}</dt>
-              <dd>{{ answer.values.join(', ') }}</dd>
-            }
-          </dl>
-        } @else {
-          <p>No questionnaire answers supplied.</p>
-        }
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card appearance="outlined">
-      <mat-card-header><h2 mat-card-title>Attachments</h2></mat-card-header>
-      <mat-card-content>
-        @if (item.attachments.length) {
-          <ul>
-            @for (attachment of item.attachments; track $index) {
-              <li>
-                {{ attachment.title || 'Attachment' }}
-                @if (attachment.contentType) {
-                  · {{ attachment.contentType }}
-                }
-              </li>
-            }
-          </ul>
-        } @else {
-          <p>No attachments supplied.</p>
-        }
-      </mat-card-content>
-    </mat-card>
-
-    @let outcome = currentResult();
-    @let saving = outcome?.status === 'saving';
-    @if (outcome && outcome.status === 'saved' && !outcome.requesting) {
-      <p role="status">Decision saved.</p>
-    } @else if (outcome && outcome.status === 'error') {
-      <p role="alert">{{ outcome.message }}</p>
+  <p class="cp-muted app-review__disposition">
+    {{ item.disposition || 'Pended for clinical review' }}
+    @if (item.decisionDeadline) {
+      · decision {{ item.pended && item.breached ? 'was due' : 'due' }}
+      <time [attr.datetime]="item.decisionDeadline">{{
+        item.decisionDeadline | date: 'd MMM y, HH:mm'
+      }}</time>
     }
-    @if (item.pended && item.documentsRequested) {
-      <p role="status">Documents requested.</p>
-    }
-    @if (canDecide() && item.pended && !item.documentsRequested) {
+  </p>
+
+  @let outcome = currentResult();
+  @let saving = outcome?.status === 'saving';
+  @if (outcome && outcome.status === 'saved' && !outcome.requesting) {
+    <p role="status">Decision saved.</p>
+  } @else if (outcome && outcome.status === 'error') {
+    <p role="alert">{{ outcome.message }}</p>
+  }
+  @if (item.pended && item.documentsRequested) {
+    <p role="status">Documents requested.</p>
+  }
+
+  @let deciding = canDecide() && item.pended && !item.documentsRequested;
+  <div
+    class="app-review__layout"
+    [class.app-review__layout--deciding]="deciding"
+  >
+    <div class="app-review__sections">
       <mat-card appearance="outlined">
-        <mat-card-header><h2 mat-card-title>Decision</h2></mat-card-header>
+        <mat-card-header
+          ><h2 class="cp-section-title">
+            Claim lines and rules
+          </h2></mat-card-header
+        >
         <mat-card-content>
+          <div class="app-review__table">
+            <table
+              mat-table
+              [dataSource]="item.lines"
+              aria-label="Claim lines and rules"
+            >
+              <ng-container matColumnDef="sequence">
+                <th mat-header-cell *matHeaderCellDef>#</th>
+                <td mat-cell *matCellDef="let line">{{ line.sequence }}</td>
+              </ng-container>
+              <ng-container matColumnDef="service">
+                <th mat-header-cell *matHeaderCellDef>Service</th>
+                <td mat-cell *matCellDef="let line">
+                  <strong>{{
+                    line.service || line.code || 'Requested service'
+                  }}</strong>
+                  @if (line.service && line.code) {
+                    <div class="cp-font-mono cp-muted">{{ line.code }}</div>
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="rule">
+                <th mat-header-cell *matHeaderCellDef>Rule</th>
+                <td mat-cell *matCellDef="let line">
+                  @if (line.rule; as rule) {
+                    {{ rule.name }}
+                    @if (rule.criteria.length) {
+                      <ul class="app-review__criteria">
+                        @for (criterion of rule.criteria; track $index) {
+                          <li>
+                            {{ criterion.linkId }}
+                            {{
+                              criterion.operator.toLowerCase().replace('_', ' ')
+                            }}
+                            {{ criterion.expected }} ·
+                            {{ criterion.matched ? 'Matched' : 'Not matched' }}
+                          </li>
+                        }
+                      </ul>
+                    }
+                  } @else {
+                    No matching coverage rule.
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="priorAuth">
+                <th mat-header-cell *matHeaderCellDef>Prior auth</th>
+                <td mat-cell *matCellDef="let line">
+                  @if (line.rule; as rule) {
+                    <span
+                      [class]="
+                        'cp-status-badge cp-status-badge--tag cp-status-badge--' +
+                        (rule.requiresPriorAuth ? 'warning' : 'neutral')
+                      "
+                    >
+                      <span class="cp-visually-hidden">{{
+                        rule.requiresPriorAuth
+                          ? 'Prior authorization required'
+                          : 'No prior authorization required'
+                      }}</span>
+                      <span aria-hidden="true">{{
+                        rule.requiresPriorAuth ? 'Required' : 'Not required'
+                      }}</span>
+                    </span>
+                  } @else {
+                    —
+                  }
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="lineColumns"></tr>
+              <tr mat-row *matRowDef="let line; columns: lineColumns"></tr>
+            </table>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card appearance="outlined">
+        <mat-card-header
+          ><h2 class="cp-section-title">
+            Questionnaire answers
+          </h2></mat-card-header
+        >
+        <mat-card-content>
+          @if (item.answers.length) {
+            <dl class="app-review__answers">
+              @for (answer of item.answers; track $index) {
+                <dt>{{ answer.question || answer.linkId }}</dt>
+                <dd>{{ answer.values.join(', ') }}</dd>
+              }
+            </dl>
+          } @else {
+            <p>No questionnaire answers supplied.</p>
+          }
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card appearance="outlined">
+        <mat-card-header
+          ><h2 class="cp-section-title">Attachments</h2></mat-card-header
+        >
+        <mat-card-content>
+          @if (attachmentFailed()) {
+            <p role="alert">Could not open the attachment.</p>
+          }
+          @if (item.attachments.length) {
+            <ul class="app-review__attachments">
+              @for (attachment of item.attachments; track $index) {
+                <li>
+                  <span>
+                    {{ attachment.title || 'Attachment' }}
+                    @if (attachment.contentType) {
+                      · {{ attachment.contentType }}
+                    }
+                  </span>
+                  @if (
+                    attachment.contentIndex !== null &&
+                    attachment.contentIndex !== undefined
+                  ) {
+                    <button
+                      mat-button
+                      type="button"
+                      [attr.aria-label]="
+                        'Open ' + (attachment.title || 'attachment')
+                      "
+                      (click)="
+                        openAttachment(
+                          item.claimId,
+                          attachment.contentIndex,
+                          attachment.title
+                        )
+                      "
+                    >
+                      Open
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p>No attachments supplied.</p>
+          }
+        </mat-card-content>
+      </mat-card>
+    </div>
+
+    @if (deciding) {
+      <mat-card appearance="outlined" class="app-review__decision">
+        <mat-card-header
+          ><h2 class="cp-section-title">Decision</h2></mat-card-header
+        >
+        <mat-card-content>
+          <div class="app-review__buttons" role="group" aria-label="Decision">
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="saving"
+              (click)="submit('APPROVE')"
+            >
+              Approve
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              [class.app-review__deny]="denialOpen()"
+              [attr.aria-pressed]="denialOpen()"
+              [disabled]="saving"
+              (click)="denialOpen.set(true)"
+            >
+              Deny
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="saving"
+              (click)="submit('PEND')"
+            >
+              Pend
+            </button>
+            @if (item.canRequestDocuments && !item.documentsRequested) {
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="saving"
+                (click)="submit('REQUEST_DOCUMENTS')"
+              >
+                Request documents
+              </button>
+            }
+          </div>
           @if (denialOpen()) {
             <form
               [formGroup]="denial"
@@ -123,7 +332,16 @@
                   formControlName="reasonCode"
                   required
                   maxlength="64"
+                  autocomplete="off"
+                  [matAutocomplete]="reasons"
                 />
+                <mat-autocomplete #reasons="matAutocomplete">
+                  @for (reason of reasonSuggestions(); track reason.code) {
+                    <mat-option [value]="reason.code">{{
+                      reason.label
+                    }}</mat-option>
+                  }
+                </mat-autocomplete>
                 <mat-error
                   >Enter a reason code using letters, digits, dots, dashes or
                   underscores.</mat-error
@@ -136,64 +354,27 @@
                   formControlName="reasonText"
                   required
                   maxlength="1000"
+                  rows="3"
                 ></textarea>
                 <mat-error>Enter a reason for the denial.</mat-error>
               </mat-form-field>
-              <div class="app-review__actions">
-                <button
-                  mat-flat-button
-                  type="submit"
-                  [disabled]="saving || denial.invalid"
-                >
-                  Confirm denial
-                </button>
-                <button
-                  mat-button
-                  type="button"
-                  [disabled]="saving"
-                  (click)="denialOpen.set(false)"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          } @else {
-            <div class="app-review__actions">
+              <p class="cp-muted">A denial needs a reason code and text.</p>
               <button
                 mat-flat-button
-                type="button"
-                [disabled]="saving"
-                (click)="submit('APPROVE')"
+                type="submit"
+                [disabled]="saving || denial.invalid"
               >
-                Approve
+                Confirm denial
               </button>
               <button
-                mat-stroked-button
+                mat-button
                 type="button"
                 [disabled]="saving"
-                (click)="denialOpen.set(true)"
+                (click)="denialOpen.set(false)"
               >
-                Deny
+                Cancel
               </button>
-              <button
-                mat-stroked-button
-                type="button"
-                [disabled]="saving"
-                (click)="submit('PEND')"
-              >
-                Pend
-              </button>
-              @if (item.canRequestDocuments && !item.documentsRequested) {
-                <button
-                  mat-stroked-button
-                  type="button"
-                  [disabled]="saving"
-                  (click)="submit('REQUEST_DOCUMENTS')"
-                >
-                  Request documents
-                </button>
-              }
-            </div>
+            </form>
           }
         </mat-card-content>
       </mat-card>

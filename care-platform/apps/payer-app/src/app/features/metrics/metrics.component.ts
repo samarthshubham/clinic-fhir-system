@@ -4,10 +4,12 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSelectModule } from '@angular/material/select';
 import { EmptyStateComponent } from '@shared/empty-state/empty-state.component';
+import {
+  FilterPill,
+  FilterPillsComponent,
+} from '@shared/filter-pills/filter-pills.component';
 import { BehaviorSubject, catchError, of, startWith, switchMap } from 'rxjs';
 
 type Period = '7d' | '30d' | '90d';
@@ -31,11 +33,10 @@ interface PriorAuthMetrics {
   imports: [
     DecimalPipe,
     EmptyStateComponent,
+    FilterPillsComponent,
     MatButtonModule,
     MatCardModule,
-    MatFormFieldModule,
     MatProgressBarModule,
-    MatSelectModule,
   ],
   templateUrl: './metrics.component.html',
   styleUrl: './metrics.component.scss',
@@ -45,10 +46,15 @@ export class CpMetricsComponent {
   private readonly http = inject(HttpClient);
   private readonly period = new BehaviorSubject<Period>('30d');
 
-  readonly periods = [
-    { value: '7d', label: 'Last 7 days' },
-    { value: '30d', label: 'Last 30 days' },
-    { value: '90d', label: 'Last 90 days' },
+  readonly periods: readonly FilterPill<Period>[] = [
+    { value: '7d', label: '7d', ariaLabel: 'Last 7 days' },
+    { value: '30d', label: '30d', ariaLabel: 'Last 30 days' },
+    { value: '90d', label: '90d', ariaLabel: 'Last 90 days' },
+  ];
+  readonly outcomes = [
+    { key: 'approved', label: 'Approved' },
+    { key: 'denied', label: 'Denied' },
+    { key: 'pended', label: 'Pended' },
   ] as const;
   readonly selectedPeriod = toSignal(this.period, { requireSync: true });
   readonly metrics = toSignal(

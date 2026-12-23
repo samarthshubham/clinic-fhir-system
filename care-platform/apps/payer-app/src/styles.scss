@@ -57,6 +57,8 @@ $payer-dark: mat.define-theme(
 
 :root {
   --px-crit: #b91c1c;
+  --px-ok: #047857;
+  --px-warn: #b45309;
 
   --px-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --px-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -76,6 +78,9 @@ $payer-dark: mat.define-theme(
 }
 
 [data-theme='dark'] {
+  --px-crit: #f87171;
+  --px-ok: #34d399;
+  --px-warn: #fbbf24;
   --px-bg: #0e1013;
   --px-surface: #16191e;
   --px-border: #262b32;
@@ -202,4 +207,119 @@ body {
   background: $cp-info-bg;
   border-color: $cp-info-border;
   color: $cp-info-text;
+}
+
+// ─── Page building blocks ────────────────────────────────────────────────────
+
+a {
+  color: var(--mat-sys-primary);
+}
+
+.cp-status-badge--neutral {
+  background: var(--px-bg);
+  border-color: var(--px-border);
+  color: var(--px-text-muted);
+}
+
+.cp-status-badge--tag {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-family: var(--px-mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.cp-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cp-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+
+  h1 {
+    margin: 0;
+    font-size: 20px;
+    color: var(--px-text-strong);
+  }
+
+  &__end {
+    margin-left: auto;
+  }
+}
+
+.cp-muted {
+  color: var(--px-text-muted);
+}
+
+.cp-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--px-border-subtle);
+  border-radius: 50%;
+  background: var(--px-bg);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--px-text-strong);
+
+  &--large {
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
+  }
+}
+
+.cp-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cp-section-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--px-text-strong);
+}
+
+.cp-table-card {
+  overflow-x: auto;
+  background: var(--px-surface);
+  border: 1px solid var(--px-border);
+  border-radius: var(--px-radius);
+
+  table {
+    width: 100%;
+  }
+
+  th.mat-mdc-header-cell {
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--px-text-muted);
+  }
+
+  &__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    padding: 12px 16px;
+    color: var(--px-text-muted);
+  }
 }

@@ -42,7 +42,12 @@ class PriorAuthQueueControllerTest {
                         false,
                         Instant.parse("2026-11-26T10:00:00Z"),
                         -86_400,
-                        true)),
+                        true,
+                        "93015",
+                        "http://www.ama-assn.org/go/cpt",
+                        "Praxis Clinic",
+                        null,
+                        null)),
                 1));
 
     assertThat(mvc.get().uri("/api/prior-auths").param("status", "pended"))
@@ -52,8 +57,22 @@ class PriorAuthQueueControllerTest {
             """
             {"items":[{"claimId":"1","authorizationReference":"PHP-PA-1","memberId":"PHP-10006",
             "memberName":"Tony Stark","service":"Cardiac stress test","expedited":false,
-            "decisionDeadline":"2026-11-26T10:00:00Z","secondsRemaining":-86400,"breached":true}],"total":1}
+            "decisionDeadline":"2026-11-26T10:00:00Z","secondsRemaining":-86400,"breached":true,
+            "serviceCode":"93015","serviceCodeSystem":"http://www.ama-assn.org/go/cpt",
+            "providerName":"Praxis Clinic","outcome":null,"decidedAt":null}],"total":1}
             """);
+  }
+
+  @Test
+  @WithRole(Role.UM_REVIEWER)
+  void listsDecidedAuthorizationsForTheDecidedStatus() {
+    when(queue.decided()).thenReturn(new PageResponse<>(List.of(), 0));
+
+    assertThat(mvc.get().uri("/api/prior-auths").param("status", "decided"))
+        .hasStatusOk()
+        .bodyJson()
+        .extractingPath("$.total")
+        .isEqualTo(0);
   }
 
   @Test

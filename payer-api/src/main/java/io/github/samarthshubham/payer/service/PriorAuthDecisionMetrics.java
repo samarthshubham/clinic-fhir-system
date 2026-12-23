@@ -1,10 +1,7 @@
 package io.github.samarthshubham.payer.service;
 
-import static io.github.samarthshubham.payer.service.ClaimSubmitService.REVIEW_ACTION;
-import static io.github.samarthshubham.payer.service.ClaimSubmitService.REVIEW_ACTION_CODE;
-import static io.github.samarthshubham.payer.service.ClaimSubmitService.X12_REVIEW_ACTION_SYSTEM;
-
 import ca.uhn.fhir.context.FhirContext;
+import io.github.samarthshubham.payer.mapper.ReviewActions;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.EnumMap;
@@ -12,12 +9,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.hl7.fhir.r4.model.ClaimResponse;
 import org.hl7.fhir.r4.model.ClaimResponse.AdjudicationComponent;
-import org.hl7.fhir.r4.model.CodeableConcept;
-import org.hl7.fhir.r4.model.Coding;
-import org.hl7.fhir.r4.model.Extension;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -60,7 +53,7 @@ class PriorAuthDecisionMetrics {
             .newTerser()
             .getAllPopulatedChildElementsOfType(response, AdjudicationComponent.class)
             .stream()
-            .flatMap(PriorAuthDecisionMetrics::reviewCodes)
+            .flatMap(ReviewActions::codes)
             .collect(Collectors.toSet());
     if (codes.contains("A4")) {
       return Optional.of(Outcome.PENDED);
@@ -75,16 +68,5 @@ class PriorAuthDecisionMetrics {
     return codes.contains("A1") || codes.contains("A2")
         ? Optional.of(Outcome.APPROVED)
         : Optional.empty();
-  }
-
-  private static Stream<String> reviewCodes(AdjudicationComponent adjudication) {
-    Extension action = adjudication.getExtensionByUrl(REVIEW_ACTION);
-    Extension code = action == null ? null : action.getExtensionByUrl(REVIEW_ACTION_CODE);
-    return code != null && code.getValue() instanceof CodeableConcept concept
-        ? concept.getCoding().stream()
-            .filter(
-                coding -> X12_REVIEW_ACTION_SYSTEM.equals(coding.getSystem()) && coding.hasCode())
-            .map(Coding::getCode)
-        : Stream.empty();
   }
 }
