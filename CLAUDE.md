@@ -23,7 +23,7 @@ Angular (care-platform/)
     ↓ REST JSON  (proxy → localhost:9090)
 clinic-api  (Spring Boot 3.5 / Java 25, port 9090)
     ↓ FHIR REST HTTP
-HAPI FHIR JPA Server v7.4.0  (port 8080; the payer HAPI on :8081 runs v8.12.0)
+HAPI FHIR JPA Server v7.4.0  (port 8080; the payer HAPI on :8081 runs v9.0.0)
     ↓ JPA
 PostgreSQL 15  (owned entirely by HAPI — Spring Boot never queries it directly)
 ```
@@ -141,7 +141,7 @@ terminology/            Terminology for payer HAPI validation
                         payer-terminology.feature populates the native index and PUTs every ValueSet, Library and Questionnaire by id; ig-validate checks the source files, and both Maven modules copy valuesets, questionnaires and libraries to the test classpath for the golden tests. The Formulary seed expands the IG’s RxNorm term-type ValueSets against the payer HAPI’s persistent Lucene index
 
 infra/
-  docker-compose.yml    HAPI FHIR 7.4.0 (rest-hook subscriptions on) + payer HAPI 8.12.0 :8081 (Da Vinci IGs) + PostgreSQL 15 + Prometheus + Grafana
+  docker-compose.yml    HAPI FHIR 7.4.0 (rest-hook subscriptions on) + payer HAPI 9.0.0 :8081 (Da Vinci IGs) + PostgreSQL 15 + Prometheus + Grafana
   postgres/             create-payer-db.sh: creates the hapi_payer database (one-shot postgres-init service)
   payer/                smoke.sh (payer IG smoke test) + HealthCheck.java (healthcheck for both distroless HAPI images)
   prometheus/           Scrape config for clinic-api and payer-api /actuator/prometheus

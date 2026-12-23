@@ -118,7 +118,7 @@ startup() {
   # 1. Infrastructure
   info "Infrastructure (Postgres + HAPI FHIR + Prometheus + Grafana)"
 
-  docker compose -f "$SCRIPT_DIR/infra/docker-compose.yml" up -d > "$LOG_DIR/docker.log" 2>&1
+  docker compose -f "$SCRIPT_DIR/infra/docker-compose.yml" up -d --build > "$LOG_DIR/docker.log" 2>&1
   ok "Containers started (logs → logs/docker.log)"
 
   # Poll the FHIR metadata endpoint directly — faster than waiting for Docker's
