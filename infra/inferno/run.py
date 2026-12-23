@@ -120,6 +120,41 @@ def crd_documentation_context():
     return assertion_id, coverage
 
 
+def adaptive_answers(questionnaire):
+    """The QuestionnaireResponse the DTR kit copies its $next-question answers from."""
+    response = fixture("dtr/next-question-input.json")["parameter"][0]["resource"]
+    response["contained"][0].update(url=questionnaire["url"], version=questionnaire["version"])
+    origin = response["item"][0]["item"][0]["answer"][0]["extension"]
+    later_sections = {
+        "exertional-test": {
+            "exertional-oxygen-saturation": {"valueInteger": 84},
+            "improves-with-oxygen": {"valueBoolean": True},
+        },
+        "borderline-result": {
+            "dependent-edema": {"valueBoolean": False},
+            "cor-pulmonale": {"valueBoolean": True},
+            "raised-hematocrit": {"valueBoolean": False},
+        },
+        "prescription": {"oxygen-flow-rate": {"valueDecimal": 5}, "portable-system": {"valueBoolean": True}},
+        "high-flow-test": {
+            "high-flow-oxygen-saturation": {"valueInteger": 91},
+            "high-flow-test-date": {"valueDate": "2026-12-02"},
+        },
+        "additional-notes": {"reviewer-notes": {"valueString": "Stationary concentrator ordered for the bedroom"}},
+    }
+    response["item"] += [
+        {
+            "linkId": section,
+            "item": [
+                {"linkId": question, "answer": [{"extension": origin, **value}]}
+                for question, value in answers.items()
+            ],
+        }
+        for section, answers in later_sections.items()
+    ]
+    return response
+
+
 def directory_ids(resource_type, profile):
     bundle = request(f"{LOCAL_PAYER}/fhir/{resource_type}?_count=200")
     canonical = f"http://hl7.org/fhir/us/davinci-pdex-plan-net/StructureDefinition/plannet-{profile}"
@@ -182,6 +217,7 @@ def runs(kit):
                 for form in ("continuous-glucose-monitor", "echocardiogram", "mri-lumbar-spine", "polysomnography")
             ]
             assertion_id, crd_coverage = crd_documentation_context()
+            adaptive = fixture("terminology/questionnaires/questionnaire-home-oxygen.json")
             requests = [
                 {**package, "parameter": [parameters["coverage"], *questionnaires]},
                 {**package, "parameter": [parameters["coverage"], parameters["order"]]},
@@ -191,6 +227,10 @@ def runs(kit):
                         {"name": "coverage", "resource": crd_coverage},
                         {"name": "context", "valueString": assertion_id},
                     ],
+                },
+                {
+                    **package,
+                    "parameter": [parameters["coverage"], {"name": "questionnaire", "valueCanonical": adaptive["url"]}],
                 },
             ]
             unknown = fixture("dtr/questionnaire-package-input.json")
@@ -202,6 +242,7 @@ def runs(kit):
                 "url": FHIR,
                 "request_mode": "manual_mode",
                 "questionnaire_package_request_parameters": json.dumps(requests),
+                "questionnaire_response_templates": json.dumps([adaptive_answers(adaptive)]),
                 "source_data_error_request": json.dumps(unknown),
                 "invalid_questionnaire_response": json.dumps(invalid_response),
                 "backend_services_smart_auth_info": credentials("system/Questionnaire.r"),
