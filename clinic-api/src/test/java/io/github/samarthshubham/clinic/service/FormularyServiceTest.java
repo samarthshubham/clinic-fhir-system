@@ -23,8 +23,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.TimeZone;
 import org.hl7.fhir.r4.model.Basic;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.InsurancePlan;
@@ -111,6 +114,34 @@ class FormularyServiceTest {
     cover("praxis", PLAN, null, LocalDate.parse("2026-06-11"));
     assertThat(formulary.search("private-patient", "metformin").planName()).isNull();
     http.verify();
+  }
+
+  @Test
+  void countsCoverageDaysInTheClinicZoneRatherThanUtc() {
+    TimeZone original = TimeZone.getDefault();
+    ZoneId clinic =
+        ZoneId.of(
+            LocalTime.now(ZoneOffset.UTC).getHour() >= 12 ? "Pacific/Kiritimati" : "Etc/GMT+12");
+    TimeZone.setDefault(TimeZone.getTimeZone(clinic));
+    try {
+      var builder = RestClient.builder().baseUrl(PAYER);
+      http = MockRestServiceServer.bindTo(builder).build();
+      var clinicFormulary =
+          new FormularyService(
+              coverageService,
+              new PayerApiProperties(PAYER, "clinic", "test", "", Duration.ofSeconds(2), "praxis"),
+              builder.build(),
+              FHIR);
+      LocalDate today = LocalDate.now(clinic);
+      boolean aheadOfUtc = today.isAfter(LocalDate.now(ZoneOffset.UTC));
+      cover("praxis", PLAN, aheadOfUtc ? today : null, aheadOfUtc ? null : today);
+      expectPlan();
+
+      clinicFormulary.search("private-patient", "metformin");
+      http.verify();
+    } finally {
+      TimeZone.setDefault(original);
+    }
   }
 
   @Test

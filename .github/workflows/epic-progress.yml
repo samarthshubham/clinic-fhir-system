@@ -6,9 +6,7 @@ on:
 
 jobs:
   epic:
-    if: >-
-      contains(github.event.issue.labels.*.name, 'payer') &&
-      !contains(github.event.issue.labels.*.name, 'epic')
+    if: ${{ !contains(github.event.issue.labels.*.name, 'epic') }}
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -20,7 +18,9 @@ jobs:
     steps:
       - name: Close the epic when its last story closes, reopen it when a story reopens
         run: |
-          epic=$(gh api "repos/$REPO/issues/$ISSUE/parent" --jq '.number' 2>/dev/null || true)
+          if ! epic=$(gh api "repos/$REPO/issues/$ISSUE/parent" --jq '.number' 2>/dev/null); then
+            epic=""
+          fi
           if [[ -z "$epic" ]]; then
             echo "::warning::#$ISSUE has no parent epic."
             exit 0

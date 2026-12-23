@@ -57,6 +57,23 @@ describe('CpTopbarComponent', () => {
     }).compileComponents();
   });
 
+  it('should list Today, Patients, Schedule, Orders and Inbox in order', async () => {
+    const fixture = TestBed.createComponent(CpTopbarComponent);
+    await fixture.whenStable();
+
+    const links = Array.from(
+      fixture.nativeElement.querySelectorAll('nav a'),
+    ) as HTMLAnchorElement[];
+
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/today',
+      '/patients',
+      '/schedule',
+      '/orders',
+      '/inbox',
+    ]);
+  });
+
   it('should link to the patient roster', async () => {
     const fixture = TestBed.createComponent(CpTopbarComponent);
     await fixture.whenStable();
@@ -132,11 +149,11 @@ describe('CpTopbarComponent', () => {
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
 
-    const sections = Array.from(
-      el.querySelectorAll('.cp-topbar__nav-item:not([href])'),
-    ).map((item) => item.textContent?.trim());
+    const links = Array.from(el.querySelectorAll('nav a')).map((link) =>
+      link.getAttribute('href'),
+    );
 
-    expect(sections).toEqual([]);
+    expect(links).toEqual(['/today', '/patients', '/schedule']);
     expect(el.querySelector('a[href="/orders"]')).toBeNull();
     expect(el.querySelector('a[href="/schedule"]')?.textContent?.trim()).toBe(
       'Schedule',

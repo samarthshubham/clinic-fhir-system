@@ -1,9 +1,9 @@
 @ui
 Feature: Clinician sign-in
 
-  Scenario: A clinician signs in and lands on the patient roster
+  Scenario: A clinician signs in and lands on Today
     When I sign in to the clinician app as "clinician"
-    Then I am on the patient roster
+    Then I am on the Today page
 
   Scenario: A wrong password shows an error
     Given I try to sign in to the clinician app with a wrong password

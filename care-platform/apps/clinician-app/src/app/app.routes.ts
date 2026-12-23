@@ -4,8 +4,14 @@ import { authGuard, guestGuard, roleGuard } from '@care-platform/auth';
 export const appRoutes: Route[] = [
   {
     path: '',
-    redirectTo: 'patients',
+    redirectTo: 'today',
     pathMatch: 'full',
+  },
+  {
+    path: 'today',
+    canActivate: [authGuard, roleGuard('ADMIN', 'CLINICIAN', 'FRONT_DESK')],
+    loadComponent: () =>
+      import('./features/today/today.component').then((m) => m.TodayComponent),
   },
   {
     path: 'login',

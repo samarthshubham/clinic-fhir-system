@@ -44,7 +44,7 @@ public class FormularyService {
   @Autowired
   public FormularyService(
       CoverageService coverages, PayerApiProperties payer, RestClient client, FhirContext context) {
-    this(coverages, payer, client, context, Clock.systemUTC());
+    this(coverages, payer, client, context, Clock.systemDefaultZone());
   }
 
   FormularyService(

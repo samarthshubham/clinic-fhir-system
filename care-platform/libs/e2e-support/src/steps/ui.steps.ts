@@ -16,7 +16,17 @@ function signIn(username: string): void {
 Given('I sign in to the clinician app as {string}', (username: string) => {
   cy.visit(clinicianUrl('/login'));
   signIn(username);
+  cy.location('pathname').should('eq', '/today');
+});
+
+When('I open the patient list', () => {
+  cy.contains('nav a', 'Patients').click();
   cy.location('pathname').should('eq', '/patients');
+});
+
+Then('I am on the Today page', () => {
+  cy.location('pathname').should('eq', '/today');
+  cy.get('h1#today-title').should('be.visible');
 });
 
 Given('I try to sign in to the clinician app with a wrong password', () => {
@@ -59,11 +69,6 @@ const highBpInboxItem = () =>
 
 When('I acknowledge the inbox alert for the test patient', () => {
   cy.get(highBpInboxItem()).contains('button', 'Acknowledge').click();
-});
-
-Then('I am on the patient roster', () => {
-  cy.location('pathname').should('eq', '/patients');
-  cy.get('table[aria-label="Patient roster"]').should('exist');
 });
 
 Then('I am on the sign-in page', () => {

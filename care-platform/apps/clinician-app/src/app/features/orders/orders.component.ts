@@ -15,18 +15,17 @@ import {
 } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
-import { Subject, catchError, of, startWith, switchMap } from 'rxjs';
-import { AlertService } from '@core/alert.service';
 import {
-  CpDocumentationDialogComponent,
-  DocumentationDialogData,
-} from '@features/dashboard/components/cp-documentation-dialog/cp-documentation-dialog.component';
-import { CpPriorAuthDialogComponent } from '@features/dashboard/components/cp-prior-auth-dialog/cp-prior-auth-dialog.component';
-import { PendingOrder } from '@features/dashboard/dashboard.model';
-import { CpAttachmentDialogComponent } from '@features/inbox/attachment-dialog.component';
+  Observable,
+  Subject,
+  catchError,
+  of,
+  startWith,
+  switchMap,
+} from 'rxjs';
+import { OrderActions } from './order-actions.service';
 import { toRow } from './orders-row';
 import {
   Worklist,
@@ -51,8 +50,7 @@ import { OrdersService } from './orders.service';
 })
 export class OrdersComponent {
   private readonly orders = inject(OrdersService);
-  private readonly dialog = inject(MatDialog);
-  private readonly alerts = inject(AlertService);
+  private readonly actions = inject(OrderActions);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly columns = [
@@ -128,51 +126,20 @@ export class OrdersComponent {
   }
 
   continueDocumentation(item: WorklistItem): void {
-    this.reloadAfter(
-      this.dialog.open<CpDocumentationDialogComponent, DocumentationDialogData>(
-        CpDocumentationDialogComponent,
-        {
-          data: { orderId: item.orderId },
-          width: '680px',
-        },
-      ),
-    );
+    this.reloadAfter(this.actions.continueDocumentation(item));
   }
 
   submitPriorAuth(item: WorklistItem): void {
-    this.reloadAfter(
-      this.dialog.open<CpPriorAuthDialogComponent, PendingOrder>(
-        CpPriorAuthDialogComponent,
-        {
-          data: {
-            id: item.orderId,
-            code: item.display,
-            category: item.category,
-            orderedOn: item.authoredOn,
-            priority: item.priority ?? 'routine',
-            status: item.status,
-            orderedBy: null,
-            coverage: item.coverage,
-          },
-          width: '480px',
-        },
-      ),
-    );
+    this.reloadAfter(this.actions.submitPriorAuth(item));
   }
 
   attachDocuments(alertId: string): void {
-    this.reloadAfter(
-      this.dialog.open(CpAttachmentDialogComponent, { data: alertId }),
-    );
+    this.reloadAfter(this.actions.attachDocuments(alertId));
   }
 
-  private reloadAfter<T>(dialog: MatDialogRef<T>): void {
-    dialog
-      .afterClosed()
+  private reloadAfter(closed: Observable<unknown>): void {
+    closed
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.reload$.next();
-        this.alerts.refresh();
-      });
+      .subscribe(() => this.reload$.next());
   }
 }

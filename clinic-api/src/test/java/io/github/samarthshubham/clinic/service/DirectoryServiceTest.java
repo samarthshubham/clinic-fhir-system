@@ -15,18 +15,24 @@ import ca.uhn.fhir.context.FhirContext;
 import io.github.samarthshubham.clinic.client.PayerApiException;
 import io.github.samarthshubham.clinic.config.PayerApiProperties;
 import io.github.samarthshubham.clinic.dto.CoverageResponse;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.InsurancePlan;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Organization;
+import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.PractitionerRole;
 import org.hl7.fhir.r4.model.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.ClassPathResource;
@@ -96,6 +102,82 @@ class DirectoryServiceTest {
     cover("praxis", null, LocalDate.now().minusDays(3));
     assertThat(directory.search("private-patient", "", "").providers()).isEmpty();
     http.verify();
+  }
+
+  @Test
+  void coverageStartingTodayInTheClinicZoneIsActiveAfterLocalMidnight() {
+    atHalfPastOneInIndia();
+    cover("praxis", LocalDate.parse("2026-06-12"), null);
+    expectPlanSearch(resource("insurance-plan", InsurancePlan.class));
+    expectRolePage(0, directoryPage());
+
+    assertThat(directory.search("private-patient", "", "").providers()).hasSize(1);
+    http.verify();
+  }
+
+  @Test
+  void coverageThatEndedYesterdayInTheClinicZoneIsInactiveAfterLocalMidnight() {
+    atHalfPastOneInIndia();
+    cover("praxis", null, LocalDate.parse("2026-06-11"));
+
+    assertThat(directory.search("private-patient", "", "").planName()).isNull();
+    http.verify();
+  }
+
+  @Test
+  void aPlanEndingTodayIsStillOffered() {
+    atHalfPastOneInIndia();
+    cover("praxis", null, null);
+    var plan = resource("insurance-plan", InsurancePlan.class);
+    plan.getPeriod().setEndElement(new DateTimeType("2026-06-12"));
+    plan.getPeriod().setStartElement(new DateTimeType("2026-01-01"));
+    expectPlanSearch(plan);
+    expectRolePage(0, directoryPage());
+
+    assertThat(directory.search("private-patient", "", "").providers()).hasSize(1);
+    http.verify();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "start, 2027, false",
+    "start, 2026-07, false",
+    "start, 2026-06, true",
+    "end, 2025, false",
+    "end, 2026-05, false",
+    "end, 2026-06, true",
+    "end, 2026, true"
+  })
+  void readsAPartialPlanDateAsItsWholeMonthOrYear(String bound, String date, boolean offered) {
+    atHalfPastOneInIndia();
+    cover("praxis", null, null);
+    var plan = resource("insurance-plan", InsurancePlan.class);
+    var period = new Period();
+    if ("start".equals(bound)) {
+      period.setStartElement(new DateTimeType(date));
+    } else {
+      period.setEndElement(new DateTimeType(date));
+    }
+    plan.setPeriod(period);
+    expectPlanSearch(plan);
+    if (offered) {
+      expectRolePage(0, directoryPage());
+    }
+
+    assertThat(directory.search("private-patient", "", "").planName() != null).isEqualTo(offered);
+    http.verify();
+  }
+
+  private void atHalfPastOneInIndia() {
+    var builder = RestClient.builder().baseUrl(PAYER);
+    http = MockRestServiceServer.bindTo(builder).build();
+    directory =
+        new DirectoryService(
+            coverageService,
+            new PayerApiProperties(PAYER, "clinic", "test", "", Duration.ofSeconds(2), "praxis"),
+            builder.build(),
+            FHIR,
+            Clock.fixed(Instant.parse("2026-06-11T20:00:00Z"), ZoneId.of("Asia/Kolkata")));
   }
 
   @Test
@@ -170,12 +252,14 @@ class DirectoryServiceTest {
 
   private void expectPlan() {
     cover("praxis", null, null);
+    expectPlanSearch(resource("insurance-plan", InsurancePlan.class));
+  }
+
+  private void expectPlanSearch(InsurancePlan plan) {
     http.expect(requestTo(startsWith(PAYER + "/fhir/InsurancePlan?")))
         .andRespond(
             withSuccess(
-                FHIR.newJsonParser()
-                    .encodeResourceToString(
-                        bundle(resource("insurance-plan", InsurancePlan.class))),
+                FHIR.newJsonParser().encodeResourceToString(bundle(plan)),
                 MediaType.APPLICATION_JSON));
   }
 

@@ -13,11 +13,7 @@ import {
 import { MatIconRegistry } from '@angular/material/icon';
 import { appRoutes } from './app.routes';
 import { ThemeService } from '@core/theme.service';
-import {
-  AuthService,
-  authInterceptor,
-  provideAuth,
-} from '@care-platform/auth';
+import { AuthService, authInterceptor, provideAuth } from '@care-platform/auth';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -25,7 +21,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(appRoutes),
     provideAuth({
       loginPath: '/login',
-      homePath: '/patients',
+      homePath: '/today',
       refreshTokenKey: 'praxis.refreshToken',
     }),
     provideAnimationsAsync(),
