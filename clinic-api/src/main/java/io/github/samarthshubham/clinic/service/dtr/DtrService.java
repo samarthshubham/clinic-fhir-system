@@ -249,7 +249,7 @@ public class DtrService {
         .orElse(null);
   }
 
-  private static boolean documents(QuestionnaireResponse response, String serviceRequestId) {
+  public static boolean documents(QuestionnaireResponse response, String serviceRequestId) {
     return response.getExtensionsByUrl(DocumentationMapper.QR_CONTEXT).stream()
         .map(Extension::getValue)
         .anyMatch(

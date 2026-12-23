@@ -1516,3 +1516,20 @@ describe('appointment seed client', () => {
     expect(calls()[0].init?.body).toBe('{"status":"arrived"}');
   });
 });
+
+describe('documentation seed client', () => {
+  it('saves answers for an order through the clinic API', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({}));
+    const answers = [{ linkId: 'q1', values: [{ valueBoolean: true }] }];
+
+    await apiClient.saveDocumentation('o1', answers);
+
+    const [{ url, init }] = calls();
+    expect(url).toBe(`${SPRING}/service-requests/o1/documentation`);
+    expect(init?.method).toBe('PUT');
+    expect(init?.headers).toMatchObject({
+      'Content-Type': 'application/json',
+    });
+    expect(init?.body).toBe(JSON.stringify({ answers }));
+  });
+});

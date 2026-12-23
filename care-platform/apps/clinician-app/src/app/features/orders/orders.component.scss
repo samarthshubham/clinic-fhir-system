@@ -1,0 +1,123 @@
+// Orders worklist — layout only. Colors via --px-* tokens.
+
+:host {
+  display: block;
+  --mat-table-background-color: var(--px-surface);
+  --mat-table-row-item-outline-color: var(--px-divider);
+  --mat-table-row-item-container-height: 60px;
+}
+
+.orders {
+  padding: 20px 24px 24px;
+}
+
+.orders__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.orders__title {
+  margin: 0;
+  font-size: 20px;
+  color: var(--px-text-strong);
+}
+
+.orders__summary {
+  color: var(--px-text-muted);
+  font-size: 12px;
+}
+
+.orders__views {
+  margin-left: auto;
+  --mat-button-toggle-height: 32px;
+  --mat-button-toggle-shape: 999px;
+  --mat-button-toggle-selected-state-background-color: var(--px-text-strong);
+  --mat-button-toggle-selected-state-text-color: var(--px-surface);
+  --mat-button-toggle-background-color: var(--px-surface);
+}
+
+.orders__card {
+  background: var(--px-surface);
+  border: 1px solid var(--px-border);
+  border-radius: var(--px-radius);
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+  }
+
+  th,
+  td {
+    padding: 8px 6px;
+  }
+
+  th:first-of-type,
+  td:first-of-type {
+    padding-left: 16px;
+  }
+
+  th:last-of-type,
+  td:last-of-type {
+    padding-right: 16px;
+  }
+}
+
+.orders__state {
+  padding: 32px 16px;
+  margin: 0;
+  text-align: center;
+  color: var(--px-text-muted);
+}
+
+.orders__name,
+.orders__sub {
+  display: block;
+}
+
+.orders__name {
+  font-weight: 600;
+  color: var(--px-text-strong);
+}
+
+.orders__sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--px-text-muted);
+}
+
+.orders__patient {
+  color: var(--px-accent-strong);
+  text-decoration: none;
+}
+
+.orders__chip {
+  padding-inline: 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+}
+
+.orders__chip--mute {
+  background: var(--px-surface-3);
+  border-color: var(--px-border);
+  color: var(--px-text-muted);
+}
+
+.orders__chip--warning {
+  background: var(--px-surface);
+  border-color: var(--px-warn);
+  color: var(--px-warn);
+}
+
+.orders__chip--critical {
+  background: var(--px-surface);
+  border-color: var(--px-crit);
+  color: var(--px-crit);
+}
+
+.orders__next {
+  text-align: right;
+}

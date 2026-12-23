@@ -14,6 +14,7 @@
       "src/features/payer/payer-attribution.feature",
       "src/features/payer/payer-claims-history.feature",
       "src/features/payer/payer-prior-auths.feature",
+      "src/features/payer/payer-orders.feature",
       "src/features/visits/visits-today.feature"
     ],
     "format": ["progress", "html:reports/seed-data-report.html"]

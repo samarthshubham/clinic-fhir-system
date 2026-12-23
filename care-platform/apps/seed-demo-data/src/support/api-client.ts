@@ -315,10 +315,11 @@ class ApiClient {
     url: string,
     body: object,
     retryColdProfile = false,
+    headers: Record<string, string> = {},
   ): Promise<void> {
     const response = await this.fetchWithRetry(url, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/fhir+json' },
+      headers: { 'Content-Type': 'application/fhir+json', ...headers },
       body: JSON.stringify(body),
     });
     if (!response.ok) {
@@ -1105,6 +1106,21 @@ class ApiClient {
     return this.post<CreatedResource>(
       `${SPRING_API}/api/service-requests`,
       body,
+    );
+  }
+
+  saveDocumentation(
+    orderId: string,
+    answers: { linkId: string; values: { valueBoolean: boolean }[] }[],
+  ): Promise<void> {
+    return this.put(
+      `${SPRING_API}/api/service-requests/${orderId}/documentation`,
+      { answers },
+      false,
+      {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.accessToken}`,
+      },
     );
   }
 

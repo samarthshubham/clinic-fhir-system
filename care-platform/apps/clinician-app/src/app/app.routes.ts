@@ -38,6 +38,14 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    path: 'orders',
+    canActivate: [authGuard, roleGuard('ADMIN', 'CLINICIAN')],
+    loadComponent: () =>
+      import('./features/orders/orders.component').then(
+        (m) => m.OrdersComponent,
+      ),
+  },
+  {
     path: 'inbox',
     canActivate: [authGuard, roleGuard('ADMIN', 'CLINICIAN')],
     loadComponent: () =>
