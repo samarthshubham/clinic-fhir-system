@@ -1,4 +1,4 @@
-"""Write the demo fragment in HAPI 8.12's LOINC distribution format."""
+"""Write the demo fragment in HAPI's LOINC distribution format."""
 
 import csv
 import io
