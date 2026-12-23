@@ -32,13 +32,6 @@
     },
     {
       "run": "dtr_payer_server_v220_questionnaire_operations",
-      "test_id": "dtr_payer_server_v220-dtr_payer_server_v220_questionnaire_operations-dtr_payer_v220_questionnaire_design-dtr_v220_payer_questionnaire_expression_elm",
-      "result": "fail",
-      "reason": "The Questionnaire CQL expressions do not carry compiled ELM yet (E9-S19)",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/issues/247"
-    },
-    {
-      "run": "dtr_payer_server_v220_questionnaire_operations",
       "test_id": "dtr_payer_server_v220-dtr_payer_server_v220_questionnaire_operations-dtr_payer_v220_valueset_expand_support-dtr_v220_payer_value_set_expansion",
       "result": "skip",
       "reason": "The packages return expanded ValueSets, so the kit makes no $expand request to check",

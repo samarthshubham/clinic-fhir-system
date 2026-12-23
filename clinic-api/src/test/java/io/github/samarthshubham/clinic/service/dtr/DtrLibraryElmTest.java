@@ -17,29 +17,41 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.cqframework.cql.cql2elm.CqlCompilerOptions;
 import org.cqframework.cql.cql2elm.CqlTranslator;
 import org.cqframework.cql.cql2elm.LibraryManager;
 import org.cqframework.cql.cql2elm.ModelManager;
 import org.cqframework.cql.elm.serializing.jackson.ElmJsonLibraryReader;
+import org.cqframework.cql.elm.serializing.jackson.ElmJsonMapper;
+import org.hl7.elm.r1.ExpressionDef;
 import org.hl7.elm.r1.Library;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.opencds.cqf.fhir.cql.EvaluationSettings;
 
 /**
- * Keeps the compiled ELM in the payer's DTR Libraries in step with their CQL. Regenerate with
- * {@code ./mvnw test -Dtest=DtrLibraryElmTest -Ddtr.elm.write=true}.
+ * Keeps the compiled ELM in the payer's DTR Libraries and Questionnaires in step with their CQL.
+ * Regenerate with {@code ./mvnw test -Dtest=DtrLibraryElmTest -Ddtr.elm.write=true}.
  */
 class DtrLibraryElmTest {
 
   static final String ELM_JSON = "application/elm+json";
+  static final String ALTERNATIVE_EXPRESSION =
+      "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression";
   private static final List<String> FORMS =
       List.of(
           "continuous-glucose-monitor", "echocardiogram", "mri-lumbar-spine", "polysomnography");
+  private static final String CQF_LIBRARY = "http://hl7.org/fhir/StructureDefinition/cqf-library";
+  private static final Pattern QUALIFIED_STATEMENT =
+      Pattern.compile("^(?:\"[^\"]+\"|[A-Za-z_][A-Za-z0-9_]*)\\.(.+)$");
   private static final Path LIBRARIES = Path.of("..", "terminology", "libraries");
+  private static final Path QUESTIONNAIRES = Path.of("..", "terminology", "questionnaires");
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final String REGENERATE =
       "stale ELM: run ./mvnw test -Dtest=DtrLibraryElmTest -Ddtr.elm.write=true";
@@ -80,6 +92,33 @@ class DtrLibraryElmTest {
     assertThat(elm.getStatements().getDef()).isNotEmpty();
   }
 
+  @ParameterizedTest
+  @MethodSource("questionnaires")
+  void everyCqlExpressionCarriesTheCompiledElmOfItsStatement(Path file) throws IOException {
+    JsonNode questionnaire = JSON.readTree(file.toFile());
+
+    for (JsonNode expression : cqlExpressions(questionnaire)) {
+      CqlTranslator compiled = compile(attachment(libraryOf(questionnaire), DtrCqlEvaluator.CQL));
+      assertThat(alternatives(expression))
+          .as("alternativeExpression of %s; %s", expression.path("expression").asText(), REGENERATE)
+          .singleElement()
+          .satisfies(
+              alternative -> {
+                assertThat(alternative.path("language").asText()).isEqualTo(ELM_JSON);
+                assertThat(JSON.readTree(alternative.path("expression").asText()))
+                    .as(REGENERATE)
+                    .isEqualTo(JSON.readTree(statementElm(compiled, expression)));
+              });
+    }
+  }
+
+  @Test
+  void theMriFormHasCqlExpressionsToCheck() throws IOException {
+    assertThat(
+            cqlExpressions(read("terminology/questionnaires/questionnaire-mri-lumbar-spine.json")))
+        .hasSize(2);
+  }
+
   @Test
   void attachmentLookupNamesTheRegenerateCommandWhenElmIsMissing() {
     JsonNode cqlOnly =
@@ -115,6 +154,30 @@ class DtrLibraryElmTest {
       library.set("content", content);
       write(file, library);
     }
+    for (Path file : questionnaires()) {
+      JsonNode questionnaire = JSON.readTree(file.toFile());
+      List<JsonNode> expressions = cqlExpressions(questionnaire);
+      if (expressions.isEmpty()) {
+        continue;
+      }
+      CqlTranslator compiled = compile(attachment(libraryOf(questionnaire), DtrCqlEvaluator.CQL));
+      for (JsonNode expression : expressions) {
+        ArrayNode extensions = JSON.createArrayNode();
+        for (JsonNode extension : expression.path("extension")) {
+          if (!ALTERNATIVE_EXPRESSION.equals(extension.path("url").asText())) {
+            extensions.add(extension);
+          }
+        }
+        extensions
+            .addObject()
+            .put("url", ALTERNATIVE_EXPRESSION)
+            .putObject("valueExpression")
+            .put("language", ELM_JSON)
+            .put("expression", statementElm(compiled, expression));
+        ((ObjectNode) expression).set("extension", extensions);
+      }
+      write(file, questionnaire);
+    }
   }
 
   /** Compiles with the engine's options minus annotations, which elm-jackson serializes badly. */
@@ -129,6 +192,77 @@ class DtrLibraryElmTest {
         CqlTranslator.fromText(cql, new LibraryManager(new ModelManager(), options));
     assertThat(translator.getErrors()).as("CQL errors").isEmpty();
     return translator;
+  }
+
+  private static List<Path> questionnaires() throws IOException {
+    try (Stream<Path> files = Files.list(QUESTIONNAIRES)) {
+      return files.filter(file -> file.toString().endsWith(".json")).sorted().toList();
+    }
+  }
+
+  private static JsonNode libraryOf(JsonNode questionnaire) throws IOException {
+    for (JsonNode extension : questionnaire.path("extension")) {
+      if (CQF_LIBRARY.equals(extension.path("url").asText())) {
+        for (String form : FORMS) {
+          JsonNode library = read("terminology/libraries/library-" + form + ".json");
+          String canonical = library.path("url").asText() + "|" + library.path("version").asText();
+          if (canonical.equals(extension.path("valueCanonical").asText())) {
+            return library;
+          }
+        }
+      }
+    }
+    throw new AssertionError(questionnaire.path("url").asText() + " names no stored CQL Library");
+  }
+
+  private static String statementElm(CqlTranslator compiled, JsonNode expression)
+      throws IOException {
+    String statement = statementName(expression.path("expression").asText());
+    ExpressionDef definition =
+        compiled.toELM().getStatements().getDef().stream()
+            .filter(def -> statement.equals(def.getName()))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No CQL statement '" + statement + "'"));
+    return JSON.readTree(ElmJsonMapper.getMapper().writeValueAsString(definition)).toString();
+  }
+
+  private static String statementName(String identifier) {
+    Matcher qualified = QUALIFIED_STATEMENT.matcher(identifier.trim());
+    String statement = qualified.matches() ? qualified.group(1) : identifier.trim();
+    return statement.length() > 1 && statement.startsWith("\"") && statement.endsWith("\"")
+        ? statement.substring(1, statement.length() - 1)
+        : statement;
+  }
+
+  private static List<JsonNode> cqlExpressions(JsonNode node) {
+    List<JsonNode> found = new ArrayList<>();
+    collectCqlExpressions(node, found);
+    return found;
+  }
+
+  private static void collectCqlExpressions(JsonNode node, List<JsonNode> found) {
+    if (node.isObject()) {
+      JsonNode expression = node.get("valueExpression");
+      if (expression != null
+          && DtrCqlEvaluator.isCql(
+              new org.hl7.fhir.r4.model.Expression()
+                  .setLanguage(expression.path("language").asText()))) {
+        found.add(expression);
+      }
+      node.forEach(child -> collectCqlExpressions(child, found));
+    } else if (node.isArray()) {
+      node.forEach(child -> collectCqlExpressions(child, found));
+    }
+  }
+
+  private static List<JsonNode> alternatives(JsonNode expression) {
+    List<JsonNode> alternatives = new ArrayList<>();
+    for (JsonNode extension : expression.path("extension")) {
+      if (ALTERNATIVE_EXPRESSION.equals(extension.path("url").asText())) {
+        alternatives.add(extension.path("valueExpression"));
+      }
+    }
+    return alternatives;
   }
 
   private static List<String> contentTypes(JsonNode library) {
