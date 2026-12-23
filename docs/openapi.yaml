@@ -788,6 +788,34 @@ paths:
 
   # ── Service Requests ──────────────────────────────────────────────────────
 
+  /api/orders/worklist:
+    get:
+      tags: [Service Requests]
+      summary: Orders across patients with coverage, documentation and prior authorization
+      description: >-
+        Requires the `clinical:read` permission. Reads clinic data only; the payer is not called.
+      parameters:
+        - name: view
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [needs-action, awaiting-payer, open, completed]
+            default: needs-action
+      responses:
+        '200':
+          description: The orders of the view and the count of every view
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderWorklist'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/service-requests:
     post:
       tags: [Service Requests]
@@ -1991,6 +2019,60 @@ components:
           format: date
           nullable: true
           example: "2024-01-20"
+
+    OrderWorklist:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderWorklistItem'
+        counts:
+          type: object
+          properties:
+            needsAction: { type: integer }
+            awaitingPayer: { type: integer }
+            open: { type: integer }
+            completed: { type: integer }
+
+    OrderWorklistItem:
+      type: object
+      properties:
+        orderId: { type: string }
+        patientId: { type: string }
+        patientName: { type: string, nullable: true }
+        display: { type: string, nullable: true }
+        codeSystem: { type: string, nullable: true }
+        code: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        status: { type: string, enum: [active, completed] }
+        priority: { type: string, nullable: true }
+        authoredOn: { type: string, format: date, nullable: true }
+        coverage:
+          type: object
+          nullable: true
+          description: The CRD coverage-information stored on the order.
+        documentation:
+          type: object
+          properties:
+            status:
+              type: string
+              enum: [NOT_NEEDED, NOT_STARTED, IN_PROGRESS, COMPLETE]
+            answeredCount: { type: integer, nullable: true }
+        priorAuth:
+          type: object
+          properties:
+            status:
+              type: string
+              enum: [NOT_NEEDED, NOT_SENT, SUBMITTED, PENDED, DOCUMENTS_REQUESTED, APPROVED, DENIED, NOT_REQUIRED, MIXED]
+            decisionDueAt: { type: string, format: date-time, nullable: true }
+            overdue: { type: boolean }
+            authorizationNumber: { type: string, nullable: true }
+            documentsRequestedOn: { type: string, format: date, nullable: true }
+            documentRequestAlertId: { type: string, nullable: true }
+        nextStep:
+          type: string
+          enum: [CONTINUE_DOCUMENTATION, SUBMIT_PRIOR_AUTH, ATTACH_DOCUMENTS, VIEW]
 
     AppointmentResponse:
       type: object

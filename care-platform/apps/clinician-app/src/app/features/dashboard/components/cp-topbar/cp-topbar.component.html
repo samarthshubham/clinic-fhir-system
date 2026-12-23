@@ -39,11 +39,8 @@
       @if (canSeeClinical()) {
         <a
           class="cp-topbar__nav-item"
-          role="button"
-          tabindex="0"
-          (click)="placeholder('Orders')"
-          (keydown.enter)="placeholder('Orders')"
-          (keydown.space)="placeholder('Orders'); $event.preventDefault()"
+          routerLink="/orders"
+          routerLinkActive="cp-topbar__nav-item--active"
           >Orders</a
         >
         <a

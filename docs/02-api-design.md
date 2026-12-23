@@ -64,6 +64,7 @@ Tokens carry **roles**; on each request the server expands them into **permissio
 | `appointment:write` | `POST /api/appointments` | ✓ | ✓ | ✓ | |
 | `practitioner:read` | `GET /api/practitioners/{id}` | ✓ | ✓ | ✓ | |
 | `practitioner:write` | `POST /api/practitioners` | | | ✓ | |
+| `clinical:read` | `GET /api/orders/worklist` | | ✓ | ✓ | |
 | `clinical:read` | snapshot, trends, timeline, dashboard, `GET /api/vitals` | | ✓ | ✓ | own |
 | `clinical:read` | every other clinical `GET`: encounters, conditions, medications, service-requests (and their `documentation`), diagnostic-reports, care-plans, goals | | ✓ | ✓ | |
 | `vitals:write` | `POST /api/vitals` | | ✓ | ✓ | own |
@@ -289,6 +290,41 @@ At least one vital is required, and each value must be within these input limits
 ### GET /api/formulary
 
 The response contains `planName` and `drugs`. Each drug has a display `name`, `tiers`, the `priorAuthorization` and `quantityLimit` flags, and any `quantityLimitDetails` descriptions published by the payer. Missing flags are `null`. A result with a plan name and an empty drug list means the search found no matching published drug. A `null` plan name means the current coverage has no available formulary. A payer failure returns 503. Medication recording works independently of formulary availability.
+
+## Order Worklist
+
+### GET /api/orders/worklist?view=
+
+Requires `clinical:read`. `view` is `needs-action` (default), `awaiting-payer`, `open` or `completed`; anything else returns 400. It reads clinic data only: ServiceRequests with their coverage check, the saved DTR QuestionnaireResponses, and the stored prior authorization records with their document requests. The payer is not called.
+
+| View | Orders |
+|---|---|
+| `needs-action` | active, with a next step other than `VIEW` |
+| `awaiting-payer` | active, with a submitted or pended decision, or one past its due time |
+| `open` | active |
+| `completed` | completed |
+
+```json
+{
+  "items": [
+    {
+      "orderId": "sr-1", "patientId": "p1", "patientName": "Ramon Castillo",
+      "display": "Continuous glucose monitor",
+      "codeSystem": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets", "code": "E2103",
+      "category": "equipment", "status": "active", "priority": "routine", "authoredOn": "2026-12-08",
+      "coverage": { "covered": "covered", "paNeeded": "auth-needed", "docNeeded": "clinical" },
+      "documentation": { "status": "IN_PROGRESS", "answeredCount": 2 },
+      "priorAuth": { "status": "NOT_SENT", "decisionDueAt": null, "overdue": false, "authorizationNumber": null, "documentsRequestedOn": null, "documentRequestAlertId": null },
+      "nextStep": "CONTINUE_DOCUMENTATION"
+    }
+  ],
+  "counts": { "needsAction": 1, "awaitingPayer": 0, "open": 1, "completed": 0 }
+}
+```
+
+`documentation.status` is `NOT_NEEDED`, `NOT_STARTED`, `IN_PROGRESS` (with `answeredCount`) or `COMPLETE`. `priorAuth.status` is `NOT_NEEDED`, `NOT_SENT`, or the tracked request's status. `nextStep` is `ATTACH_DOCUMENTS`, `CONTINUE_DOCUMENTATION`, `SUBMIT_PRIOR_AUTH` or `VIEW`, in that order of priority. Items are sorted newest first.
+
+---
 
 ## Appointment APIs
 
