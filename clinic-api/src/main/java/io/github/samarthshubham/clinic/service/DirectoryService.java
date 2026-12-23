@@ -7,16 +7,17 @@ import io.github.samarthshubham.clinic.config.PayerApiProperties;
 import io.github.samarthshubham.clinic.dto.DirectoryProvider;
 import io.github.samarthshubham.clinic.dto.DirectoryResponse;
 import io.github.samarthshubham.clinic.mapper.DirectoryMapper;
+import io.github.samarthshubham.clinic.mapper.FormularyMapper;
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.InsurancePlan;
 import org.hl7.fhir.r4.model.Reference;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -38,20 +39,33 @@ public class DirectoryService {
   private final RestClient payerApiRestClient;
   private final FhirContext context;
 
+  private final Clock clock;
+
+  @Autowired
   public DirectoryService(
       CoverageService coverageService,
       PayerApiProperties properties,
       RestClient payerApiRestClient,
       FhirContext context) {
+    this(coverageService, properties, payerApiRestClient, context, Clock.systemDefaultZone());
+  }
+
+  DirectoryService(
+      CoverageService coverageService,
+      PayerApiProperties properties,
+      RestClient payerApiRestClient,
+      FhirContext context,
+      Clock clock) {
     this.coverageService = coverageService;
     this.properties = properties;
     this.payerApiRestClient = payerApiRestClient;
     this.context = context;
+    this.clock = clock;
   }
 
   public DirectoryResponse search(String patientId, String specialty, String city) {
     var coverage = coverageService.findActiveCoverage(patientId);
-    LocalDate today = LocalDate.now(ZoneOffset.UTC);
+    LocalDate today = LocalDate.now(clock);
     if (coverage == null
         || !properties.payerId().equals(coverage.payerId())
         || coverage.planName() == null
@@ -62,7 +76,6 @@ public class DirectoryService {
     }
 
     Bundle bundle = planSearch(coverage.planName());
-    Date now = new Date();
     List<InsurancePlan> plans =
         bundle.getEntry().stream()
             .map(Bundle.BundleEntryComponent::getResource)
@@ -70,8 +83,7 @@ public class DirectoryService {
             .map(InsurancePlan.class::cast)
             .filter(plan -> plan.getStatus() == Enumerations.PublicationStatus.ACTIVE)
             .filter(plan -> coverage.planName().equals(plan.getName()))
-            .filter(plan -> !plan.getPeriod().hasStart() || !plan.getPeriod().getStart().after(now))
-            .filter(plan -> !plan.getPeriod().hasEnd() || !plan.getPeriod().getEnd().before(now))
+            .filter(plan -> FormularyMapper.includesDate(plan.getPeriod(), today))
             .toList();
     if (plans.size() != 1 || bundle.getLink("next") != null) {
       return new DirectoryResponse(null, List.of());

@@ -239,7 +239,6 @@
       "linkId": "additional-notes",
       "text": "Anything else",
       "type": "group",
-      "required": true,
       "item": [
         {
           "linkId": "reviewer-notes",

@@ -3,6 +3,8 @@ package io.github.samarthshubham.clinic.mapper;
 import ca.uhn.fhir.model.api.TemporalPrecisionEnum;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.Year;
+import java.time.YearMonth;
 import java.util.List;
 import org.hl7.fhir.r4.model.BaseDateTimeType;
 import org.hl7.fhir.r4.model.ContactPoint;
@@ -35,6 +37,28 @@ final class FhirValues {
       return null;
     }
     return LocalDate.parse(value.getValueAsString().substring(0, 10));
+  }
+
+  static LocalDate firstDayCovered(BaseDateTimeType value) {
+    if (value == null || value.isEmpty()) {
+      return null;
+    }
+    return switch (value.getPrecision()) {
+      case YEAR -> Year.parse(value.getValueAsString()).atDay(1);
+      case MONTH -> YearMonth.parse(value.getValueAsString()).atDay(1);
+      default -> localDate(value);
+    };
+  }
+
+  static LocalDate lastDayCovered(BaseDateTimeType value) {
+    if (value == null || value.isEmpty()) {
+      return null;
+    }
+    return switch (value.getPrecision()) {
+      case YEAR -> Year.parse(value.getValueAsString()).atMonth(12).atEndOfMonth();
+      case MONTH -> YearMonth.parse(value.getValueAsString()).atEndOfMonth();
+      default -> localDate(value);
+    };
   }
 
   static OffsetDateTime offsetDateTime(BaseDateTimeType value) {
