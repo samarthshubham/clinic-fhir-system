@@ -8,6 +8,7 @@ import static io.github.samarthshubham.payer.security.AuthorizationMatrixTest.Ca
 import static io.github.samarthshubham.payer.support.GoldenFhir.fixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -17,6 +18,7 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.samarthshubham.payer.cdshooks.CrdHookService;
+import io.github.samarthshubham.payer.dto.AttachmentContent;
 import io.github.samarthshubham.payer.dto.PageResponse;
 import io.github.samarthshubham.payer.dto.PriorAuthReviewResponse;
 import io.github.samarthshubham.payer.service.AuditEventService;
@@ -136,7 +138,9 @@ class AuthorizationMatrixTest {
           json("GET", "/api/members/member-a", null, null, STAFF),
           json("GET", "/api/metrics/prior-auth?period=30d", null, null, STAFF),
           json("GET", "/api/prior-auths?status=pended", null, null, STAFF),
+          json("GET", "/api/prior-auths?status=decided", null, null, STAFF),
           json("GET", "/api/prior-auths/claim-a", null, null, STAFF),
+          json("GET", "/api/prior-auths/claim-a/attachments/0", null, null, STAFF),
           json(
               "POST",
               "/api/prior-auths/claim-a/decision",
@@ -274,6 +278,7 @@ class AuthorizationMatrixTest {
     when(memberCoverageService.check(any(), any()))
         .thenReturn(new MemberCoverageCheck(MemberCoverageCheck.Status.ACTIVE, "c1"));
     when(priorAuthQueueService.pended()).thenReturn(new PageResponse<>(List.of(), 0));
+    when(priorAuthQueueService.decided()).thenReturn(new PageResponse<>(List.of(), 0));
     PriorAuthReviewResponse review =
         new PriorAuthReviewResponse(
             "claim-a",
@@ -284,7 +289,13 @@ class AuthorizationMatrixTest {
             false,
             List.of(),
             List.of(),
-            List.of());
+            List.of(),
+            null,
+            null,
+            false,
+            null);
+    when(priorAuthReviewService.attachment(any(), anyInt()))
+        .thenReturn(new AttachmentContent("text/plain", "note", new byte[0]));
     when(priorAuthReviewService.review(any())).thenReturn(review);
     when(priorAuthReviewService.requestDocuments(any())).thenReturn(review);
     when(priorAuthReviewService.decide(any(), any(), any())).thenReturn(review);

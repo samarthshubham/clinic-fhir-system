@@ -9,6 +9,8 @@ import static io.github.samarthshubham.payer.service.ClaimSubmitService.utc;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.server.exceptions.BaseServerResponseException;
+import io.github.samarthshubham.payer.dto.AttachmentContent;
+import io.github.samarthshubham.payer.dto.MemberSummary;
 import io.github.samarthshubham.payer.dto.PriorAuthDecisionRequest;
 import io.github.samarthshubham.payer.dto.PriorAuthReviewResponse;
 import io.github.samarthshubham.payer.exception.PriorAuthConflictException;
@@ -20,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.hl7.fhir.instance.model.api.IIdType;
@@ -46,6 +49,9 @@ public class PriorAuthReviewService {
 
   private static final Logger log = LoggerFactory.getLogger(PriorAuthReviewService.class);
 
+  private static final Set<String> VIEWABLE_TYPES =
+      Set.of("application/pdf", "text/plain", "image/png", "image/jpeg");
+
   private static final String AUTO_VERSION_REFERENCE =
       "http://hapifhir.io/fhir/StructureDefinition/auto-version-references-at-path";
 
@@ -58,6 +64,7 @@ public class PriorAuthReviewService {
   private final PriorAuthDecisionMetrics decisionMetrics;
   private final CdexRequestService documentRequests;
   private final PasSubscriptionService subscriptions;
+  private final MemberService members;
 
   public PriorAuthReviewService(
       IGenericClient fhirClient,
@@ -68,7 +75,8 @@ public class PriorAuthReviewService {
       SlaClock clock,
       PriorAuthDecisionMetrics decisionMetrics,
       CdexRequestService documentRequests,
-      PasSubscriptionService subscriptions) {
+      PasSubscriptionService subscriptions,
+      MemberService members) {
     this.fhirClient = fhirClient;
     this.fhirContext = fhirContext;
     this.inquiry = inquiry;
@@ -78,11 +86,28 @@ public class PriorAuthReviewService {
     this.decisionMetrics = decisionMetrics;
     this.documentRequests = documentRequests;
     this.subscriptions = subscriptions;
+    this.members = members;
   }
 
   public PriorAuthReviewResponse review(String claimId) {
     Review review = loadReview(claimId);
     return toResponse(review.claim(), review.response());
+  }
+
+  public AttachmentContent attachment(String claimId, int index) {
+    Claim claim = loadReview(claimId).claim();
+    List<PriorAuthReviewMapper.SourceAttachment> sources =
+        PriorAuthReviewMapper.attachments(claim, documents(claim));
+    if (index < 0 || index >= sources.size() || !sources.get(index).attachment().hasData()) {
+      throw new ResourceNotFoundException("Attachment", claimId + "/" + index);
+    }
+    var source = sources.get(index);
+    String declared = source.attachment().getContentType();
+    String contentType =
+        declared != null && VIEWABLE_TYPES.contains(declared)
+            ? declared
+            : "application/octet-stream";
+    return new AttachmentContent(contentType, source.title(), source.attachment().getData());
   }
 
   public synchronized PriorAuthReviewResponse requestDocuments(String claimId) {
@@ -160,17 +185,20 @@ public class PriorAuthReviewService {
         evidence(claim, QuestionnaireResponse.class)
             .filter(questionnaire -> samePatient(questionnaire.getSubject(), claim))
             .toList();
-    List<DocumentReference> documents =
-        evidence(claim, DocumentReference.class)
-            .filter(document -> samePatient(document.getSubject(), claim))
-            .toList();
+    List<DocumentReference> documents = documents(claim);
     Map<String, String> ruleAnswers = new HashMap<>();
     questionnaires.forEach(
         questionnaire -> PasRequest.collectAnswers(questionnaire.getItem(), ruleAnswers));
+    Instant now = clock.now();
+    Instant deadline = clock.deadlineFor(claim, PasRequest.expedited(claim), now);
+    boolean pended = !pendingActions(response).isEmpty();
+    Instant due = pended || !response.hasCreated() ? now : response.getCreated().toInstant();
+    MemberSummary member =
+        members.findSummary(claim.getPatient().getReferenceElement().getIdPart()).orElse(null);
     return mapper.toResponse(
         claim,
         response,
-        !pendingActions(response).isEmpty(),
+        pended,
         documentRequests.canRequest(claim, response)
             && claim
                     .getMeta()
@@ -180,7 +208,16 @@ public class PriorAuthReviewService {
         questionnaires,
         documents,
         claim.getItem().stream().map(item -> adjudicator.rule(item.getProductOrService())).toList(),
-        ruleAnswers);
+        ruleAnswers,
+        member,
+        deadline,
+        due.isAfter(deadline));
+  }
+
+  private List<DocumentReference> documents(Claim claim) {
+    return evidence(claim, DocumentReference.class)
+        .filter(document -> samePatient(document.getSubject(), claim))
+        .toList();
   }
 
   private static boolean samePatient(Reference subject, Claim claim) {
