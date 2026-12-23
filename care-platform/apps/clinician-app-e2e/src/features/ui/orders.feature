@@ -8,7 +8,7 @@ Feature: Clinician orders worklist
     And the test patient has Praxis Gold PPO coverage as member "worklist-member"
     And "clinician" creates "order" with POST "/api/service-requests":
       """
-      {"patientId":"{patient}","display":"Cardiac stress test","codeSystem":"http://www.ama-assn.org/go/cpt","code":"93015","category":"Procedure","status":"active","priority":"routine","authoredOn":"{daysAgo:0}"}
+      {"patientId":"{patient}","practitionerId":"user-clinician","display":"Cardiac stress test","codeSystem":"http://www.ama-assn.org/go/cpt","code":"93015","category":"Procedure","status":"active","priority":"routine","authoredOn":"{daysAgo:0}"}
       """
     And I sign in to the clinician app as "clinician"
     When I open the orders worklist
