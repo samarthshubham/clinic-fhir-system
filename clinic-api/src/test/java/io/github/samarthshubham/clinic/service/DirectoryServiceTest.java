@@ -25,12 +25,14 @@ import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.InsurancePlan;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Organization;
+import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.PractitionerRole;
 import org.hl7.fhir.r4.model.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.ClassPathResource;
@@ -133,6 +135,36 @@ class DirectoryServiceTest {
     expectRolePage(0, directoryPage());
 
     assertThat(directory.search("private-patient", "", "").providers()).hasSize(1);
+    http.verify();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "start, 2027, false",
+    "start, 2026-07, false",
+    "start, 2026-06, true",
+    "end, 2025, false",
+    "end, 2026-05, false",
+    "end, 2026-06, true",
+    "end, 2026, true"
+  })
+  void readsAPartialPlanDateAsItsWholeMonthOrYear(String bound, String date, boolean offered) {
+    atHalfPastOneInIndia();
+    cover("praxis", null, null);
+    var plan = resource("insurance-plan", InsurancePlan.class);
+    var period = new Period();
+    if ("start".equals(bound)) {
+      period.setStartElement(new DateTimeType(date));
+    } else {
+      period.setEndElement(new DateTimeType(date));
+    }
+    plan.setPeriod(period);
+    expectPlanSearch(plan);
+    if (offered) {
+      expectRolePage(0, directoryPage());
+    }
+
+    assertThat(directory.search("private-patient", "", "").planName() != null).isEqualTo(offered);
     http.verify();
   }
 
