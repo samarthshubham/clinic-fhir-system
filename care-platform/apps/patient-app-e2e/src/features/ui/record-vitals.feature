@@ -19,3 +19,7 @@ Feature: Recording vitals
   Scenario: The review step shows the reading before it is saved
     When the patient enters blood pressure 165 over 100 without saving
     Then the review step shows blood pressure "165/100"
+
+  Scenario: Oxygen under the minimum is warned about and flagged
+    When the patient records an oxygen reading of 94 percent in the patient app
+    Then the patient sees oxygen flagged below 95 percent on the vitals and home pages

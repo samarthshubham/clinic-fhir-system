@@ -31,7 +31,11 @@ public class TrendsService {
           "systolic", "8480-6",
           "diastolic", "8462-4",
           "weight", "29463-7",
-          "spo2", "59408-5");
+          "spo2", "59408-5",
+          "hr", "8867-4");
+
+  private static final Map<String, String> SERIES_UNIT =
+      Map.of("weight", "kg", "spo2", "%", "hr", "/min");
 
   private final IGenericClient fhirClient;
   private final ClinicalThresholds thresholds;
@@ -72,7 +76,7 @@ public class TrendsService {
 
   private SimpleSeries buildSimpleSeries(String patientId, String type, LocalDate from) {
     List<DataPoint> points = downsample(fetchSeries(patientId, type, from));
-    String unit = "weight".equals(type) ? "kg" : "%";
+    String unit = SERIES_UNIT.get(type);
     Map<String, Object> ref = new LinkedHashMap<>();
     if ("spo2".equals(type)) ref.put("min", thresholds.spo2Warn());
     return new SimpleSeries(points, unit, ref.isEmpty() ? null : ref);

@@ -10,6 +10,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of, shareReplay, startWith, switchMap } from 'rxjs';
 import { PatientAppService } from '@shared/services/patient-app.service';
 import { PatientSelectService } from '@shared/services/patient-select.service';
+import { spo2Min } from '@shared/utils/spo2-min';
 import { CpBpChartComponent } from './components/cp-bp-chart/cp-bp-chart.component';
 import { CpLineChartComponent } from './components/cp-line-chart/cp-line-chart.component';
 import {
@@ -36,7 +37,7 @@ export class VitalsComponent {
 
   private readonly trends$ = toObservable(this.period).pipe(
     switchMap((p) =>
-      this.svc.getTrends(this.patientId, 'bp,spo2,weight', p).pipe(
+      this.svc.getTrends(this.patientId, 'bp,spo2,weight,hr', p).pipe(
         catchError(() => of(null as TrendsApiResponse | null)),
         startWith(null),
       ),
@@ -66,6 +67,17 @@ export class VitalsComponent {
   readonly weightSeries = computed(
     (): DataPoint[] => this.trends()?.series?.weight?.values ?? [],
   );
+
+  readonly heartRateSeries = computed(
+    (): DataPoint[] => this.trends()?.series?.hr?.values ?? [],
+  );
+
+  readonly spo2Min = computed(() => spo2Min(this.trends()));
+  readonly spo2YMin = computed(() =>
+    Math.min(this.spo2Min() - 3, ...this.spo2Series().map((p) => p.value)),
+  );
+
+  readonly periodDays = computed(() => Number.parseInt(this.period(), 10));
 
   readonly latestVitals = computed(() => this.snapshot()?.latestVitals ?? null);
 

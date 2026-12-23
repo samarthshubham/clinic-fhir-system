@@ -61,6 +61,44 @@ Then(
   },
 );
 
+When(
+  'the patient records an oxygen reading of {int} percent in the patient app',
+  (oxygen: number) => {
+    inPatientApp({ oxygen }, (reading) => {
+      cy.visit(`${reading.appUrl}/vitals/record`);
+      cy.contains('button', 'Continue').click();
+      cy.contains('button', 'Continue').click();
+      cy.get('.pa-bignum-val')
+        .invoke('text')
+        .then((start) => {
+          for (let value = Number(start); value > reading.oxygen; value--) {
+            cy.get('button[aria-label="Decrease"]').click();
+          }
+        });
+      cy.contains('.pa-step-warn', 'short of breath').should('be.visible');
+      cy.contains('button', 'Continue').click();
+      cy.contains('button', 'Save my readings').click();
+      cy.contains('Saved. Great job!').should('be.visible');
+    });
+  },
+);
+
+Then(
+  'the patient sees oxygen flagged below {int} percent on the vitals and home pages',
+  (minimum: number) => {
+    inPatientApp({ minimum }, (expected) => {
+      cy.visit(`${expected.appUrl}/vitals`);
+      cy.contains('.pa-chart-legend', `Below ${expected.minimum}%`, {
+        timeout: 15_000,
+      }).should('be.visible');
+      cy.visit(`${expected.appUrl}/home`);
+      cy.contains('cp-vital-snapshot-card', 'Oxygen', {
+        timeout: 15_000,
+      }).should('contain.text', 'Low');
+    });
+  },
+);
+
 Then('the patient app greets {string}', (firstName: string) => {
   inPatientApp({ firstName }, (expected) => {
     cy.contains('.pa-page-title', expected.firstName, {
@@ -153,7 +191,9 @@ Then(
   () => {
     cy.get('[role="region"][aria-labelledby="insurance-coverage"]')
       .should('contain.text', 'Praxis Gold PPO')
-      .and('contain.text', ctx.names['insurance-member']);
+      .and('contain.text', ctx.names['insurance-member'])
+      .and('contain.text', 'Active')
+      .and('contain.text', 'Ongoing');
     cy.get('[role="region"][aria-labelledby="insurance-prior-auths"]')
       .should('contain.text', 'Continuous glucose monitor')
       .and('contain.text', 'Approved');
