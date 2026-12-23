@@ -7,10 +7,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.server.exceptions.InternalErrorException;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import io.github.samarthshubham.clinic.service.pas.CdexTaskService;
 import io.github.samarthshubham.clinic.service.pas.CdexTaskService.StoredTask;
+import io.github.samarthshubham.clinic.support.FhirClientStub;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -29,6 +31,7 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest(
@@ -47,6 +50,11 @@ class CdexTaskInteropTest {
   @LocalServerPort private int port;
   @MockitoBean private CdexTaskService tasks;
   @MockitoBean private CdexAudit audit;
+  @TestBean private IGenericClient fhirClient;
+
+  static IGenericClient fhirClient() {
+    return new FhirClientStub().client();
+  }
 
   @Test
   void createsATaskWithFhirLocationAndAuditsIt() throws Exception {
