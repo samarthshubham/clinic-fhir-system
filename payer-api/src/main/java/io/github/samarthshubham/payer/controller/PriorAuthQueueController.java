@@ -24,7 +24,7 @@ public class PriorAuthQueueController {
   @GetMapping
   @PreAuthorize("hasAuthority('priorauth:read')")
   public ResponseEntity<PageResponse<PriorAuthQueueItem>> list(
-      @RequestParam(defaultValue = "pended") @Pattern(regexp = "pended") String status) {
-    return ResponseEntity.ok(queue.pended());
+      @RequestParam(defaultValue = "pended") @Pattern(regexp = "pended|decided") String status) {
+    return ResponseEntity.ok("decided".equals(status) ? queue.decided() : queue.pended());
   }
 }

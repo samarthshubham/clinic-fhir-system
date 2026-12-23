@@ -109,6 +109,20 @@ final class PasRequest {
         .findFirst();
   }
 
+  Optional<String> providerName() {
+    return entry(claim().getProvider())
+        .map(Bundle.BundleEntryComponent::getResource)
+        .map(
+            resource ->
+                switch (resource) {
+                  case Organization organization -> organization.getName();
+                  case Practitioner practitioner ->
+                      practitioner.getNameFirstRep().getNameAsSingleString();
+                  default -> null;
+                })
+        .filter(name -> !name.isBlank());
+  }
+
   static Reference providerReference(Bundle.BundleEntryComponent entry, FhirContext fhirContext) {
     String fullUrl = entry.getFullUrl();
     if (fullUrl != null && (fullUrl.startsWith("http://") || fullUrl.startsWith("https://"))) {

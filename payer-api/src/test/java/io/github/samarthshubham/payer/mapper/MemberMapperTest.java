@@ -14,15 +14,21 @@ import io.github.samarthshubham.payer.dto.MemberResponse;
 import io.github.samarthshubham.payer.dto.MemberSummary;
 import io.github.samarthshubham.payer.dto.PlanSummary;
 import io.github.samarthshubham.payer.dto.PriorAuthSummary;
+import io.github.samarthshubham.payer.service.ClaimSubmitService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.hl7.fhir.r4.model.Claim;
+import org.hl7.fhir.r4.model.ClaimResponse;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DateType;
 import org.hl7.fhir.r4.model.InsurancePlan;
 import org.hl7.fhir.r4.model.Patient;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class MemberMapperTest {
 
@@ -82,7 +88,8 @@ class MemberMapperTest {
     Coverage ended =
         coverage("c0", "m1", Coverage.CoverageStatus.CANCELLED, "2024-01-01", "2024-12-31");
     PriorAuthSummary priorAuth =
-        new PriorAuthSummary("pa1", "active", LocalDate.of(2026, 11, 1), "Echo", null, null);
+        new PriorAuthSummary(
+            "pa1", "active", LocalDate.of(2026, 11, 1), "Echo", null, null, null, null, null);
 
     MemberResponse response =
         mapper.toResponse(
@@ -173,7 +180,33 @@ class MemberMapperTest {
                 LocalDate.of(2026, 11, 1),
                 "Echocardiography",
                 "complete",
-                "PA-0001"));
+                "PA-0001",
+                null,
+                "40701008",
+                "http://snomed.info/sct"));
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      value = {"A1, approved", "A3, denied", "A4, pended", "NA, NULL"},
+      nullValues = "NULL")
+  void priorAuthDecisionComesFromTheReviewAction(String code, String decision) {
+    ClaimResponse response = decision("cr1", "pa1");
+    response.setStatus(ClaimResponse.ClaimResponseStatus.ACTIVE);
+    response
+        .addItem()
+        .addAdjudication()
+        .addExtension()
+        .setUrl(ClaimSubmitService.REVIEW_ACTION)
+        .addExtension(
+            ClaimSubmitService.REVIEW_ACTION_CODE,
+            new CodeableConcept(
+                new Coding(ClaimSubmitService.X12_REVIEW_ACTION_SYSTEM, code, null)));
+
+    PriorAuthSummary priorAuth = mapper.toPriorAuth(preAuth("pa1", "m1", "2026-11-01"), response);
+
+    assertThat(priorAuth.decision()).isEqualTo(decision);
+    assertThat(priorAuth.outcome()).isEqualTo("complete");
   }
 
   @Test
@@ -210,7 +243,9 @@ class MemberMapperTest {
 
     PriorAuthSummary priorAuth = mapper.toPriorAuth(claim, null);
 
-    assertThat(priorAuth).isEqualTo(new PriorAuthSummary("pa2", null, null, "E2103", null, null));
+    assertThat(priorAuth)
+        .isEqualTo(
+            new PriorAuthSummary("pa2", null, null, "E2103", null, null, null, "E2103", null));
   }
 
   @Test

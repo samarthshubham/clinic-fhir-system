@@ -150,13 +150,15 @@ paths:
   /api/prior-auths:
     get:
       tags: [Payer staff]
-      summary: List pended prior authorizations
-      description: Requires priorauth:read. The deadline and signed seconds remaining are calculated on the server.
+      summary: List pended or decided prior authorizations
+      description:
+        Requires priorauth:read. The deadline and signed seconds remaining are calculated on the server.
+        decided lists approved and denied requests, newest decision first (first 100, with the full total).
       security: [{ StaffBearer: [] }]
       parameters:
         - name: status
           in: query
-          schema: { type: string, enum: [pended], default: pended }
+          schema: { type: string, enum: [pended, decided], default: pended }
       responses:
         "200":
           description: Requested data
@@ -185,6 +187,35 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Review" }
+        "401": { $ref: "#/components/responses/StaffUnauthorized" }
+        "403": { $ref: "#/components/responses/StaffForbidden" }
+        "400": { $ref: "#/components/responses/StaffBadRequest" }
+        "404": { $ref: "#/components/responses/StaffNotFound" }
+        "502": { $ref: "#/components/responses/StaffBadGateway" }
+        "503": { $ref: "#/components/responses/StaffUnavailable" }
+  /api/prior-auths/{claimId}/attachments/{index}:
+    parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9.-]{1,64}$" }
+      - name: index
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Payer staff]
+      summary: Download a submitted attachment
+      description:
+        Requires priorauth:read. Returns content stored with the request. PDF, plain text, PNG and JPEG keep
+        their content type; anything else is served as application/octet-stream.
+      security: [{ StaffBearer: [] }]
+      responses:
+        "200":
+          description: Attachment content
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
         "401": { $ref: "#/components/responses/StaffUnauthorized" }
         "403": { $ref: "#/components/responses/StaffForbidden" }
         "400": { $ref: "#/components/responses/StaffBadRequest" }
@@ -912,7 +943,8 @@ paths:
           schema: { type: string, default: application/fhir+ndjson }
         - name: exportType
           in: query
-          schema: { type: string, enum: ["hl7.fhir.us.davinci-pdex#payertopayer"] }
+          schema:
+            { type: string, enum: ["hl7.fhir.us.davinci-pdex#payertopayer"] }
         - name: patient
           in: query
           description: Patient references to intersect with the consented members.
@@ -1373,7 +1405,18 @@ components:
       nullable: true
     PriorAuthSummary:
       type: object
-      required: [id, status, submitted, service, outcome, preAuthRef]
+      required:
+        [
+          id,
+          status,
+          submitted,
+          service,
+          outcome,
+          preAuthRef,
+          decision,
+          serviceCode,
+          serviceCodeSystem,
+        ]
       properties:
         id: { type: string }
         status: { type: string, nullable: true }
@@ -1381,6 +1424,13 @@ components:
         service: { type: string, nullable: true }
         outcome: { type: string, nullable: true }
         preAuthRef: { type: string, nullable: true }
+        decision:
+          type: string
+          enum: [approved, denied, pended]
+          nullable: true
+          description: From the PAS review action (A1 approved, A3 denied, A4 pended).
+        serviceCode: { type: string, nullable: true }
+        serviceCodeSystem: { type: string, nullable: true }
     DirectoryProvider:
       type: object
       required: [id, name, specialties, location, address, organization]
@@ -1411,6 +1461,11 @@ components:
           decisionDeadline,
           secondsRemaining,
           breached,
+          serviceCode,
+          serviceCodeSystem,
+          providerName,
+          outcome,
+          decidedAt,
         ]
       properties:
         claimId: { type: string }
@@ -1420,8 +1475,16 @@ components:
         service: { type: string, nullable: true }
         expedited: { type: boolean }
         decisionDeadline: { type: string, format: date-time }
-        secondsRemaining: { type: integer, format: int64 }
+        secondsRemaining:
+          type: integer
+          format: int64
+          description: Deadline minus now, or minus decidedAt for a decided request.
         breached: { type: boolean }
+        serviceCode: { type: string, nullable: true }
+        serviceCodeSystem: { type: string, nullable: true }
+        providerName: { type: string, nullable: true }
+        outcome: { type: string, enum: [approved, denied], nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
     Review:
       type: object
       required:
@@ -1435,6 +1498,10 @@ components:
           lines,
           answers,
           attachments,
+          member,
+          decisionDeadline,
+          breached,
+          decision,
         ]
       properties:
         claimId: { type: string }
@@ -1452,6 +1519,22 @@ components:
             type: array,
             items: { $ref: "#/components/schemas/ReviewAttachment" },
           }
+        member: { $ref: "#/components/schemas/ReviewMember" }
+        decisionDeadline: { type: string, format: date-time }
+        breached: { type: boolean }
+        decision:
+          { type: string, enum: [approved, denied, pended], nullable: true }
+    ReviewMember:
+      type: object
+      required: [id, memberId, name, dateOfBirth, planName, coverageStatus]
+      properties:
+        id: { type: string }
+        memberId: { type: string, nullable: true }
+        name: { type: string }
+        dateOfBirth: { type: string, format: date, nullable: true }
+        planName: { type: string, nullable: true }
+        coverageStatus: { type: string, nullable: true }
+      nullable: true
     ReviewLine:
       type: object
       required: [sequence, service, code, rule]
@@ -1486,11 +1569,15 @@ components:
         values: { type: array, items: { type: string } }
     ReviewAttachment:
       type: object
-      required: [title, contentType, size]
+      required: [title, contentType, size, contentIndex]
       properties:
         title: { type: string, nullable: true }
         contentType: { type: string, nullable: true }
         size: { type: integer, nullable: true }
+        contentIndex:
+          type: integer
+          nullable: true
+          description: Set when the payer holds the content; use it on the attachment content endpoint.
     Decision:
       type: object
       required: [decision]

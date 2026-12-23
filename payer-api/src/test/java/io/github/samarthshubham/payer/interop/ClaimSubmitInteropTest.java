@@ -361,6 +361,7 @@ class ClaimSubmitInteropTest {
     assertThat(claim.getInsurer().getReference()).isEqualTo("Organization/praxis-health-plan");
     assertThat(claim.getProvider().getReference())
         .isEqualTo("http://praxis.clinic/fhir/Organization/praxis-clinic");
+    assertThat(claim.getProvider().getDisplay()).isEqualTo("Praxis Clinic");
     var orderer = claim.getCareTeamFirstRep().getProvider();
     assertThat(orderer.hasReference()).isFalse();
     assertThat(orderer.getType()).isEqualTo("PractitionerRole");

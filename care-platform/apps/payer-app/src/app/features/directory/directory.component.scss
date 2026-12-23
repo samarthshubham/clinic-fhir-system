@@ -1,9 +1,28 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 960px;
+}
+
 .cp-directory__filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding-block: 8px;
+  padding: 16px;
+  background: var(--px-surface);
+  border: 1px solid var(--px-border);
+  border-radius: var(--px-radius);
+
+  mat-form-field {
+    flex: 1;
+    min-width: 200px;
+  }
+}
+
+p {
+  margin: 0;
 }
 
 .cp-directory__results {
@@ -11,4 +30,18 @@
   gap: 16px;
   list-style: none;
   padding: 0;
+  margin: 0;
+}
+
+.cp-directory__card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding-top: 16px;
+}
+
+.cp-directory__details {
+  flex: 1;
+  min-width: 0;
 }

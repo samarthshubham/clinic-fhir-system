@@ -3,7 +3,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { QueueComponent } from './queue.component';
 
@@ -65,7 +65,7 @@ describe('QueueComponent', () => {
     );
   });
 
-  it('puts expedited requests first, sorts by deadline within a priority, and shows the breach', async () => {
+  it('sorts by deadline, oldest first, and shows the breach', async () => {
     const fixture = TestBed.createComponent(QueueComponent);
     TestBed.inject(HttpTestingController)
       .expectOne(path)
@@ -80,16 +80,135 @@ describe('QueueComponent', () => {
     );
 
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toContain('Sooner expedited');
-    expect(rows[0]).toContain('1h 30m left');
-    expect(rows[1]).toContain('Later expedited');
-    expect(rows[1]).toContain('Due now');
-    expect(rows[2]).toContain('Tony Stark');
-    expect(rows[2]).toContain('Breached');
-    expect(rows[2]).toContain('1d 0h overdue');
-    expect(
-      el.querySelector('tbody tr:last-child time')?.getAttribute('datetime'),
-    ).toBe(standard.decisionDeadline);
+    expect(rows[0]).toContain('Tony Stark');
+    expect(rows[0]).toContain('Breached');
+    expect(rows[0]).toContain('1d 0h overdue');
+    expect(rows[1]).toContain('Sooner expedited');
+    expect(rows[1]).toContain('1h 30m left');
+    expect(rows[2]).toContain('Later expedited');
+    expect(rows[2]).toContain('Due now');
+    expect(el.querySelector('tbody tr time')?.getAttribute('datetime')).toBe(
+      standard.decisionDeadline,
+    );
+    expect(el.querySelector('.cp-page-header')?.textContent).toContain(
+      '3 pending · 1 past deadline',
+    );
+  });
+
+  function pill(el: HTMLElement, label: string): HTMLButtonElement {
+    return Array.from(
+      el.querySelectorAll<HTMLButtonElement>('cp-filter-pills button'),
+    ).find((button) => button.textContent.trim() === label)!;
+  }
+
+  it('shows the initials, service code, reference and provider of each request', async () => {
+    const fixture = TestBed.createComponent(QueueComponent);
+    TestBed.inject(HttpTestingController)
+      .expectOne(path)
+      .flush({
+        items: [
+          {
+            ...standard,
+            serviceCode: '93015',
+            serviceCodeSystem: 'http://www.ama-assn.org/go/cpt',
+            providerName: 'Praxis Clinic',
+          },
+        ],
+      });
+    await fixture.whenStable();
+    const row = (fixture.nativeElement as HTMLElement).querySelector(
+      'tbody tr',
+    )!;
+    expect(row.querySelector('.cp-avatar')?.textContent?.trim()).toBe('TS');
+    expect(row.textContent?.replace(/\s+/g, ' ')).toContain(
+      'CPT 93015 · PHP-PA-0001',
+    );
+    expect(row.textContent).toContain('Praxis Clinic');
+    expect(row.textContent).toContain('PHP-10006');
+  });
+
+  it('opens the review when a row is clicked', async () => {
+    const fixture = TestBed.createComponent(QueueComponent);
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
+    TestBed.inject(HttpTestingController)
+      .expectOne(path)
+      .flush({ items: [standard] });
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('tbody td')!
+      .click();
+    expect(navigate).toHaveBeenCalledWith(['/queue', 'standard']);
+  });
+
+  it('filters the pended list to expedited requests', async () => {
+    const fixture = TestBed.createComponent(QueueComponent);
+    TestBed.inject(HttpTestingController)
+      .expectOne(path)
+      .flush({ items: [standard, expedited] });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(pill(el, 'Pended').getAttribute('aria-pressed')).toBe('true');
+
+    pill(el, 'Expedited').click();
+    await fixture.whenStable();
+
+    const rows = el.querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain('Sooner expedited');
+  });
+
+  it('loads decided requests with their outcome and decision time', async () => {
+    const fixture = TestBed.createComponent(QueueComponent);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(path).flush({ items: [] });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    pill(el, 'Decided').click();
+    await fixture.whenStable();
+    http.expectOne('/api/prior-auths?status=decided').flush({
+      items: [
+        {
+          ...standard,
+          outcome: 'approved',
+          decidedAt: '2026-11-20T10:00:00Z',
+        },
+        {
+          ...standard,
+          claimId: 'denied',
+          outcome: 'denied',
+          decidedAt: '2026-11-19T10:00:00Z',
+        },
+      ],
+      total: 2,
+    });
+    await fixture.whenStable();
+
+    const rows = el.querySelectorAll('tbody tr');
+    expect(rows[0].textContent).toContain('Approved');
+    expect(rows[0].querySelector('time')?.getAttribute('datetime')).toBe(
+      '2026-11-20T10:00:00Z',
+    );
+    expect(rows[1].textContent).toContain('Denied');
+    expect(el.textContent).toContain('Newest decision first');
+    expect(el.textContent).not.toContain('Time remaining');
+  });
+
+  it('says when nothing has been decided', async () => {
+    const fixture = TestBed.createComponent(QueueComponent);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(path).flush({ items: [] });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    pill(el, 'Decided').click();
+    await fixture.whenStable();
+    http
+      .expectOne('/api/prior-auths?status=decided')
+      .flush({ items: [], total: 0 });
+    await fixture.whenStable();
+    expect(el.textContent).toContain('No decided requests');
   });
 
   it('can retry a failed queue request', async () => {
@@ -102,7 +221,7 @@ describe('QueueComponent', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
       'Could not load',
     );
-    el.querySelector('button')?.click();
+    el.querySelector<HTMLButtonElement>('[role="alert"] button')?.click();
     http.expectOne(path).flush({
       items: [{ ...standard, secondsRemaining: 120, breached: false }],
     });

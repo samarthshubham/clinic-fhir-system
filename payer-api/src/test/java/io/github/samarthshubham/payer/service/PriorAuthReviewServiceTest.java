@@ -1,9 +1,13 @@
 package io.github.samarthshubham.payer.service;
 
+import static io.github.samarthshubham.payer.service.ClaimSubmitService.DECISION_DEADLINE;
 import static io.github.samarthshubham.payer.service.ClaimSubmitService.REVIEW_ACTION;
 import static io.github.samarthshubham.payer.service.ClaimSubmitService.REVIEW_ACTION_CODE;
 import static io.github.samarthshubham.payer.service.ClaimSubmitService.X12_REVIEW_ACTION_SYSTEM;
 import static io.github.samarthshubham.payer.support.FhirClientStub.bundleOf;
+import static io.github.samarthshubham.payer.support.MemberFixtures.GOLD_PLAN_NAME;
+import static io.github.samarthshubham.payer.support.MemberFixtures.coverage;
+import static io.github.samarthshubham.payer.support.MemberFixtures.member;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,11 +24,14 @@ import io.github.samarthshubham.payer.dto.PriorAuthDecisionRequest.Decision;
 import io.github.samarthshubham.payer.dto.PriorAuthReviewResponse;
 import io.github.samarthshubham.payer.exception.PriorAuthConflictException;
 import io.github.samarthshubham.payer.exception.ResourceNotFoundException;
+import io.github.samarthshubham.payer.mapper.MemberMapper;
 import io.github.samarthshubham.payer.mapper.PriorAuthReviewMapper;
 import io.github.samarthshubham.payer.support.FhirClientStub;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.List;
@@ -35,6 +42,8 @@ import org.hl7.fhir.r4.model.Claim;
 import org.hl7.fhir.r4.model.ClaimResponse;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DocumentReference;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
@@ -64,7 +73,8 @@ class PriorAuthReviewServiceTest {
           new SlaClock(fixed),
           new PriorAuthDecisionMetrics(FHIR, registry),
           mock(CdexRequestService.class),
-          subscriptions);
+          subscriptions,
+          new MemberService(fhir.client(), new MemberMapper()));
 
   private Claim claim;
   private ClaimResponse response;
@@ -166,6 +176,76 @@ class PriorAuthReviewServiceTest {
         .containsExactly(
             new PriorAuthReviewResponse.Attachment("Stress report", "application/pdf", 123),
             new PriorAuthReviewResponse.Attachment("Inline report", null, null));
+  }
+
+  @Test
+  void addsTheMemberDeadlineAndBreachState() {
+    fhir.givenStored(member("tony", "PHP-10006"), "tony");
+    fhir.givenSearchResult(
+        Coverage.class,
+        bundleOf(coverage("c1", "tony", Coverage.CoverageStatus.ACTIVE, "2025-11-09", null)));
+    claim.addExtension(DECISION_DEADLINE, new DateTimeType(Date.from(NOW.minusSeconds(60))));
+
+    PriorAuthReviewResponse review = service.review("claim-1");
+
+    assertThat(review.member())
+        .isEqualTo(
+            new PriorAuthReviewResponse.Member(
+                "tony",
+                "PHP-10006",
+                "Priya Nair",
+                LocalDate.of(1985, 3, 14),
+                GOLD_PLAN_NAME,
+                "active"));
+    assertThat(review.decisionDeadline()).isEqualTo(NOW.minusSeconds(60));
+    assertThat(review.breached()).isTrue();
+    assertThat(review.decision()).isEqualTo("pended");
+  }
+
+  @Test
+  void showsNoMemberWhenTheClaimPatientIsNotOnFile() {
+    claim.addExtension(DECISION_DEADLINE, new DateTimeType(Date.from(NOW.plusSeconds(60))));
+
+    PriorAuthReviewResponse review = service.review("claim-1");
+
+    assertThat(review.member()).isNull();
+    assertThat(review.breached()).isFalse();
+  }
+
+  @Test
+  void servesOnlyStoredAttachmentBytesWithASafeContentType() {
+    claim
+        .addSupportingInfo()
+        .setValue(
+            new Attachment()
+                .setTitle("Treadmill referral letter")
+                .setContentType("text/plain")
+                .setData("note".getBytes(StandardCharsets.UTF_8)));
+    claim
+        .addSupportingInfo()
+        .setValue(
+            new Attachment()
+                .setTitle("Page")
+                .setContentType("text/html")
+                .setData("<script>".getBytes(StandardCharsets.UTF_8)));
+    claim.addSupportingInfo().setValue(new Attachment().setTitle("Link only"));
+
+    assertThat(service.review("claim-1").attachments())
+        .extracting(PriorAuthReviewResponse.Attachment::contentIndex)
+        .containsExactly(0, 1, null);
+    assertThat(service.attachment("claim-1", 0))
+        .satisfies(
+            content -> {
+              assertThat(content.contentType()).isEqualTo("text/plain");
+              assertThat(content.title()).isEqualTo("Treadmill referral letter");
+              assertThat(content.data()).asString(StandardCharsets.UTF_8).isEqualTo("note");
+            });
+    assertThat(service.attachment("claim-1", 1).contentType())
+        .isEqualTo("application/octet-stream");
+    for (int index : new int[] {2, 3, -1}) {
+      assertThatThrownBy(() -> service.attachment("claim-1", index))
+          .isInstanceOf(ResourceNotFoundException.class);
+    }
   }
 
   @ParameterizedTest
