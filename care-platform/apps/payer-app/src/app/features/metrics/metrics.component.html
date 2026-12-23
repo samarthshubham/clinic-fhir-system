@@ -1,18 +1,21 @@
-<h1>Prior authorization metrics</h1>
-
-<mat-form-field>
-  <mat-label>Submission period</mat-label>
-  <mat-select
-    [value]="selectedPeriod()"
-    (selectionChange)="selectPeriod($event.value)"
-  >
-    @for (period of periods; track period.value) {
-      <mat-option [value]="period.value">{{ period.label }}</mat-option>
-    }
-  </mat-select>
-</mat-form-field>
-
 @let report = metrics();
+<div class="cp-page-header">
+  <h1>Prior authorization metrics</h1>
+  @if (report && report !== 'error') {
+    <span class="cp-font-mono cp-muted">
+      {{ report.total | number }}
+      {{ report.total === 1 ? 'request' : 'requests' }}
+    </span>
+  }
+  <cp-filter-pills
+    class="cp-page-header__end"
+    aria-label="Submission period"
+    [pills]="periods"
+    [selected]="selectedPeriod()"
+    (choose)="selectPeriod($event)"
+  />
+</div>
+
 @if (report === null) {
   <mat-progress-bar
     mode="indeterminate"
@@ -32,60 +35,66 @@
     text="Choose a longer submission period to see more requests."
   />
 } @else {
-  <p>
-    {{ report.total | number }}
-    {{ report.total === 1 ? 'request' : 'requests' }}
-  </p>
-
   <div class="app-metrics__summary">
-    <mat-card appearance="outlined">
-      <mat-card-header
-        ><mat-card-title>Approved</mat-card-title></mat-card-header
-      >
-      <mat-card-content>
-        <span class="cp-font-mono"
-          >{{ report.approved.percent | number: '1.0-2' }}%</span
-        >
-        <div>
-          {{ report.approved.count | number }} of {{ report.total | number }}
-        </div>
-      </mat-card-content>
-    </mat-card>
-    <mat-card appearance="outlined">
-      <mat-card-header><mat-card-title>Denied</mat-card-title></mat-card-header>
-      <mat-card-content>
-        <span class="cp-font-mono"
-          >{{ report.denied.percent | number: '1.0-2' }}%</span
-        >
-        <div>
-          {{ report.denied.count | number }} of {{ report.total | number }}
-        </div>
-      </mat-card-content>
-    </mat-card>
-    <mat-card appearance="outlined">
-      <mat-card-header><mat-card-title>Pended</mat-card-title></mat-card-header>
-      <mat-card-content>
-        <span class="cp-font-mono"
-          >{{ report.pended.percent | number: '1.0-2' }}%</span
-        >
-        <div>
-          {{ report.pended.count | number }} of {{ report.total | number }}
-        </div>
-      </mat-card-content>
-    </mat-card>
-    <mat-card appearance="outlined">
-      <mat-card-header>
-        <mat-card-title>Median decision time</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
-        @if (report.medianDecisionSeconds === null) {
-          No final decisions
-        } @else {
-          <span class="cp-font-mono"
-            >{{ report.medianDecisionSeconds | number: '1.0-3' }} s</span
+    @for (outcome of outcomes; track outcome.key) {
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <h2 class="app-metrics__label">{{ outcome.label }}</h2>
+          <div
+            [class]="'app-metrics__value app-metrics__value--' + outcome.key"
           >
+            {{ report[outcome.key].percent | number: '1.0-2'
+            }}<span class="app-metrics__unit">%</span>
+          </div>
+          <div class="cp-font-mono cp-muted">
+            {{ report[outcome.key].count | number }} of
+            {{ report.total | number }}
+          </div>
+        </mat-card-content>
+      </mat-card>
+    }
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2 class="app-metrics__label">Median decision time</h2>
+        @if (report.medianDecisionSeconds === null) {
+          <div class="app-metrics__value">—</div>
+          <div class="cp-font-mono cp-muted">No final decisions yet</div>
+        } @else {
+          <div class="app-metrics__value">
+            {{ report.medianDecisionSeconds | number: '1.0-3' }} s
+          </div>
+          <div class="cp-font-mono cp-muted">submitted to decided</div>
         }
       </mat-card-content>
     </mat-card>
   </div>
+
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      <h2 class="app-metrics__label">Outcome mix</h2>
+      <div class="app-metrics__bar" aria-hidden="true">
+        @for (outcome of outcomes; track outcome.key) {
+          <span
+            [class]="
+              'app-metrics__segment app-metrics__segment--' + outcome.key
+            "
+            [style.width.%]="report[outcome.key].percent"
+          ></span>
+        }
+      </div>
+      <ul class="app-metrics__legend">
+        @for (outcome of outcomes; track outcome.key) {
+          <li>
+            <span
+              [class]="
+                'app-metrics__swatch app-metrics__segment--' + outcome.key
+              "
+              aria-hidden="true"
+            ></span>
+            {{ outcome.label }} {{ report[outcome.key].count | number }}
+          </li>
+        }
+      </ul>
+    </mat-card-content>
+  </mat-card>
 }

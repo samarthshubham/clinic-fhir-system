@@ -11,4 +11,9 @@ public record PriorAuthQueueItem(
     boolean expedited,
     Instant decisionDeadline,
     long secondsRemaining,
-    boolean breached) {}
+    boolean breached,
+    String serviceCode,
+    String serviceCodeSystem,
+    String providerName,
+    String outcome,
+    Instant decidedAt) {}

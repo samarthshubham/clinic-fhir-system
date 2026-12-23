@@ -67,7 +67,7 @@ export async function createPendedRequest(memberId: string): Promise<null> {
     resourceType: 'Claim',
     id: claimId,
     created,
-    provider: insurer,
+    provider: { ...insurer, display: 'Praxis Clinic' },
     priority: {
       coding: [
         {

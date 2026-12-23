@@ -13,6 +13,7 @@ Feature: Prior authorization review queue
     And the reviewer opens the pended authorization
     And the reviewer approves the authorization
     Then the approval is saved and removed from the queue
+    And the authorization is listed as approved under Decided
 
   Scenario: A reviewer cannot deny without a reason
     Given a member with an overdue pended cardiac stress test authorization
