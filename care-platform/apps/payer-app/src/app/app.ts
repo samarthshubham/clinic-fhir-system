@@ -1,20 +1,13 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { SkipLinkComponent } from '@care-platform/auth';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, SkipLinkComponent],
   template: `
-    <a href="#main-content" class="cp-skip-link" (click)="skipToContent($event)"
-      >Skip to main content</a
-    >
+    <lib-skip-link />
     <router-outlet />
   `,
 })
-export class App {
-  skipToContent(event: Event): void {
-    // <base href="/"> would turn the fragment link into a reload of "/"
-    event.preventDefault();
-    document.getElementById('main-content')?.focus();
-  }
-}
+export class App {}

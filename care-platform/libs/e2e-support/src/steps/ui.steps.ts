@@ -190,3 +190,19 @@ Then('the navigation has no {string} link', (name: string) => {
 Then('I am redirected away from the patient chart', () => {
   cy.location('pathname').should('not.contain', '/patients/');
 });
+
+When('I activate the skip link with the keyboard', () => {
+  cy.get('.cp-skip-link').should('have.length', 1);
+  cy.press(Cypress.Keyboard.Keys.TAB);
+  cy.focused().should('have.class', 'cp-skip-link');
+  cy.press(Cypress.Keyboard.Keys.ENTER);
+});
+
+Then('focus is on the main content', () => {
+  cy.focused().should('have.id', 'main-content');
+});
+
+Then("I am still on the test patient's chart", () => {
+  cy.location('pathname').should('eq', `/patients/${ctx.ids['patient']}`);
+  cy.location('hash').should('eq', '');
+});

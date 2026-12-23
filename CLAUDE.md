@@ -126,7 +126,7 @@ care-platform/      Angular 21 Nx monorepo
     src/step-definitions/  background.steps.ts, patient.steps.ts, encounter.steps.ts,
                            vitals.steps.ts, clinical.steps.ts, coverage.steps.ts, payer.steps.ts
     src/support/        api-client.ts, world.ts, date-helpers.ts
-  libs/auth/            @care-platform/auth: shared login, token interceptor, guards (provideAuth per app)
+  libs/auth/            @care-platform/auth: shared login, token interceptor, guards (provideAuth per app), skip link
   libs/e2e-support/     Shared Cucumber steps and cleanup tasks for the e2e suites (provider HAPI, and payer HAPI with sweepBeforeRun({ payer: true }))
 
 fixtures/davinci/       Golden Da Vinci fixtures per IG (provider, crd, dtr, pas, cdex, pdex, plan-net, formulary); test resources in both
