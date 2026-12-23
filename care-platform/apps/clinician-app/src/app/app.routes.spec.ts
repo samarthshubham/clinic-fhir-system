@@ -12,9 +12,9 @@ describe('appRoutes', () => {
     return found;
   }
 
-  it('should redirect the root to the patient roster', () => {
+  it('should redirect the root to Today', () => {
     expect(route('')).toMatchObject({
-      redirectTo: 'patients',
+      redirectTo: 'today',
       pathMatch: 'full',
     });
   });
