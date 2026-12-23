@@ -18,6 +18,7 @@ import {
 import { AuthService } from '@care-platform/auth';
 import { ThemeService } from '@core/theme.service';
 import { BrandComponent } from '@shared/brand/brand.component';
+import { initials } from '@shared/initials';
 import { catchError, filter, map, of, startWith, switchMap } from 'rxjs';
 
 @Component({
@@ -66,11 +67,6 @@ export class TopbarComponent {
   );
 
   protected readonly initials = computed(() =>
-    (this.auth.user()?.name ?? '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0].toUpperCase())
-      .join(''),
+    initials(this.auth.user()?.name),
   );
 }

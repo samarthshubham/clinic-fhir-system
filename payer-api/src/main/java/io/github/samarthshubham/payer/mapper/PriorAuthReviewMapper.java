@@ -1,15 +1,18 @@
 package io.github.samarthshubham.payer.mapper;
 
+import io.github.samarthshubham.payer.dto.MemberSummary;
 import io.github.samarthshubham.payer.dto.PriorAuthReviewResponse;
 import io.github.samarthshubham.payer.dto.PriorAuthReviewResponse.Answer;
 import io.github.samarthshubham.payer.dto.PriorAuthReviewResponse.ClaimLine;
 import io.github.samarthshubham.payer.dto.PriorAuthReviewResponse.Criterion;
 import io.github.samarthshubham.payer.dto.PriorAuthReviewResponse.Rule;
 import io.github.samarthshubham.payer.service.CoverageRule;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.hl7.fhir.r4.model.Attachment;
@@ -37,7 +40,10 @@ public class PriorAuthReviewMapper {
       List<QuestionnaireResponse> questionnaires,
       List<DocumentReference> documents,
       List<CoverageRule> rules,
-      Map<String, String> ruleAnswers) {
+      Map<String, String> ruleAnswers,
+      MemberSummary member,
+      Instant decisionDeadline,
+      boolean breached) {
     List<Answer> answers = new ArrayList<>();
     questionnaires.forEach(questionnaire -> collectAnswers(questionnaire.getItem(), answers));
 
@@ -45,20 +51,11 @@ public class PriorAuthReviewMapper {
         IntStream.range(0, claim.getItem().size())
             .mapToObj(index -> line(claim.getItem().get(index), rules.get(index), ruleAnswers))
             .toList();
-    Stream<PriorAuthReviewResponse.Attachment> documentAttachments =
-        documents.stream()
-            .flatMap(
-                document ->
-                    document.getContent().stream()
-                        .map(
-                            content ->
-                                attachment(content.getAttachment(), document.getDescription())));
-    Stream<PriorAuthReviewResponse.Attachment> inlineAttachments =
-        claim.getSupportingInfo().stream()
-            .map(Claim.SupportingInformationComponent::getValue)
-            .filter(Attachment.class::isInstance)
-            .map(Attachment.class::cast)
-            .map(value -> attachment(value, null));
+    List<SourceAttachment> sources = attachments(claim, documents);
+    List<PriorAuthReviewResponse.Attachment> attachments =
+        IntStream.range(0, sources.size())
+            .mapToObj(index -> attachment(sources.get(index), index))
+            .toList();
     return new PriorAuthReviewResponse(
         claim.getIdPart(),
         response.getPreAuthRef(),
@@ -68,7 +65,47 @@ public class PriorAuthReviewMapper {
         documentsRequested,
         lines,
         List.copyOf(answers),
-        Stream.concat(documentAttachments, inlineAttachments).toList());
+        attachments,
+        member(member),
+        decisionDeadline,
+        breached,
+        ReviewActions.decision(response));
+  }
+
+  public static List<SourceAttachment> attachments(Claim claim, List<DocumentReference> documents) {
+    Stream<SourceAttachment> documentAttachments =
+        documents.stream()
+            .flatMap(
+                document ->
+                    document.getContent().stream()
+                        .map(
+                            content ->
+                                new SourceAttachment(
+                                    content.getAttachment(), document.getDescription())));
+    Stream<SourceAttachment> inlineAttachments =
+        claim.getSupportingInfo().stream()
+            .map(Claim.SupportingInformationComponent::getValue)
+            .filter(Attachment.class::isInstance)
+            .map(Attachment.class::cast)
+            .map(value -> new SourceAttachment(value, null));
+    return Stream.concat(documentAttachments, inlineAttachments).toList();
+  }
+
+  private static PriorAuthReviewResponse.Member member(MemberSummary member) {
+    if (member == null) {
+      return null;
+    }
+    String name =
+        Stream.of(member.firstName(), member.lastName())
+            .filter(Objects::nonNull)
+            .collect(Collectors.joining(" "));
+    return new PriorAuthReviewResponse.Member(
+        member.id(),
+        member.memberId(),
+        name,
+        member.dateOfBirth(),
+        member.planName(),
+        member.coverageStatus());
   }
 
   private static ClaimLine line(
@@ -128,11 +165,19 @@ public class PriorAuthReviewMapper {
     };
   }
 
-  private static PriorAuthReviewResponse.Attachment attachment(
-      Attachment attachment, String description) {
+  private static PriorAuthReviewResponse.Attachment attachment(SourceAttachment source, int index) {
+    Attachment attachment = source.attachment();
     return new PriorAuthReviewResponse.Attachment(
-        attachment.hasTitle() ? attachment.getTitle() : description,
+        source.title(),
         attachment.getContentType(),
-        attachment.hasSize() ? attachment.getSize() : null);
+        attachment.hasSize() ? attachment.getSize() : null,
+        attachment.hasData() ? index : null);
+  }
+
+  public record SourceAttachment(Attachment attachment, String description) {
+
+    public String title() {
+      return attachment.hasTitle() ? attachment.getTitle() : description;
+    }
   }
 }

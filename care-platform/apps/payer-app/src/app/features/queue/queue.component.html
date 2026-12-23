@@ -1,63 +1,121 @@
-<h1>Review queue</h1>
+<div class="cp-page-header">
+  <h1>Review queue</h1>
+  @if (summary(); as counts) {
+    <span class="cp-font-mono cp-muted app-queue__summary">
+      {{ counts.pending }} pending · {{ counts.pastDeadline }} past deadline
+    </span>
+  }
+  <cp-filter-pills
+    class="cp-page-header__end"
+    aria-label="Filter requests"
+    [pills]="pills"
+    [selected]="filter()"
+    (choose)="filter.set($event)"
+  />
+</div>
 
-@let items = queue();
-@if (items === null) {
+@let state = view();
+@if (state === null) {
   <mat-progress-bar mode="indeterminate" aria-label="Loading review queue" />
-} @else if (items === 'error') {
+} @else if (state === 'error') {
   <div role="alert">
     <p>Could not load the review queue.</p>
     <button mat-stroked-button type="button" (click)="reload()">
       Try again
     </button>
   </div>
-} @else if (items.length === 0) {
-  <cp-empty-state
-    icon="inbox"
-    title="No prior authorization requests to review"
-    text="Pended requests appear here when they need review."
-  />
+} @else if (state.items.length === 0) {
+  @switch (filter()) {
+    @case ('decided') {
+      <cp-empty-state
+        icon="inbox"
+        title="No decided requests"
+        text="Approved and denied requests appear here."
+      />
+    }
+    @case ('expedited') {
+      <cp-empty-state
+        icon="inbox"
+        title="No expedited requests to review"
+        text="Expedited requests waiting for a reviewer show up here."
+      />
+    }
+    @default {
+      <cp-empty-state
+        icon="inbox"
+        title="No prior authorization requests to review"
+        text="Pended requests appear here when they need review."
+      />
+    }
+  }
 } @else {
-  <div class="app-queue__table">
+  <div class="cp-table-card">
     <table
       mat-table
-      [dataSource]="items"
+      [dataSource]="state.items"
       aria-label="Prior authorization review queue"
     >
       <ng-container matColumnDef="member">
         <th mat-header-cell *matHeaderCellDef>Member</th>
         <td mat-cell *matCellDef="let item">
-          {{ item.memberName || '—' }}
-          @if (item.memberId) {
-            <div class="cp-font-mono">{{ item.memberId }}</div>
-          }
+          <div class="cp-person">
+            <span class="cp-avatar" aria-hidden="true">{{
+              initials(item.memberName)
+            }}</span>
+            <div>
+              <strong>{{ item.memberName || '—' }}</strong>
+              @if (item.memberId) {
+                <div class="cp-font-mono cp-muted">{{ item.memberId }}</div>
+              }
+            </div>
+          </div>
         </td>
       </ng-container>
       <ng-container matColumnDef="service">
         <th mat-header-cell *matHeaderCellDef>Service</th>
         <td mat-cell *matCellDef="let item">
-          <a mat-button [routerLink]="['/queue', item.claimId]">
-            {{ item.service ?? 'Review request' }}
-          </a>
-          @if (item.authorizationReference) {
-            <div class="cp-font-mono">{{ item.authorizationReference }}</div>
+          <a [routerLink]="['/queue', item.claimId]">{{
+            item.service ?? 'Review request'
+          }}</a>
+          @let code = codeLabel(item.serviceCodeSystem, item.serviceCode);
+          @if (code || item.authorizationReference) {
+            <div class="cp-font-mono cp-muted">
+              {{ code }}
+              @if (code && item.authorizationReference) {
+                ·
+              }
+              {{ item.authorizationReference }}
+            </div>
           }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="provider">
+        <th mat-header-cell *matHeaderCellDef>Provider</th>
+        <td mat-cell *matCellDef="let item" class="cp-muted">
+          {{ item.providerName || '—' }}
         </td>
       </ng-container>
       <ng-container matColumnDef="priority">
         <th mat-header-cell *matHeaderCellDef>Priority</th>
         <td mat-cell *matCellDef="let item">
           @if (item.expedited) {
-            <span class="cp-status-badge cp-status-badge--warning"
+            <span
+              class="cp-status-badge cp-status-badge--tag cp-status-badge--warning"
               >Expedited</span
             >
           } @else {
-            Standard
+            <span
+              class="cp-status-badge cp-status-badge--tag cp-status-badge--neutral"
+              >Standard</span
+            >
           }
         </td>
       </ng-container>
       <ng-container matColumnDef="deadline">
-        <th mat-header-cell *matHeaderCellDef>Decision deadline</th>
-        <td mat-cell *matCellDef="let item">
+        <th mat-header-cell *matHeaderCellDef>
+          Decision deadline <span aria-hidden="true">↑</span>
+        </th>
+        <td mat-cell *matCellDef="let item" class="cp-font-mono">
           <time [attr.datetime]="item.decisionDeadline">
             {{ item.decisionDeadline | date: 'd MMM y, HH:mm' }}
           </time>
@@ -67,15 +125,74 @@
         <th mat-header-cell *matHeaderCellDef>Time remaining</th>
         <td mat-cell *matCellDef="let item">
           @if (item.breached) {
-            <span class="cp-status-badge cp-status-badge--critical"
+            <span
+              class="cp-status-badge cp-status-badge--tag cp-status-badge--critical"
               >Breached</span
             >
           }
-          {{ remaining(item) }}
+          <span class="cp-font-mono" [class.app-queue__overdue]="item.breached">
+            {{ remaining(item) }}
+          </span>
         </td>
       </ng-container>
-      <tr mat-header-row *matHeaderRowDef="columns"></tr>
-      <tr mat-row *matRowDef="let item; columns: columns"></tr>
+      <ng-container matColumnDef="outcome">
+        <th mat-header-cell *matHeaderCellDef>Outcome</th>
+        <td mat-cell *matCellDef="let item">
+          @if (item.outcome === 'approved') {
+            <span
+              class="cp-status-badge cp-status-badge--tag cp-status-badge--success"
+              >Approved</span
+            >
+          } @else if (item.outcome === 'denied') {
+            <span
+              class="cp-status-badge cp-status-badge--tag cp-status-badge--critical"
+              >Denied</span
+            >
+          } @else {
+            —
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="decidedAt">
+        <th mat-header-cell *matHeaderCellDef>
+          Decided <span aria-hidden="true">↓</span>
+        </th>
+        <td mat-cell *matCellDef="let item" class="cp-font-mono">
+          @if (item.decidedAt) {
+            <time [attr.datetime]="item.decidedAt">
+              {{ item.decidedAt | date: 'd MMM y, HH:mm' }}
+            </time>
+          } @else {
+            —
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="open">
+        <th mat-header-cell *matHeaderCellDef>
+          <span class="cp-visually-hidden">Open</span>
+        </th>
+        <td mat-cell *matCellDef="let item">
+          <mat-icon class="cp-muted" aria-hidden="true">chevron_right</mat-icon>
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+      <tr
+        mat-row
+        class="app-queue__row"
+        *matRowDef="let item; columns: columns()"
+        (click)="open(item, $event)"
+      ></tr>
     </table>
+    <p class="cp-table-card__footer">
+      <span>
+        <strong>{{ state.total }}</strong>
+        {{ state.total === 1 ? 'request' : 'requests' }}
+      </span>
+      <span>{{
+        filter() === 'decided'
+          ? 'Newest decision first'
+          : 'Oldest deadline first'
+      }}</span>
+    </p>
   </div>
 }

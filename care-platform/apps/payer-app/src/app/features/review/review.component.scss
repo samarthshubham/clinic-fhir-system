@@ -1,16 +1,154 @@
-.app-review__sections {
+@use '@angular/material' as mat;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1400px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--px-text-strong);
+}
+
+.app-review__back {
+  align-self: flex-start;
+}
+
+.app-review__member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 32px;
+  padding-top: 16px;
+}
+
+.app-review__name {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.app-review__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  margin: 0;
+
+  dt {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--px-text-muted);
+  }
+
+  dd {
+    margin: 4px 0 0;
+  }
+}
+
+.app-review__reference {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.app-review__disposition {
+  margin: 0;
+}
+
+.app-review__layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   gap: 16px;
 }
 
-.app-review__actions {
+.app-review__layout--deciding {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+}
+
+.app-review__sections {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.app-review__table {
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+  }
+}
+
+.app-review__criteria {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  color: var(--px-text-muted);
+}
+
+.app-review__answers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 8px 16px;
+
+  dt {
+    color: var(--px-text-muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.app-review__attachments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+  }
+}
+
+.app-review__buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
+  margin-top: 8px;
+}
+
+.app-review__deny {
+  @include mat.button-overrides(
+    (
+      outlined-outline-color: var(--px-crit),
+      outlined-label-text-color: var(--px-crit),
+    )
+  );
 }
 
 .app-review__denial {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  max-width: 640px;
+  margin-top: 16px;
+
+  p {
+    margin: 0;
+  }
+}
+
+@media (max-width: 800px) {
+  .app-review__layout--deciding {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -4,8 +4,6 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { MatSelectHarness } from '@angular/material/select/testing';
 import { CpMetricsComponent } from './metrics.component';
 
 describe('CpMetricsComponent', () => {
@@ -44,16 +42,20 @@ describe('CpMetricsComponent', () => {
     expect(cards[1]).toMatch(/Denied\s*25%\s*1 of 4/);
     expect(cards[2]).toMatch(/Pended\s*50%\s*2 of 4/);
     expect(cards[3]).toMatch(/Median decision time\s*395 s/);
+    expect(cards[4]).toMatch(/Outcome mix\s*Approved 1\s*Denied 1\s*Pended 2/);
+    expect(
+      el.querySelector<HTMLElement>('.app-metrics__segment--pended')?.style
+        .width,
+    ).toBe('50%');
   });
 
   it('cancels the old request when the reporting period changes', async () => {
     const fixture = TestBed.createComponent(CpMetricsComponent);
     const initial = http.expectOne(`${path}?period=30d`);
-    const select =
-      await TestbedHarnessEnvironment.loader(fixture).getHarness(
-        MatSelectHarness,
-      );
-    await select.clickOptions({ text: 'Last 7 days' });
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[aria-label="Last 7 days"]')!
+      .click();
     expect(initial.cancelled).toBe(true);
 
     http.expectOne(`${path}?period=7d`).flush({
@@ -81,7 +83,7 @@ describe('CpMetricsComponent', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
       'Could not load',
     );
-    el.querySelector('button')?.click();
+    el.querySelector<HTMLButtonElement>('[role="alert"] button')?.click();
     http.expectOne(`${path}?period=30d`).flush({
       period: '30d',
       total: 1,

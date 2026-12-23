@@ -1,4 +1,6 @@
-<h1>Members</h1>
+<div class="cp-page-header">
+  <h1>Members</h1>
+</div>
 
 <form
   class="app-member-search__filters"
@@ -22,6 +24,7 @@
       autocomplete="off"
     />
   </mat-form-field>
+  <button mat-flat-button type="submit">Search</button>
   <button mat-button type="button" (click)="clear()">Clear</button>
 </form>
 
@@ -47,7 +50,7 @@
   />
 }
 
-<div class="app-member-search__table" [hidden]="!showTable()">
+<div class="app-member-search__table cp-table-card" [hidden]="!showTable()">
   <table
     mat-table
     [dataSource]="dataSource"
@@ -90,7 +93,7 @@
         @if (member.coverageStatus) {
           <span
             [class]="
-              'cp-status-badge cp-status-badge--' +
+              'cp-status-badge cp-status-badge--tag cp-status-badge--' +
               coverageTone(member.coverageStatus)
             "
             >{{ member.coverageStatus | titlecase }}</span
@@ -110,7 +113,10 @@
     showFirstLastButtons
     aria-label="Select page of members"
   />
-  <p class="app-member-search__total" aria-live="polite">
-    {{ total() }} {{ total() === 1 ? 'member' : 'members' }}
+  <p class="cp-table-card__footer" aria-live="polite">
+    <span>
+      <strong>{{ total() }}</strong>
+      {{ total() === 1 ? 'member' : 'members' }}
+    </span>
   </p>
 </div>

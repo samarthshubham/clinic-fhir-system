@@ -58,6 +58,16 @@ describe('CpDirectoryComponent', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Aisha Patel');
     expect(el.textContent).toContain('Springfield');
+    expect(el.textContent).toContain('Published Plan-Net network');
+    expect(el.textContent).toContain('1 providers found');
+    const card = el.querySelector('li')!;
+    expect(card.querySelector('.cp-avatar')?.textContent?.trim()).toBe('AP');
+    expect(card.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Internal Medicine · Praxis Clinic',
+    );
+    expect(card.querySelector('.cp-status-badge')?.textContent).toBe(
+      'In network',
+    );
 
     http.verify();
   });
