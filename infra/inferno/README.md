@@ -66,6 +66,29 @@ payer-api needs the three variables in the start command above: `PAYER_TOKEN_URL
 
 The certificates are reused until they have less than a day left, and a running proxy keeps serving the certificate it started with. After the kits have been up for several days, run `docker compose -p clinic-inferno-kits -f infra/inferno/docker-compose.yml down` and start them again. To replace the certificates sooner, also remove the volume with `docker volume rm clinic-inferno-kits_payer-certs`.
 
+## Known failures
+
+[`known-failures.json`](known-failures.json) records each failure the project already knows about, so a run passes while nothing has changed and fails when something has. Each entry names its kit, the run within the kit, the full test ID, the expected result (`fail` or `skip`), the reason and a link to the issue or the [Known conformance gaps](../../docs/16-payer-test-strategy.md#4-known-conformance-gaps). Listed failures stay in the output.
+
+The run name is the test group, followed by the signing algorithm for CRD (`crd_v221_server_order_sign:ES384` and `:RS384` run the same group), and `suite` for Plan-Net, which runs the whole suite. An entry matches one test in one run of one kit. There are no wildcards or group entries.
+
+For each kit the output and `<kit>.json` separate:
+
+| Category     | Meaning                                                                                                   | Fails the run |
+| ------------ | --------------------------------------------------------------------------------------------------------- | ------------- |
+| `new`        | A failure or error that is not listed, or a listed test with a different failing result                   | yes           |
+| `fixed`      | A listed test that passes                                                                                 | yes           |
+| `missing`    | A listed test that was not reported, was omitted, or was skipped although listed as `fail`                | yes           |
+| `incomplete` | A timed-out or unfinished run, a run that executed no test, a kit with no pass, or an ambiguous test name | yes           |
+| `known`      | A listed test with its listed result                                                                      | no            |
+| `skipped`    | Every skipped or omitted test, listed or not                                                              | no            |
+
+A failure is `fail`, `error`, `cancel`, `running`, `wait`, or a `skip` of a required test. A skipped optional test and an omitted test are not failures.
+
+When a change fixes a listed test, remove its entry in the same pull request. E9-S14 ([#211](https://github.com/samarthshubham/clinic-fhir-system/issues/211)) and E9-S19 ([#247](https://github.com/samarthshubham/clinic-fhir-system/issues/247)) own DTR entries, and [#242](https://github.com/samarthshubham/clinic-fhir-system/issues/242) the CRD appointment-book entries. Add an entry only with a reason that the docs or an open issue support.
+
+The comparison is tested with `python3 -m unittest discover -s infra/inferno -p 'test_*.py'`.
+
 ## Nightly reports
 
-The **Da Vinci conformance** workflow creates a fresh synthetic stack. It uploads the per-kit summaries in the `inferno-reports` artifact even when a kit fails. Summaries include test IDs and outcome codes. Requests, answers, credentials and resource contents stay in the transient testing database. An unsuccessful, incomplete or empty kit result makes the job fail. Investigate failures by kit and test ID locally, and fix them or link a reproducing issue in the test strategy.
+The **Da Vinci conformance** workflow creates a fresh synthetic stack. It uploads the per-kit reports in the `inferno-reports` artifact even when a kit fails. Reports include test IDs, outcome codes and the comparison with the known failures. Requests, answers, credentials and resource contents stay in the transient testing database. The job fails when any kit has a new, fixed or missing result, or is incomplete. Investigate these by kit and test ID locally.

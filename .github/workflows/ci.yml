@@ -28,6 +28,9 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: bash .github/scripts/changed-areas.sh
 
+      - name: Test the conformance result comparison
+        run: python3 -m unittest discover -s infra/inferno -p 'test_*.py'
+
   backend:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
