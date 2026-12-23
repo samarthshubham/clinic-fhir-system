@@ -65,7 +65,7 @@ describe('LoginComponent', () => {
     await fixture.whenStable();
   }
 
-  it('should sign in and go to the roster', async () => {
+  it('should sign in and go to Today', async () => {
     const fixture = await render();
     type(fixture, 'username', 'clinician');
     type(fixture, 'password', 'pw');
@@ -73,7 +73,7 @@ describe('LoginComponent', () => {
     await submit(fixture);
 
     expect(login).toHaveBeenCalledWith('clinician', 'pw');
-    expect(navigateByUrl).toHaveBeenCalledWith('/patients');
+    expect(navigateByUrl).toHaveBeenCalledWith('/today');
   });
 
   it('should return to the page that required sign-in', async () => {

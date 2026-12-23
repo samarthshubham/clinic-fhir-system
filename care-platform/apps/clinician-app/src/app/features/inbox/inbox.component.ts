@@ -5,25 +5,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { CpAttachmentDialogComponent } from './attachment-dialog.component';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import {
-  catchError,
-  filter,
-  forkJoin,
-  map,
-  mergeMap,
-  Observable,
-  of,
-  Subject,
-  switchMap,
-} from 'rxjs';
-import { AlertResponse } from '@core/alert.models';
+import { catchError, filter, mergeMap, of, Subject, switchMap } from 'rxjs';
+import { NamedAlert, withPatientNames } from './alert-patients';
 import { AlertService } from '@core/alert.service';
 import { PatientService } from '@features/patients/services/patient.service';
-
-export interface InboxRow {
-  alert: AlertResponse;
-  patientName: string;
-}
 
 @Component({
   selector: 'cp-inbox',
@@ -39,10 +24,10 @@ export class InboxComponent {
   private readonly patients = inject(PatientService);
   private readonly acknowledge$ = new Subject<string>();
 
-  protected readonly rows = toSignal<InboxRow[] | null | undefined>(
+  protected readonly rows = toSignal<NamedAlert[] | null | undefined>(
     this.alerts.activeAlerts$.pipe(
       switchMap((page) =>
-        page === null ? of(null) : this.withNames(page.items),
+        page === null ? of(null) : withPatientNames(this.patients, page.items),
       ),
     ),
     { initialValue: undefined },
@@ -76,39 +61,5 @@ export class InboxComponent {
 
   acknowledge(id: string): void {
     this.acknowledge$.next(id);
-  }
-
-  private withNames(alerts: AlertResponse[]): Observable<InboxRow[]> {
-    const patientIds = [
-      ...new Set(alerts.map((alert) => alert.patientId).filter(Boolean)),
-    ] as string[];
-    if (patientIds.length === 0) {
-      return of(
-        alerts.map((alert) => ({ alert, patientName: 'Unknown patient' })),
-      );
-    }
-    return forkJoin(
-      patientIds.map((id) =>
-        this.patients.getPatient(id).pipe(
-          map(
-            (patient) =>
-              [patient.firstName, patient.lastName].filter(Boolean).join(' ') ||
-              `Patient ${id}`,
-          ),
-          catchError(() => of(`Patient ${id}`)),
-          map((name) => [id, name] as const),
-        ),
-      ),
-    ).pipe(
-      map((entries) => new Map(entries)),
-      map((names) =>
-        alerts.map((alert) => ({
-          alert,
-          patientName: alert.patientId
-            ? (names.get(alert.patientId) ?? `Patient ${alert.patientId}`)
-            : 'Unknown patient',
-        })),
-      ),
-    );
   }
 }
