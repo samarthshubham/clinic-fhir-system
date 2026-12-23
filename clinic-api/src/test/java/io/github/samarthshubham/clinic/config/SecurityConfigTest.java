@@ -59,7 +59,8 @@ class SecurityConfigTest {
 
   @Test
   void validAccessTokenAuthenticatesTheRequest() {
-    when(patientService.searchPatients(null, null)).thenReturn(new PageResponse<>(List.of(), 0));
+    when(patientService.searchPatients(null, null, true))
+        .thenReturn(new PageResponse<>(List.of(), 0));
 
     assertThat(mvc.get().uri("/api/patients").header("Authorization", bearer(Role.CLINICIAN)))
         .hasStatusOk();

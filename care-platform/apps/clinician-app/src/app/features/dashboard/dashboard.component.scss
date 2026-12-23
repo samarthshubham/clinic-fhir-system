@@ -11,6 +11,30 @@
   flex-shrink: 0;
 }
 
+.dashboard__overdue {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--px-border);
+  background: color-mix(in oklch, var(--px-crit), var(--px-surface) 92%);
+  color: var(--px-crit);
+  font-weight: 600;
+  font-size: 13px;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.dashboard__overdue-text {
+  flex: 1;
+  min-width: 0;
+}
+
 .dashboard__panels {
   flex: 1 1 0;
   display: grid;
@@ -66,8 +90,15 @@
     overflow: visible;
   }
 
+  .dashboard__overdue {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
   .dashboard__panels {
     display: block;
+    flex: none;
     height: auto;
     overflow: visible;
   }

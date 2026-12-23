@@ -1,5 +1,7 @@
 package io.github.samarthshubham.clinic.dto;
 
+import java.time.LocalDate;
+
 public record PatientResponse(
     String id,
     String firstName,
@@ -9,4 +11,5 @@ public record PatientResponse(
     String phone,
     String email,
     Boolean active,
-    String mrn) {}
+    String mrn,
+    LocalDate lastEncounterDate) {}

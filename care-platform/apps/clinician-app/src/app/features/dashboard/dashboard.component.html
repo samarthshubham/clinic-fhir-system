@@ -16,6 +16,19 @@
     }
   </div>
 
+  @if (!isPatientLoading() && !isPatientError() && overdue(); as request) {
+    <div class="dashboard__overdue" role="alert">
+      <mat-icon aria-hidden="true">schedule</mat-icon>
+      <span class="dashboard__overdue-text"
+        >Prior authorization decision overdue: {{ request.orderName }}, due
+        {{ request.decisionDueAt | date: "d MMM, h:mm aaaaa'm'" }}</span
+      >
+      <button mat-button type="button" (click)="viewOrder(request.orderId)">
+        View order
+      </button>
+    </div>
+  }
+
   <div class="dashboard__panels" #panelsGrid>
     <aside class="dashboard__panel dashboard__panel--left">
       @if (isPatientLoading()) {
@@ -63,6 +76,7 @@
           [carePlan]="carePlan()"
           [pending]="pendingOrders()"
           (orderPlaced)="onOrderPlaced($event)"
+          (overdueChange)="overdue.set($event)"
         />
       }
     </aside>

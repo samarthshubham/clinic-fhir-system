@@ -1,0 +1,25 @@
+<h2 mat-dialog-title>Prior authorization request</h2>
+
+<mat-dialog-content>
+  <p class="app-auth-request__order">{{ data.orderName }}</p>
+  <dl class="app-auth-request__fields">
+    <dt>Status</dt>
+    <dd>{{ statusLabels[data.auth.status] }}</dd>
+    <dt>Authorization number</dt>
+    <dd class="cp-font-mono">{{ data.auth.authorizationNumber ?? '—' }}</dd>
+    <dt>Denial reason</dt>
+    <dd>{{ data.auth.denialReason ?? '—' }}</dd>
+    <dt>Decision due</dt>
+    <dd class="cp-font-mono">
+      {{
+        data.auth.decisionDueAt
+          ? (data.auth.decisionDueAt | date: "d MMM y, h:mm aaaaa'm'")
+          : '—'
+      }}
+    </dd>
+  </dl>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close>Close</button>
+</mat-dialog-actions>
