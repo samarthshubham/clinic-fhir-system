@@ -479,6 +479,8 @@ LOINC system URI: `http://loinc.org`. Units system: `http://unitsofmeasure.org`.
 | `clinic.alerts.first-lookback` | `24h` | How far back the first notification after a restart searches (may re-alert) |
 | `clinic.payer.base-url` | `${CLINIC_PAYER_API_URL:http://localhost:9095}` | payer-api base URL for CRD hooks and `/oauth/token` |
 | `clinic.payer.client-id` / `scope` | `clinic-api` / `system/Claim.c system/Claim.r system/Coverage.r system/Questionnaire.r` | clinic-api's `client_credentials` client at payer-api (PAS submission and inquiry, CRD hooks, DTR `$questionnaire-package`) |
+| `clinic.payer.decision-poll-interval` | `${PAS_DECISION_POLL_INTERVAL:1m}` | How often clinic-api looks for undecided prior authorizations due for a `Claim/$inquire` |
+| `clinic.payer.decision-poll-max-interval` | `${PAS_DECISION_POLL_MAX_INTERVAL:1h}` | Longest delay between inquiries for one undecided request (doubles from the poll interval); a payer decision notification refreshes all pending requests at once |
 | `clinic.payer.pas-submit-timeout` | `${PAS_SUBMIT_TIMEOUT:60s}` | PAS submission timeout |
 | `clinic.payer.client-secret` | `${CLINIC_PAYER_CLIENT_SECRET}`; dev profile default `dev-only-clinic-api-client-secret` | Startup fails when empty |
 | `clinic.payer.payer-id` | `praxis-health-plan` | Hooks are called only when the active Coverage's payor identifier (`http://praxis.clinic/fhir/identifier/payer`) is this payer; otherwise no patient data is sent |

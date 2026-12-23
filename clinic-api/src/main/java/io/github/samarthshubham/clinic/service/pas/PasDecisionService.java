@@ -27,6 +27,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -41,7 +43,9 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.PrimitiveType;
 import org.hl7.fhir.r4.model.Task;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -65,15 +69,31 @@ public class PasDecisionService {
   private final PasInquiryClient inquiryClient;
   private final List<Notifier> notifiers;
   private final String webhookSecret;
+  private final TaskExecutor executor;
+  private final Duration pollInterval;
+  private final Duration maxPollInterval;
   private final Clock clock;
+  private final AtomicBoolean refreshQueued = new AtomicBoolean();
+  private final Map<String, PollSchedule> pollSchedules = new HashMap<>();
 
   @Autowired
   public PasDecisionService(
       IGenericClient fhirClient,
       PasInquiryClient inquiryClient,
       List<Notifier> notifiers,
-      @Value("${clinic.payer.decision-webhook-secret}") String webhookSecret) {
-    this(fhirClient, inquiryClient, notifiers, webhookSecret, Clock.systemUTC());
+      @Value("${clinic.payer.decision-webhook-secret}") String webhookSecret,
+      @Qualifier("applicationTaskExecutor") TaskExecutor executor,
+      @Value("${clinic.payer.decision-poll-interval}") Duration pollInterval,
+      @Value("${clinic.payer.decision-poll-max-interval}") Duration maxPollInterval) {
+    this(
+        fhirClient,
+        inquiryClient,
+        notifiers,
+        webhookSecret,
+        executor,
+        pollInterval,
+        maxPollInterval,
+        Clock.systemUTC());
   }
 
   PasDecisionService(
@@ -81,11 +101,17 @@ public class PasDecisionService {
       PasInquiryClient inquiryClient,
       List<Notifier> notifiers,
       String webhookSecret,
+      TaskExecutor executor,
+      Duration pollInterval,
+      Duration maxPollInterval,
       Clock clock) {
     this.fhirClient = fhirClient;
     this.inquiryClient = inquiryClient;
     this.notifiers = List.copyOf(notifiers);
     this.webhookSecret = webhookSecret;
+    this.executor = executor;
+    this.pollInterval = pollInterval;
+    this.maxPollInterval = maxPollInterval;
     this.clock = clock;
   }
 
@@ -350,15 +376,43 @@ public class PasDecisionService {
         .execute();
   }
 
+  public void requestRefresh() {
+    if (refreshQueued.compareAndSet(false, true)) {
+      executor.execute(this::refreshQueuedNotifications);
+    }
+  }
+
+  private synchronized void refreshQueuedNotifications() {
+    refreshQueued.set(false);
+    try {
+      refreshPending();
+    } catch (RuntimeException e) {
+      log.warn("Clinic PAS decision refresh failed: {}", e.getClass().getSimpleName());
+    }
+  }
+
   @Scheduled(
       fixedDelayString = "${clinic.payer.decision-poll-interval}",
       initialDelayString = "${clinic.payer.decision-poll-interval}")
-  public synchronized void refreshPending() {
+  public synchronized void pollDue() {
+    forEachRecord(
+        (bundle, record) -> {
+          if (dueForPoll(bundle.getIdElement().getIdPart(), record)) {
+            refresh(bundle, record);
+          }
+        });
+  }
+
+  synchronized void refreshPending() {
+    forEachRecord(this::refresh);
+  }
+
+  private void forEachRecord(BiConsumer<Bundle, AuthorizationRecord> action) {
     for (Bundle page = allRecords(); ; page = fhirClient.loadPage().next(page).execute()) {
       for (Bundle.BundleEntryComponent entry : page.getEntry()) {
         if (entry.getResource() instanceof Bundle bundle) {
           try {
-            tracked(bundle).ifPresent(record -> refresh(bundle, record));
+            tracked(bundle).ifPresent(record -> action.accept(bundle, record));
           } catch (RuntimeException e) {
             log.warn("Clinic PAS decision refresh failed: {}", e.getClass().getSimpleName());
           }
@@ -370,9 +424,42 @@ public class PasDecisionService {
     }
   }
 
+  private boolean dueForPoll(String recordId, AuthorizationRecord record) {
+    if (!undecided(record)) {
+      pollSchedules.remove(recordId);
+      return true;
+    }
+    Instant now = clock.instant();
+    PollSchedule last = pollSchedules.get(recordId);
+    if (last != null && now.isBefore(last.nextCheck())) {
+      return false;
+    }
+    Duration doubled = last == null ? pollInterval : last.delay().multipliedBy(2);
+    Duration delay = doubled.compareTo(maxPollInterval) < 0 ? doubled : maxPollInterval;
+    pollSchedules.put(
+        recordId,
+        new PollSchedule(delay, keepingDueTimeChecks(now, delay, record.decisionDueAt())));
+    return true;
+  }
+
+  private Instant keepingDueTimeChecks(Instant now, Duration delay, Instant dueAt) {
+    Instant next = now.plus(delay);
+    Instant lastPollBeforeDue = dueAt.minus(pollInterval.multipliedBy(2));
+    if (now.isBefore(lastPollBeforeDue) && next.isAfter(lastPollBeforeDue)) {
+      return lastPollBeforeDue;
+    }
+    Instant justAfterDue = dueAt.plusSeconds(1);
+    return now.isBefore(dueAt) && next.isAfter(justAfterDue) ? justAfterDue : next;
+  }
+
+  private static boolean undecided(AuthorizationRecord record) {
+    Status status = record.response().status();
+    return status == Status.SUBMITTED || status == Status.PENDED;
+  }
+
   private void refresh(Bundle bundle, AuthorizationRecord record) {
     Status status = record.response().status();
-    if (status != Status.SUBMITTED && status != Status.PENDED) {
+    if (!undecided(record)) {
       if (status != Status.NOT_REQUIRED
           && bundle.getMeta().getTag(RECORD_SYSTEM, NOTIFIED_TAG) == null) {
         recordFinal(bundle, record);
@@ -488,6 +575,8 @@ public class PasDecisionService {
     }
     return PasInquiryRequest.claim(inquiry).getCreated().toInstant();
   }
+
+  private record PollSchedule(Duration delay, Instant nextCheck) {}
 
   private record AuthorizationRecord(Bundle inquiry, ClaimResponse decision, Instant submittedAt) {
 
