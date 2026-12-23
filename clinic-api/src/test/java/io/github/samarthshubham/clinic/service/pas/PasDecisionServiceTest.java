@@ -25,14 +25,22 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Claim;
 import org.hl7.fhir.r4.model.ClaimResponse;
@@ -41,6 +49,7 @@ import org.hl7.fhir.r4.model.Flag;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Task;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -50,19 +59,108 @@ class PasDecisionServiceTest {
   private final FhirClientStub fhir = new FhirClientStub();
   private final PasInquiryClient client = mock(PasInquiryClient.class);
   private final Notifier notifier = mock(Notifier.class);
+  private final ExecutorService executor = Executors.newCachedThreadPool();
   private static final Instant SUBMITTED = Instant.parse("2026-08-20T15:15:00Z");
   private static final Instant STANDARD_DUE = Instant.parse("2026-08-27T15:15:00Z");
   private final PasDecisionService service = serviceAt(SUBMITTED.plusSeconds(3600));
   private final PasDecisionService afterDue = serviceAt(STANDARD_DUE.plusSeconds(60));
+
+  @AfterEach
+  void stopExecutor() {
+    executor.shutdownNow();
+  }
+
+  @Test
+  void mergesNotificationsReceivedDuringARefreshIntoOneMoreRefresh() throws Exception {
+    fhir.givenSearchResult(Bundle.class, searchPage(trackPended()));
+    var inquiring = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    when(client.inquire(any(Bundle.class)))
+        .thenAnswer(
+            invocation -> {
+              inquiring.countDown();
+              release.await(30, TimeUnit.SECONDS);
+              return Optional.empty();
+            });
+    CompletableFuture.runAsync(service::requestRefresh, executor);
+    assertThat(inquiring.await(5, TimeUnit.SECONDS)).isTrue();
+
+    CompletableFuture.runAsync(
+            () -> {
+              for (int notification = 0; notification < 5; notification++) {
+                service.requestRefresh();
+              }
+            },
+            executor)
+        .get(5, TimeUnit.SECONDS);
+    release.countDown();
+    executor.shutdown();
+
+    assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+    verify(client, times(2)).inquire(any(Bundle.class));
+  }
+
+  @Test
+  void doublesThePollDelayForAnUndecidedRecordUpToTheMaximum() {
+    fhir.givenSearchResult(Bundle.class, searchPage(trackPended()));
+    var clock = new MutableClock(SUBMITTED);
+    var polling = serviceWith("secret", clock);
+    polling.pollDue();
+    verify(client).inquire(any(Bundle.class));
+
+    int checks = 1;
+    for (int minutes : new int[] {1, 2, 4, 8, 16, 32, 60, 60}) {
+      clock.advance(Duration.ofMinutes(minutes).minusSeconds(1));
+      polling.pollDue();
+      verify(client, times(checks)).inquire(any(Bundle.class));
+      clock.advance(Duration.ofSeconds(1));
+      polling.pollDue();
+      verify(client, times(++checks)).inquire(any(Bundle.class));
+    }
+  }
+
+  @Test
+  void checksAnUndecidedRecordJustBeforeAndJustAfterItsDueTime() {
+    fhir.givenSearchResult(Bundle.class, searchPage(trackPended()));
+    var clock = new MutableClock(STANDARD_DUE.minus(Duration.ofMinutes(20)));
+    var polling = serviceWith("secret", clock);
+    var checkedAt = new ArrayList<Instant>();
+    when(client.inquire(any(Bundle.class)))
+        .thenAnswer(
+            invocation -> {
+              checkedAt.add(clock.instant());
+              return Optional.empty();
+            });
+
+    for (int minute = 0; minute <= 22; minute++) {
+      polling.pollDue();
+      clock.advance(Duration.ofMinutes(1));
+    }
+
+    assertThat(checkedAt)
+        .anySatisfy(
+            check ->
+                assertThat(check)
+                    .isBetween(STANDARD_DUE.minus(Duration.ofMinutes(2)), STANDARD_DUE));
+    verify(notifier).send(any(ClinicianAlert.class));
+  }
+
+  @Test
+  void aNotificationChecksARecordThatIsNotYetDueForPolling() {
+    fhir.givenSearchResult(Bundle.class, searchPage(trackPended()));
+    service.pollDue();
+
+    service.refreshPending();
+
+    verify(client, times(2)).inquire(any(Bundle.class));
+  }
 
   @Test
   void validatesWebhookSecretWithNoDefaultForAnUnconfiguredDeployment() {
     assertThat(service.isTrustedWebhookSecret("secret")).isTrue();
     assertThat(service.isTrustedWebhookSecret("wrong")).isFalse();
     assertThat(service.isTrustedWebhookSecret(null)).isFalse();
-    assertThat(
-            new PasDecisionService(fhir.client(), client, List.of(), "").isTrustedWebhookSecret(""))
-        .isFalse();
+    assertThat(serviceWith("", Clock.systemUTC()).isTrustedWebhookSecret("")).isFalse();
   }
 
   @Test
@@ -415,8 +513,19 @@ class PasDecisionServiceTest {
   }
 
   private PasDecisionService serviceAt(Instant now) {
+    return serviceWith("secret", Clock.fixed(now, ZoneOffset.UTC));
+  }
+
+  private PasDecisionService serviceWith(String secret, Clock clock) {
     return new PasDecisionService(
-        fhir.client(), client, List.of(notifier), "secret", Clock.fixed(now, ZoneOffset.UTC));
+        fhir.client(),
+        client,
+        List.of(notifier),
+        secret,
+        executor::execute,
+        Duration.ofMinutes(1),
+        Duration.ofHours(1),
+        clock);
   }
 
   private Bundle trackPended() {
@@ -424,6 +533,33 @@ class PasDecisionServiceTest {
     Bundle record = (Bundle) fhir.created().getFirst();
     record.setId("submission-1");
     return record;
+  }
+
+  private static final class MutableClock extends Clock {
+    private Instant now;
+
+    private MutableClock(Instant now) {
+      this.now = now;
+    }
+
+    private void advance(Duration duration) {
+      now = now.plus(duration);
+    }
+
+    @Override
+    public Instant instant() {
+      return now;
+    }
+
+    @Override
+    public ZoneId getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+      return this;
+    }
   }
 
   private static Bundle searchPage(Bundle record) {

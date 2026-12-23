@@ -25,7 +25,7 @@ public class PasDecisionWebhookController {
       throw new UnauthorizedWebhookException();
     }
     log.debug("Authenticated PAS decision notification received");
-    decisions.refreshPending();
+    decisions.requestRefresh();
     return ResponseEntity.noContent().build();
   }
 }
