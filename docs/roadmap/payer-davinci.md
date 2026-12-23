@@ -1143,6 +1143,21 @@ Labels: `payer` `davinci` · Size: S
   - [ ] Three cold-start runs
   - [ ] Runbook update
 
+#### E9-S24 · Run the adaptive DTR form in the nightly Inferno suite
+Labels: `payer` `davinci` · Size: S
+- **AC**
+  - [ ] `python3 infra/inferno/run.py dtr` also requests the adaptive home oxygen form and completes it through `$next-question`, using synthetic answers
+  - [ ] The kit's next-question and adaptive package checks run and pass; none of them is skipped
+  - [ ] The results of the four standard order forms do not change
+  - [ ] Every new check that fails has a row in Known conformance gaps in `docs/16-payer-test-strategy.md` with the reason and its issue
+- **Tests:** the Inferno DTR suite before and after, compared test by test
+- **Data:** the adaptive home oxygen form and its answers from E9-S13
+- **Refs:** NFR-CONF-2; [DTR 2.2.0 adaptive forms](https://hl7.org/fhir/us/davinci-dtr/2.2.0/en/adaptive-forms.html); [Inferno runbook](https://github.com/samarthshubham/clinic-fhir-system/blob/main/infra/inferno/README.md); E9-S13 first; E9-S14 owns the adaptive must-support gap
+- **Tasks**
+  - [ ] Adaptive form request and answers in the runner
+  - [ ] DTR suite comparison
+  - [ ] Runbook and docs/16 update
+
 ### E10 · UI refresh
 
 The three apps get the approved desired screens: the payer app moves to the clinician app's look with the azure accent, the clinician app gets targeted fixes plus new Today, Schedule and Orders pages, and the patient app gets small fixes. Every story keeps what already works: existing routes, controls, states and tests stay, API changes are additive, and new features are built end to end with seed data. Care team messaging is a separate epic outside this roadmap.
@@ -1397,5 +1412,5 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S21 #249, S22 #253 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S21 #249, S22 #253, S24 #256 |
 | E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |

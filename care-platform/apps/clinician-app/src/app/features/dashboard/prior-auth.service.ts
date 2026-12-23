@@ -31,6 +31,15 @@ export interface PriorAuthResponse {
   denialReasonCode: string | null;
   denialReason: string | null;
   decisionDueAt?: string | null;
+  payerName?: string | null;
+}
+
+export type TrackedPriorAuth = PriorAuthResponse & { overdue: boolean };
+
+export interface OverduePriorAuth {
+  orderId: string;
+  orderName: string;
+  decisionDueAt: string;
 }
 
 interface BillingCode {

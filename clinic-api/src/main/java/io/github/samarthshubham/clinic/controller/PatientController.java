@@ -6,6 +6,7 @@ import io.github.samarthshubham.clinic.dto.PatientResponse;
 import io.github.samarthshubham.clinic.dto.SnapshotResponse;
 import io.github.samarthshubham.clinic.dto.TimelineEvent;
 import io.github.samarthshubham.clinic.dto.TrendsResponse;
+import io.github.samarthshubham.clinic.security.Permission;
 import io.github.samarthshubham.clinic.service.PatientService;
 import io.github.samarthshubham.clinic.service.SnapshotService;
 import io.github.samarthshubham.clinic.service.TimelineService;
@@ -17,6 +18,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -60,8 +62,14 @@ public class PatientController {
   @PreAuthorize("hasAuthority('patient:read')")
   @GetMapping
   public ResponseEntity<PageResponse<PatientResponse>> searchPatients(
-      @RequestParam(required = false) String name, @RequestParam(required = false) LocalDate dob) {
-    return ResponseEntity.ok(patientService.searchPatients(name, dob));
+      @RequestParam(required = false) String name,
+      @RequestParam(required = false) LocalDate dob,
+      Authentication authentication) {
+    boolean includeLastEncounter =
+        authentication.getAuthorities().stream()
+            .anyMatch(
+                granted -> Permission.CLINICAL_READ.getAuthority().equals(granted.getAuthority()));
+    return ResponseEntity.ok(patientService.searchPatients(name, dob, includeLastEncounter));
   }
 
   @PreAuthorize("hasAuthority('clinical:read') or @patientAccess.isSelf(#id)")

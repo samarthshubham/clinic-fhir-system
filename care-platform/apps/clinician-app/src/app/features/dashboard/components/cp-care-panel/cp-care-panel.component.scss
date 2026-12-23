@@ -84,7 +84,7 @@
 
 .order-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   padding: 8px 0;
   border-bottom: 1px dashed var(--px-border);
@@ -122,6 +122,30 @@
   min-width: 0;
 }
 
+.order-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.order-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.order-auth {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--px-text-muted);
+}
+
+.order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .order-code {
   font-size: 12.5px;
   font-weight: 500;
@@ -143,30 +167,15 @@
 }
 
 .order-priority {
-  font-family: var(--px-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  flex-shrink: 0;
-  white-space: nowrap;
-
-  &--routine {
-    background: var(--px-surface-3);
-    color: var(--px-text-muted);
-  }
-
   &--urgent {
-    background: color-mix(in oklch, var(--px-warn), transparent 88%);
     color: var(--px-warn);
+    font-weight: 600;
   }
 
   &--asap,
   &--stat {
-    background: color-mix(in oklch, var(--px-crit), transparent 88%);
     color: var(--px-crit);
+    font-weight: 600;
   }
 }
 

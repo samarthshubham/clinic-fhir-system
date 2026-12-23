@@ -40,7 +40,7 @@ The nightly selection exercises these official groups with the repository's synt
 | Kit               | Nightly selection                                                                   |
 | ----------------- | ----------------------------------------------------------------------------------- |
 | CRD               | Discovery, and the order-sign (ES384 and RS384), appointment-book, encounter-start and order-dispatch hooks |
-| DTR               | Payer and SMART discovery, Questionnaire operations and `$log-questionnaire-errors` |
+| DTR               | Payer and SMART discovery, Questionnaire operations (the standard order forms, and the adaptive home oxygen form completed through `$next-question`) and `$log-questionnaire-errors` |
 | PAS               | Approval and denial scenarios, subscription setup and the pended scenario with a reviewer decision, plus request error handling |
 | PDex              | Capability statement, `$member-match` and Patient search/read with a member token   |
 | Plan-Net          | Server suite with seeded directory fixture IDs                                      |

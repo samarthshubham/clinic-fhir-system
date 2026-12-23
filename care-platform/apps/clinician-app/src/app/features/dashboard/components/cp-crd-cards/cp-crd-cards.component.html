@@ -1,9 +1,11 @@
 <div class="app-crd-cards" [class.app-crd-cards--compact]="compact()">
-  <span
-    class="cp-status-badge app-crd-cards__badge"
-    [class]="'cp-status-badge--' + badge().tone"
-    >{{ badge().label }}</span
-  >
+  @if (showBadge()) {
+    <span
+      class="cp-status-badge app-crd-cards__badge"
+      [class]="'cp-status-badge--' + badge().tone"
+      >{{ badge().label }}</span
+    >
+  }
 
   @if (visibleCards().length) {
     <ul class="app-crd-cards__list">

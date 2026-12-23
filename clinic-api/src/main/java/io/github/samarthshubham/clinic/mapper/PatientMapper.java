@@ -3,6 +3,7 @@ package io.github.samarthshubham.clinic.mapper;
 import io.github.samarthshubham.clinic.dto.PatientRequest;
 import io.github.samarthshubham.clinic.dto.PatientResponse;
 import io.github.samarthshubham.clinic.dto.PatientSummary;
+import java.time.LocalDate;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
@@ -55,6 +56,10 @@ public class PatientMapper {
   }
 
   public PatientResponse toResponse(Patient patient) {
+    return toResponse(patient, null);
+  }
+
+  public PatientResponse toResponse(Patient patient, LocalDate lastEncounterDate) {
     return new PatientResponse(
         FhirValues.idOf(patient),
         FhirValues.given(patient.getName()),
@@ -64,7 +69,8 @@ public class PatientMapper {
         FhirValues.telecom(patient.getTelecom(), ContactPoint.ContactPointSystem.PHONE),
         FhirValues.telecom(patient.getTelecom(), ContactPoint.ContactPointSystem.EMAIL),
         patient.hasActive() ? patient.getActive() : null,
-        mrn(patient));
+        mrn(patient),
+        lastEncounterDate);
   }
 
   public PatientSummary toSummary(Patient patient) {

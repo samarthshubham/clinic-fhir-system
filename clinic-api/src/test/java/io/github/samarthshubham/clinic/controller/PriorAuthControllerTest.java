@@ -40,7 +40,8 @@ class PriorAuthControllerTest {
   @Test
   void submitsAndReturnsTheOrderDecision() {
     when(priorAuths.submit(any()))
-        .thenReturn(new PriorAuthResponse("order-1", Status.APPROVED, "PA-1", null, null, null));
+        .thenReturn(
+            new PriorAuthResponse("order-1", Status.APPROVED, "PA-1", null, null, null, null));
     assertThat(mvc.post().uri(PATH).contentType(MediaType.APPLICATION_JSON).content(REQUEST))
         .hasStatusOk()
         .bodyJson()
@@ -54,14 +55,21 @@ class PriorAuthControllerTest {
         .thenReturn(
             List.of(
                 new PriorAuthResponse(
-                    "order-1", Status.DENIED, null, "reason", "Clinical criteria not met", null),
+                    "order-1",
+                    Status.DENIED,
+                    null,
+                    "reason",
+                    "Clinical criteria not met",
+                    null,
+                    null),
                 new PriorAuthResponse(
                     "order-2",
                     Status.PENDED,
                     null,
                     null,
                     null,
-                    OffsetDateTime.parse("2026-08-27T15:15:00Z"))));
+                    OffsetDateTime.parse("2026-08-27T15:15:00Z"),
+                    null)));
     var body = assertThat(mvc.get().uri(PATH).param("patientId", "patient-1")).hasStatusOk();
     body.bodyJson().extractingPath("$[0].denialReason").isEqualTo("Clinical criteria not met");
     body.bodyJson().extractingPath("$[1].decisionDueAt").isEqualTo("2026-08-27T15:15:00Z");

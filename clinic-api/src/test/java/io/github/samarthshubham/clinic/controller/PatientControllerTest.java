@@ -52,13 +52,14 @@ class PatientControllerTest {
           "555-0100",
           "priya@example.com",
           true,
-          "PX-00000042");
+          "PX-00000042",
+          null);
 
   private static final String PRIYA_JSON =
       """
       {"id":"p1","firstName":"Priya","lastName":"Nair","dateOfBirth":"1985-03-14",
        "gender":"female","phone":"555-0100","email":"priya@example.com","active":true,
-       "mrn":"PX-00000042"}
+       "mrn":"PX-00000042","lastEncounterDate":null}
       """;
 
   @Autowired private MockMvcTester mvc;
@@ -120,7 +121,7 @@ class PatientControllerTest {
 
   @Test
   void searchPassesNameAndIsoBirthDate() {
-    when(patientService.searchPatients("Nair", LocalDate.of(1985, 3, 14)))
+    when(patientService.searchPatients("Nair", LocalDate.of(1985, 3, 14), true))
         .thenReturn(new PageResponse<>(List.of(PRIYA), 1));
 
     assertThat(mvc.get().uri("/api/patients").param("name", "Nair").param("dob", "1985-03-14"))
@@ -132,10 +133,21 @@ class PatientControllerTest {
 
   @Test
   void searchWithoutFiltersPassesNulls() {
-    when(patientService.searchPatients(null, null)).thenReturn(new PageResponse<>(List.of(), 0));
+    when(patientService.searchPatients(null, null, true))
+        .thenReturn(new PageResponse<>(List.of(), 0));
 
     assertThat(mvc.get().uri("/api/patients")).hasStatusOk();
-    verify(patientService).searchPatients(null, null);
+    verify(patientService).searchPatients(null, null, true);
+  }
+
+  @Test
+  @WithRole(Role.FRONT_DESK)
+  void searchByFrontDeskLeavesEncounterDatesOut() {
+    when(patientService.searchPatients(null, null, false))
+        .thenReturn(new PageResponse<>(List.of(), 0));
+
+    assertThat(mvc.get().uri("/api/patients")).hasStatusOk();
+    verify(patientService).searchPatients(null, null, false);
   }
 
   @Test
