@@ -18,14 +18,14 @@ final class PasBundleValidation {
   static void requireValid(
       IGenericClient fhirClient, FhirContext fhirContext, Bundle bundle, String profile) {
     Bundle profiled = bundle.copy();
-    // The 8.12 validator resolves the profile from meta on a resource passed to $validate.
+    // HAPI's validator resolves the profile from meta on a resource passed to $validate.
     if (!profiled.getMeta().hasProfile(profile)) {
       profiled.getMeta().addProfile(profile);
     }
     Parameters input = new Parameters();
     input.addParameter().setName("resource").setResource(profiled);
     OperationOutcome errors = validationErrors(fhirClient, input);
-    // HAPI 8.12 can fail to evaluate the official CRD slices the first time it uses the snapshot.
+    // HAPI can fail to evaluate the official CRD slices the first time it uses the snapshot.
     if (errors.hasIssue()
         && errors.getIssue().stream().allMatch(PasBundleValidation::coldSnapshot)) {
       errors = validationErrors(fhirClient, input);
