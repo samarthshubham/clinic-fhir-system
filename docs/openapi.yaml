@@ -793,7 +793,7 @@ paths:
       tags: [Service Requests]
       summary: Orders across patients with coverage, documentation and prior authorization
       description: >-
-        Requires the `clinical:read` permission. Reads clinic data only; the payer is not called.
+        Requires the `clinical:read` and `priorauth:read` permissions. Reads clinic data only; the payer is not called.
       parameters:
         - name: view
           in: query

@@ -524,7 +524,7 @@ Every other `/api/**` endpoint needs `Authorization: Bearer <accessToken>` (exce
 | `POST` | `/api/service-requests` | Place lab/imaging order; calls CRD `order-sign` and returns `coverage` + `cards[]` (fails open) |
 | `GET` | `/api/service-requests/{id}` | Get order |
 | `GET` | `/api/service-requests?patientId={id}&status=active` | List orders (optional status filter) |
-| `GET` | `/api/orders/worklist?view=` | Orders across patients (`needs-action`, `awaiting-payer`, `open`, `completed`) with documentation and prior authorization status, from clinic data only (`clinical:read`) |
+| `GET` | `/api/orders/worklist?view=` | Orders across patients (`needs-action`, `awaiting-payer`, `open`, `completed`) with documentation and prior authorization status, from clinic data only (`clinical:read` and `priorauth:read`) |
 | `GET` | `/api/service-requests/{id}/documentation` | DTR form from the payer's `$questionnaire-package`: saved answers, or prefilled from the chart (not stored) (`clinical:read`) |
 | `PUT` | `/api/service-requests/{id}/documentation` | Save answers per linkId as the order's `in-progress` QuestionnaireResponse (`order:write`) |
 | `POST` | `/api/service-requests/{id}/documentation/complete` | Check enabled required items, save as `completed` (`order:write`); 422 lists missing linkIds |

@@ -64,7 +64,7 @@ Tokens carry **roles**; on each request the server expands them into **permissio
 | `appointment:write` | `POST /api/appointments` | ✓ | ✓ | ✓ | |
 | `practitioner:read` | `GET /api/practitioners/{id}` | ✓ | ✓ | ✓ | |
 | `practitioner:write` | `POST /api/practitioners` | | | ✓ | |
-| `clinical:read` | `GET /api/orders/worklist` | | ✓ | ✓ | |
+| `clinical:read` and `priorauth:read` | `GET /api/orders/worklist` | | ✓ | ✓ | |
 | `clinical:read` | snapshot, trends, timeline, dashboard, `GET /api/vitals` | | ✓ | ✓ | own |
 | `clinical:read` | every other clinical `GET`: encounters, conditions, medications, service-requests (and their `documentation`), diagnostic-reports, care-plans, goals | | ✓ | ✓ | |
 | `vitals:write` | `POST /api/vitals` | | ✓ | ✓ | own |
@@ -295,7 +295,7 @@ The response contains `planName` and `drugs`. Each drug has a display `name`, `t
 
 ### GET /api/orders/worklist?view=
 
-Requires `clinical:read`. `view` is `needs-action` (default), `awaiting-payer`, `open` or `completed`; anything else returns 400. It reads clinic data only: ServiceRequests with their coverage check, the saved DTR QuestionnaireResponses, and the stored prior authorization records with their document requests. The payer is not called.
+Requires `clinical:read` and `priorauth:read`. `view` is `needs-action` (default), `awaiting-payer`, `open` or `completed`; anything else returns 400. It reads clinic data only: ServiceRequests with their coverage check, the saved DTR QuestionnaireResponses, and the stored prior authorization records with their document requests. The payer is not called.
 
 | View | Orders |
 |---|---|

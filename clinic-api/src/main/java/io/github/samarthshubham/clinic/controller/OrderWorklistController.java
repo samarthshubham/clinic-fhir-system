@@ -20,7 +20,7 @@ public class OrderWorklistController {
   }
 
   @GetMapping("/worklist")
-  @PreAuthorize("hasAuthority('clinical:read')")
+  @PreAuthorize("hasAuthority('clinical:read') and hasAuthority('priorauth:read')")
   public OrderWorklistResponse worklist(
       @RequestParam(defaultValue = "needs-action")
           @Pattern(
