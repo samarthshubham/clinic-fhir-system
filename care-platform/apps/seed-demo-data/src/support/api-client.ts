@@ -315,10 +315,11 @@ class ApiClient {
     url: string,
     body: object,
     retryColdProfile = false,
+    headers: Record<string, string> = {},
   ): Promise<void> {
     const response = await this.fetchWithRetry(url, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/fhir+json' },
+      headers: { 'Content-Type': 'application/fhir+json', ...headers },
       body: JSON.stringify(body),
     });
     if (!response.ok) {
@@ -1080,12 +1081,51 @@ class ApiClient {
     return this.post<CreatedResource>(`${SPRING_API}/api/appointments`, body);
   }
 
+  async removeAppointments(
+    patientId: string,
+    description: string,
+  ): Promise<void> {
+    const response = await this.fetchWithRetry(
+      `${SPRING_API}/api/appointments?patientId=${encodeURIComponent(patientId)}`,
+      { headers: { Authorization: `Bearer ${this.accessToken}` } },
+    );
+    if (!response.ok)
+      throw new Error(`GET /api/appointments failed [${response.status}]`);
+    const page = (await response.json()) as {
+      items: { id: string; description: string | null }[];
+    };
+    for (const { id } of page.items.filter(
+      (appointment) => appointment.description === description,
+    )) {
+      await this.deleteFhirById('Appointment', id);
+    }
+  }
+
+  changeAppointmentStatus(id: string, status: string): Promise<unknown> {
+    return this.post(`${SPRING_API}/api/appointments/${id}/status`, { status });
+  }
+
   createServiceRequest(
     body: CreateServiceRequestBody,
   ): Promise<CreatedResource> {
     return this.post<CreatedResource>(
       `${SPRING_API}/api/service-requests`,
       body,
+    );
+  }
+
+  saveDocumentation(
+    orderId: string,
+    answers: { linkId: string; values: { valueBoolean: boolean }[] }[],
+  ): Promise<void> {
+    return this.put(
+      `${SPRING_API}/api/service-requests/${orderId}/documentation`,
+      { answers },
+      false,
+      {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.accessToken}`,
+      },
     );
   }
 

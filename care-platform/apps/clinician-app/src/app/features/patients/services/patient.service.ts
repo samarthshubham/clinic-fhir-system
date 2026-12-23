@@ -11,9 +11,11 @@ import {
 export class PatientService {
   private readonly http = inject(HttpClient);
 
-  getPatients(): Observable<PatientListItem[]> {
+  getPatients(name?: string): Observable<PatientListItem[]> {
     return this.http
-      .get<PageResponse<PatientResponse>>('/api/patients')
+      .get<PageResponse<PatientResponse>>('/api/patients', {
+        params: name ? { name } : {},
+      })
       .pipe(map((page) => page.items.map((p) => this.mapPatient(p))));
   }
 

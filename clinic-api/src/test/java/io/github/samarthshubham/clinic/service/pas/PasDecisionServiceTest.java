@@ -21,18 +21,23 @@ import io.github.samarthshubham.clinic.service.Notifier;
 import io.github.samarthshubham.clinic.support.FhirClientStub;
 import io.github.samarthshubham.clinic.support.GoldenFhir;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Claim;
 import org.hl7.fhir.r4.model.ClaimResponse;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Flag;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Task;
@@ -256,6 +261,44 @@ class PasDecisionServiceTest {
         .isEqualTo(Status.DOCUMENTS_REQUESTED);
     assertThat(service.listByPatient("gerald-horton").getFirst().status())
         .isEqualTo(Status.DOCUMENTS_REQUESTED);
+  }
+
+  @Test
+  void listsAuthorizationsByOrderWithoutAskingThePayer() {
+    fhir.givenSearchResult(Bundle.class, searchPage(trackPended()));
+
+    var authorization = service.authorizationsByOrder().get("0001");
+
+    assertThat(authorization.patientId()).isEqualTo("gerald-horton");
+    assertThat(authorization.response().status()).isEqualTo(Status.PENDED);
+    assertThat(authorization.documentRequestAlertId()).isNull();
+    assertThat(authorization.documentsRequestedOn()).isNull();
+    assertThat(fhir.searchCount(Task.class)).isEqualTo(1);
+    verifyNoInteractions(client);
+  }
+
+  @Test
+  void marksOrdersWithARequestedDocumentAndItsInboxAlert() {
+    Bundle stored = trackPended();
+    String key =
+        ((ClaimResponse) stored.getEntry().get(1).getResource()).getPreAuthRef() + "-documents";
+    fhir.givenSearchResult(Bundle.class, searchPage(stored));
+    Task task = new Task().setStatus(Task.TaskStatus.REQUESTED);
+    task.addIdentifier().setSystem(CdexTaskService.REQUEST_SYSTEM).setValue(key);
+    fhir.givenSearchResult(Task.class, FhirClientStub.bundleOf(task));
+    Flag flag = new Flag();
+    flag.setId("flag-1");
+    flag.addIdentifier()
+        .setValue(UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString());
+    flag.getPeriod().setStart(Date.from(SUBMITTED));
+    fhir.givenSearchResult(Flag.class, FhirClientStub.bundleOf(flag));
+
+    var authorization = service.authorizationsByOrder().get("0001");
+
+    assertThat(authorization.response().status()).isEqualTo(Status.DOCUMENTS_REQUESTED);
+    assertThat(authorization.response().decisionDueAt()).isNotNull();
+    assertThat(authorization.documentRequestAlertId()).isEqualTo("flag-1");
+    assertThat(authorization.documentsRequestedOn()).isEqualTo(LocalDate.of(2026, 8, 20));
   }
 
   @Test

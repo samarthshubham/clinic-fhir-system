@@ -8,22 +8,33 @@ import io.github.samarthshubham.clinic.dto.ClinicianAlert;
 import io.github.samarthshubham.clinic.dto.PriorAuthResponse;
 import io.github.samarthshubham.clinic.dto.PriorAuthResponse.Status;
 import io.github.samarthshubham.clinic.exception.PasSubmissionUnavailableException;
+import io.github.samarthshubham.clinic.mapper.FlagMapper;
+import io.github.samarthshubham.clinic.service.FhirPages;
 import io.github.samarthshubham.clinic.service.Notifier;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.ClaimResponse;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Flag;
+import org.hl7.fhir.r4.model.IdType;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
@@ -207,17 +218,102 @@ public class PasDecisionService {
               .returnBundle(Bundle.class)
               .execute();
       if (tasks != null && tasks.hasEntry()) {
-        return new PriorAuthResponse(
-            response.orderId(),
-            Status.DOCUMENTS_REQUESTED,
-            null,
-            null,
-            null,
-            response.decisionDueAt(),
-            response.payerName());
+        return documentsRequested(response);
       }
     }
     return response;
+  }
+
+  public record OrderAuthorization(
+      String patientId,
+      PriorAuthResponse response,
+      LocalDate documentsRequestedOn,
+      String documentRequestAlertId) {}
+
+  public Map<String, OrderAuthorization> authorizationsByOrder() {
+    Set<String> requested = requestedDocumentKeys();
+    Map<String, Flag> requestAlerts = documentRequestAlerts();
+    Map<String, OrderAuthorization> results = new HashMap<>();
+    for (Bundle page = allRecords(); ; page = fhirClient.loadPage().next(page).execute()) {
+      for (var entry : page.getEntry()) {
+        if (entry.getResource() instanceof Bundle bundle) {
+          tracked(bundle)
+              .ifPresent(
+                  record -> {
+                    var authorization = authorization(record, requested, requestAlerts);
+                    results.put(authorization.response().orderId(), authorization);
+                  });
+        }
+      }
+      if (page.getLink(Bundle.LINK_NEXT) == null) {
+        return results;
+      }
+    }
+  }
+
+  private static OrderAuthorization authorization(
+      AuthorizationRecord record, Set<String> requested, Map<String, Flag> requestAlerts) {
+    var response = record.response();
+    String patientId = new IdType(record.patientReference()).getIdPart();
+    String key = record.decision().getPreAuthRef() + "-documents";
+    if (response.status() != Status.PENDED
+        || !record.decision().hasPreAuthRef()
+        || !requested.contains(key)) {
+      return new OrderAuthorization(patientId, response, null, null);
+    }
+    Flag alert = requestAlerts.get(recordKey(key));
+    LocalDate requestedOn =
+        alert == null || !alert.getPeriod().hasStart()
+            ? null
+            : LocalDate.ofInstant(alert.getPeriod().getStart().toInstant(), ZoneId.systemDefault());
+    return new OrderAuthorization(
+        patientId,
+        documentsRequested(response),
+        requestedOn,
+        alert == null ? null : alert.getIdElement().getIdPart());
+  }
+
+  private Set<String> requestedDocumentKeys() {
+    Bundle first =
+        fhirClient
+            .search()
+            .forResource(Task.class)
+            .where(Task.IDENTIFIER.hasSystemWithAnyCode(CdexTaskService.REQUEST_SYSTEM))
+            .and(Task.STATUS.exactly().code("requested"))
+            .returnBundle(Bundle.class)
+            .execute();
+    return FhirPages.resources(fhirClient, first, Task.class).stream()
+        .flatMap(task -> task.getIdentifier().stream())
+        .filter(id -> CdexTaskService.REQUEST_SYSTEM.equals(id.getSystem()))
+        .map(Identifier::getValue)
+        .collect(Collectors.toSet());
+  }
+
+  private Map<String, Flag> documentRequestAlerts() {
+    Bundle first =
+        fhirClient
+            .search()
+            .forResource(Flag.class)
+            .where(
+                new TokenClientParam("identifier")
+                    .hasSystemWithAnyCode(FlagMapper.DOCUMENT_REQUEST_ALERT_IDENTIFIER_SYSTEM))
+            .returnBundle(Bundle.class)
+            .execute();
+    return FhirPages.resources(fhirClient, first, Flag.class).stream()
+        .collect(
+            Collectors.toMap(
+                flag -> flag.getIdentifierFirstRep().getValue(), Function.identity(), (a, b) -> a));
+  }
+
+  private static PriorAuthResponse documentsRequested(PriorAuthResponse response) {
+    return new PriorAuthResponse(
+        response.orderId(),
+        Status.DOCUMENTS_REQUESTED,
+        null,
+        null,
+        null,
+        response.decisionDueAt(),
+        response.payerName());
   }
 
   List<PriorAuthResponse> listByPatient(String patientId) {

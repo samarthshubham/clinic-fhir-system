@@ -1,4 +1,4 @@
-import { When } from '@cucumber/cucumber';
+import { DataTable, When } from '@cucumber/cucumber';
 import {
   CreateCarePlanBody,
   CreateConditionBody,
@@ -137,9 +137,10 @@ When(
 );
 
 When(
-  'a service request is placed with CPT code {string} display {string} category {string} priority {string} by {string} authored {int} days ago',
+  'a service request is placed with {word} code {string} display {string} category {string} priority {string} by {string} authored {int} days ago',
   async function (
     this: SeedWorld,
+    codeSystem: string,
     code: string,
     display: string,
     category: string,
@@ -153,7 +154,7 @@ When(
       encounterId: this.currentEncounterId ?? undefined,
       practitionerId,
       display,
-      codeSystem: 'http://www.ama-assn.org/go/cpt',
+      codeSystem: orderCodeSystem(codeSystem),
       code,
       category,
       status: 'active',
@@ -161,7 +162,37 @@ When(
       authoredOn: daysAgo(days),
     });
     this.currentServiceRequestId = result.id;
-    this.log(`Created service request: ${result.id} (${display}, CPT ${code})`);
+    this.log(
+      `Created service request: ${result.id} (${display}, ${codeSystem} ${code})`,
+    );
+  },
+);
+
+const ORDER_CODE_SYSTEMS: Record<string, string> = {
+  CPT: 'http://www.ama-assn.org/go/cpt',
+  HCPCS: 'http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets',
+  LOINC: 'http://loinc.org',
+};
+
+function orderCodeSystem(name: string): string {
+  const system = ORDER_CODE_SYSTEMS[name];
+  if (!system) throw new Error(`Unknown order code system ${name}`);
+  return system;
+}
+
+When(
+  'the documentation of the last service request is saved with yes to:',
+  { timeout: 90_000 },
+  async function (this: SeedWorld, table: DataTable) {
+    if (!this.currentServiceRequestId)
+      throw new Error('No currentServiceRequestId');
+    await apiClient.saveDocumentation(
+      this.currentServiceRequestId,
+      table.raw().map(([linkId]) => ({
+        linkId,
+        values: [{ valueBoolean: true }],
+      })),
+    );
   },
 );
 

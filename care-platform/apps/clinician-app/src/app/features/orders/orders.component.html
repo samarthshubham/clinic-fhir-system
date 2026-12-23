@@ -1,0 +1,201 @@
+<section class="orders" aria-labelledby="orders-title">
+  <header class="orders__header">
+    <h1 id="orders-title" class="orders__title">Orders</h1>
+    @if (counts(); as total) {
+      <span class="orders__summary cp-font-mono"
+        >{{ total.open }} open · {{ total.needsAction }}
+        {{ total.needsAction === 1 ? 'needs' : 'need' }} action</span
+      >
+    }
+    <mat-button-toggle-group
+      class="orders__views"
+      aria-label="Order view"
+      hideSingleSelectionIndicator
+      [value]="view()"
+      (change)="setView($event.value)"
+    >
+      @for (option of views; track option.value) {
+        <mat-button-toggle [value]="option.value">
+          {{ option.label }}
+          @if (option.count && counts(); as total) {
+            {{ total[option.count] }}
+          }
+        </mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </header>
+
+  <div class="orders__card">
+    @if (isLoading()) {
+      <p class="orders__state" role="status">Loading orders…</p>
+    } @else if (hasError()) {
+      <div class="orders__state" role="alert">
+        <p>Could not load orders.</p>
+        <button mat-stroked-button type="button" (click)="retry()">
+          Try again
+        </button>
+      </div>
+    } @else if (rows().length === 0) {
+      <p class="orders__state">No orders in this view.</p>
+    } @else {
+      <table mat-table [dataSource]="rows()" aria-label="Orders">
+        <ng-container matColumnDef="order">
+          <th mat-header-cell *matHeaderCellDef>Order</th>
+          <td mat-cell *matCellDef="let row">
+            <span class="orders__name">{{ row.name }}</span>
+            @if (row.code) {
+              <span class="orders__sub cp-font-mono">{{ row.code }}</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="patient">
+          <th mat-header-cell *matHeaderCellDef>Patient</th>
+          <td mat-cell *matCellDef="let row">
+            @if (row.item.patientId) {
+              <a
+                class="orders__patient"
+                [routerLink]="['/patients', row.item.patientId]"
+                >{{ row.patient }}</a
+              >
+            } @else {
+              {{ row.patient }}
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="ordered">
+          <th mat-header-cell *matHeaderCellDef>Ordered</th>
+          <td mat-cell *matCellDef="let row" class="cp-font-mono">
+            {{
+              row.item.authoredOn
+                ? (row.item.authoredOn | date: 'MMM d, y')
+                : '—'
+            }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="priority">
+          <th mat-header-cell *matHeaderCellDef>Priority</th>
+          <td mat-cell *matCellDef="let row">
+            <span
+              class="cp-status-badge orders__chip"
+              [class]="'orders__chip--' + row.priority.tone"
+              >{{ row.priority.label }}</span
+            >
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="coverage">
+          <th mat-header-cell *matHeaderCellDef>Coverage</th>
+          <td mat-cell *matCellDef="let row">
+            <span
+              class="cp-status-badge orders__chip"
+              [class]="'cp-status-badge--' + row.coverage.tone"
+              >{{ row.coverage.label }}</span
+            >
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="documentation">
+          <th mat-header-cell *matHeaderCellDef>Documentation</th>
+          <td mat-cell *matCellDef="let row">
+            <span
+              class="cp-status-badge orders__chip"
+              [class]="
+                row.documentation.tone === 'mute'
+                  ? 'orders__chip--mute'
+                  : 'cp-status-badge--' + row.documentation.tone
+              "
+              >{{ row.documentation.label }}</span
+            >
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="priorAuth">
+          <th mat-header-cell *matHeaderCellDef>Prior authorization</th>
+          <td mat-cell *matCellDef="let row">
+            <span
+              class="cp-status-badge orders__chip"
+              [class]="
+                row.priorAuth.tone === 'mute'
+                  ? 'orders__chip--mute'
+                  : 'cp-status-badge--' + row.priorAuth.tone
+              "
+              >{{ row.priorAuth.label }}</span
+            >
+            @let auth = row.item.priorAuth;
+            @if (auth.documentsRequestedOn) {
+              <span class="orders__sub"
+                >Payer asked
+                {{ auth.documentsRequestedOn | date: 'MMM d' }}</span
+              >
+            } @else if (auth.decisionDueAt) {
+              <span class="orders__sub"
+                >{{ auth.overdue ? 'Decision was due' : 'Due' }}
+                <time [attr.datetime]="auth.decisionDueAt">{{
+                  auth.decisionDueAt | date: 'MMM d, h:mm a'
+                }}</time></span
+              >
+            } @else if (auth.authorizationNumber) {
+              <span class="orders__sub cp-font-mono">{{
+                auth.authorizationNumber
+              }}</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="next">
+          <th mat-header-cell *matHeaderCellDef aria-label="Next step"></th>
+          <td mat-cell *matCellDef="let row" class="orders__next">
+            @switch (row.item.nextStep) {
+              @case ('CONTINUE_DOCUMENTATION') {
+                <button
+                  mat-flat-button
+                  type="button"
+                  (click)="continueDocumentation(row.item)"
+                >
+                  Continue documentation
+                </button>
+              }
+              @case ('SUBMIT_PRIOR_AUTH') {
+                <button
+                  mat-flat-button
+                  type="button"
+                  (click)="submitPriorAuth(row.item)"
+                >
+                  Submit prior authorization
+                </button>
+              }
+              @default {
+                @if (
+                  row.item.nextStep === 'ATTACH_DOCUMENTS' &&
+                  row.item.priorAuth.documentRequestAlertId
+                ) {
+                  <button
+                    mat-flat-button
+                    type="button"
+                    (click)="
+                      attachDocuments(row.item.priorAuth.documentRequestAlertId)
+                    "
+                  >
+                    Attach documents
+                  </button>
+                } @else if (row.item.patientId) {
+                  <a
+                    mat-stroked-button
+                    [routerLink]="['/patients', row.item.patientId]"
+                    >View</a
+                  >
+                }
+              }
+            }
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      </table>
+    }
+  </div>
+</section>

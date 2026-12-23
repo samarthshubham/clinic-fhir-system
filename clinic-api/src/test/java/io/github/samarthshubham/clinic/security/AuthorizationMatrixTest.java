@@ -26,6 +26,7 @@ import io.github.samarthshubham.clinic.service.GoalService;
 import io.github.samarthshubham.clinic.service.HighBpAlertService;
 import io.github.samarthshubham.clinic.service.InsuranceService;
 import io.github.samarthshubham.clinic.service.MedicationService;
+import io.github.samarthshubham.clinic.service.OrderWorklistService;
 import io.github.samarthshubham.clinic.service.PatientService;
 import io.github.samarthshubham.clinic.service.PractitionerService;
 import io.github.samarthshubham.clinic.service.ServiceRequestService;
@@ -90,6 +91,9 @@ class AuthorizationMatrixTest {
               """,
               EVERYONE),
           get("/api/appointments?patientId=p1", EVERYONE_AND_OWNER),
+          get("/api/appointments?from=2024-06-01&to=2024-06-05", EVERYONE),
+          get("/api/appointments?from=2024-06-01&to=2024-06-05&patientId=p1", EVERYONE),
+          post("/api/appointments/a1/status", "{\"status\":\"arrived\"}", EVERYONE),
           post(
               "/api/appointments",
               """
@@ -138,6 +142,8 @@ class AuthorizationMatrixTest {
           get("/api/directory?patientId=p1", CLINICAL_STAFF),
           get("/api/formulary?patientId=p1&drugName=metformin", CLINICAL_STAFF),
           get("/api/prior-auths?patientId=p1", CLINICAL_STAFF),
+          get("/api/orders/worklist", CLINICAL_STAFF),
+          get("/api/orders/worklist?view=completed", CLINICAL_STAFF),
           get("/api/prior-auths/sr1/documents", CLINICAL_STAFF),
           get("/api/alerts/a1/documents", CLINICAL_STAFF),
           post(
@@ -205,6 +211,7 @@ class AuthorizationMatrixTest {
   @MockitoBean private TimelineService timelineService;
   @MockitoBean private DashboardService dashboardService;
   @MockitoBean private AppointmentService appointmentService;
+  @MockitoBean private OrderWorklistService orderWorklistService;
   @MockitoBean private PractitionerService practitionerService;
   @MockitoBean private EncounterService encounterService;
   @MockitoBean private VitalsService vitalsService;

@@ -29,21 +29,15 @@
       >
       <a
         class="cp-topbar__nav-item"
-        role="button"
-        tabindex="0"
-        (click)="placeholder('Schedule')"
-        (keydown.enter)="placeholder('Schedule')"
-        (keydown.space)="placeholder('Schedule'); $event.preventDefault()"
+        routerLink="/schedule"
+        routerLinkActive="cp-topbar__nav-item--active"
         >Schedule</a
       >
       @if (canSeeClinical()) {
         <a
           class="cp-topbar__nav-item"
-          role="button"
-          tabindex="0"
-          (click)="placeholder('Orders')"
-          (keydown.enter)="placeholder('Orders')"
-          (keydown.space)="placeholder('Orders'); $event.preventDefault()"
+          routerLink="/orders"
+          routerLinkActive="cp-topbar__nav-item--active"
           >Orders</a
         >
         <a

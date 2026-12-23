@@ -83,44 +83,20 @@ describe('CpTopbarComponent', () => {
     expect(button.textContent?.trim()).toBe('light_mode');
   });
 
-  it('should show a placeholder toast for unbuilt sections', async () => {
+  it('should link to the schedule', async () => {
     const fixture = TestBed.createComponent(CpTopbarComponent);
-    const show = vi.spyOn(TestBed.inject(ToastService), 'show');
     await fixture.whenStable();
-    const items: HTMLElement[] = Array.from(
-      fixture.nativeElement.querySelectorAll(
-        '.cp-topbar__nav-item:not([href])',
-      ),
-    );
 
-    items.forEach((i) => i.click());
-
-    expect(show.mock.calls.map((c) => c[0])).toEqual([
-      'Schedule is a placeholder in this prototype',
-      'Orders is a placeholder in this prototype',
-    ]);
+    const link = fixture.nativeElement.querySelector('a[href="/schedule"]');
+    expect(link.textContent.trim()).toBe('Schedule');
   });
 
-  it('should open unbuilt sections from the keyboard', async () => {
+  it('should link to the orders worklist', async () => {
     const fixture = TestBed.createComponent(CpTopbarComponent);
-    const show = vi.spyOn(TestBed.inject(ToastService), 'show');
     await fixture.whenStable();
-    const [schedule, orders]: HTMLElement[] = Array.from(
-      fixture.nativeElement.querySelectorAll(
-        '.cp-topbar__nav-item:not([href])',
-      ),
-    );
-    const space = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
 
-    schedule.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    orders.dispatchEvent(space);
-
-    expect(show.mock.calls.map((c) => c[0])).toEqual([
-      'Schedule is a placeholder in this prototype',
-      'Orders is a placeholder in this prototype',
-    ]);
-    expect(space.defaultPrevented).toBe(true);
-    expect(schedule.getAttribute('tabindex')).toBe('0');
+    const link = fixture.nativeElement.querySelector('a[href="/orders"]');
+    expect(link.textContent.trim()).toBe('Orders');
   });
 
   it('should show the signed-in user and sign out', async () => {
@@ -160,7 +136,11 @@ describe('CpTopbarComponent', () => {
       el.querySelectorAll('.cp-topbar__nav-item:not([href])'),
     ).map((item) => item.textContent?.trim());
 
-    expect(sections).toEqual(['Schedule']);
+    expect(sections).toEqual([]);
+    expect(el.querySelector('a[href="/orders"]')).toBeNull();
+    expect(el.querySelector('a[href="/schedule"]')?.textContent?.trim()).toBe(
+      'Schedule',
+    );
     expect(el.querySelector('.cp-topbar__user-role')?.textContent).toBe(
       'Front desk',
     );
