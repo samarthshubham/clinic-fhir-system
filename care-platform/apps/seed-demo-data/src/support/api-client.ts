@@ -499,8 +499,13 @@ class ApiClient {
         `POST ${url} failed [${response.status}]: ${text.slice(0, 300)}`,
       );
     }
-    const created = (await response.json()) as CreatedResource;
-    return { id: created.id };
+    // A create that matches an existing resource answers with its Location and no body.
+    const location = response.headers.get('Location');
+    const id = location?.split(`/${resource.resourceType}/`)[1]?.split('/')[0];
+    if (!id) {
+      throw new Error(`POST ${url} returned no Location [${response.status}]`);
+    }
+    return { id };
   }
 
   async putPayerResource(resource: FhirResource): Promise<void> {

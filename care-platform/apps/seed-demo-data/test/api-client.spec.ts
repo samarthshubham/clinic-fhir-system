@@ -16,6 +16,13 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function storedResponse(reference: string, status = 201): Response {
+  return new Response(status === 201 ? '{}' : null, {
+    status,
+    headers: { Location: `${PAYER_HAPI}/${reference}/_history/1` },
+  });
+}
+
 function textResponse(text: string, status: number): Response {
   return new Response(text, { status });
 }
@@ -399,8 +406,10 @@ describe('payer HAPI conditional creates', () => {
       identifier: [identifier],
     };
     fetchMock
-      .mockResolvedValueOnce(jsonResponse({ id: 'proof-claim' }, 201))
-      .mockResolvedValueOnce(jsonResponse({ id: 'proof-claim' }));
+      .mockResolvedValueOnce(storedResponse('ExplanationOfBenefit/proof-claim'))
+      .mockResolvedValueOnce(
+        storedResponse('ExplanationOfBenefit/proof-claim', 200),
+      );
 
     await expect(
       apiClient.ensurePayerResource(eob, identifier),
@@ -441,7 +450,7 @@ describe('payer HAPI conditional creates', () => {
   }
 
   it('creates the payer organization unless its identifier exists', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'org1', extra: 1 }));
+    fetchMock.mockResolvedValueOnce(storedResponse('Organization/org1'));
 
     await expect(
       apiClient.ensurePayerOrganization({
@@ -469,8 +478,32 @@ describe('payer HAPI conditional creates', () => {
     });
   });
 
+  it('reuses a payer resource the server matches without returning its body', async () => {
+    fetchMock.mockResolvedValueOnce(storedResponse('Organization/org1', 200));
+
+    await expect(
+      apiClient.ensurePayerOrganization({
+        organizationId: 'PHP01',
+        name: 'Praxis Health Plan',
+      }),
+    ).resolves.toEqual({ id: 'org1' });
+  });
+
+  it('fails when a payer create response names no resource', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 200 }));
+
+    await expect(
+      apiClient.ensurePayerOrganization({
+        organizationId: 'PHP01',
+        name: 'Praxis Health Plan',
+      }),
+    ).rejects.toThrow(
+      `POST ${PAYER_HAPI}/Organization returned no Location [200]`,
+    );
+  });
+
   it('creates a partner payer under its own identifier system', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'org2' }));
+    fetchMock.mockResolvedValueOnce(storedResponse('Organization/org2'));
 
     await apiClient.ensurePayerOrganization({
       organizationId: 'NWM01',
@@ -498,7 +531,7 @@ describe('payer HAPI conditional creates', () => {
   });
 
   it('creates an insurance plan owned and administered by the payer', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'ip1' }));
+    fetchMock.mockResolvedValueOnce(storedResponse('InsurancePlan/ip1'));
 
     await apiClient.ensureInsurancePlan({
       planId: 'praxis-gold-ppo',
@@ -625,7 +658,7 @@ describe('payer HAPI conditional creates', () => {
   });
 
   it('creates the member coverage with the shared member id and the plan class', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'c1' }));
+    fetchMock.mockResolvedValueOnce(storedResponse('Coverage/c1'));
 
     await apiClient.ensureMemberCoverage({
       memberPatientId: 'm1',
@@ -666,7 +699,7 @@ describe('payer HAPI conditional creates', () => {
   });
 
   it('leaves the period open when the coverage has not ended', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'c2' }));
+    fetchMock.mockResolvedValueOnce(storedResponse('Coverage/c2'));
 
     await apiClient.ensureMemberCoverage({
       memberPatientId: 'm1',
