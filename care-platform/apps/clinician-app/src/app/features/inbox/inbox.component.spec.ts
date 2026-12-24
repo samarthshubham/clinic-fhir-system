@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, filter, of, Subject, throwError } from 'rxjs';
+import { AuthService } from '@care-platform/auth';
 import { AlertPage, AlertResponse } from '@core/alert.models';
 import { AlertService } from '@core/alert.service';
+import { MessageService } from '@core/message.service';
 import { PatientService } from '@features/patients/services/patient.service';
 import { CpAttachmentDialogComponent } from './attachment-dialog.component';
 import { InboxComponent } from './inbox.component';
@@ -32,6 +34,7 @@ describe('InboxComponent', () => {
   let alerts: BehaviorSubject<AlertPage | null | undefined>;
   let acknowledge: ReturnType<typeof vi.fn>;
   let refresh: ReturnType<typeof vi.fn>;
+  let unread: BehaviorSubject<number>;
   let openDialog: ReturnType<typeof vi.fn>;
   let closed: Subject<boolean | undefined>;
   let getPatient: ReturnType<typeof vi.fn>;
@@ -40,6 +43,7 @@ describe('InboxComponent', () => {
     alerts = new BehaviorSubject<AlertPage | null | undefined>(undefined);
     acknowledge = vi.fn(() => of(alert('a1', 'p1')));
     refresh = vi.fn();
+    unread = new BehaviorSubject(0);
     closed = new Subject();
     openDialog = vi.fn(() => ({ afterClosed: () => closed }));
     getPatient = vi.fn((id: string) =>
@@ -60,7 +64,12 @@ describe('InboxComponent', () => {
           },
         },
         { provide: MatDialog, useValue: { open: openDialog } },
+        {
+          provide: MessageService,
+          useValue: { threads$: of([]), unreadCount$: unread },
+        },
         { provide: PatientService, useValue: { getPatient } },
+        { provide: AuthService, useValue: { user: () => null } },
       ],
     }).compileComponents();
   });
@@ -238,5 +247,34 @@ describe('InboxComponent', () => {
     button.click();
 
     expect(acknowledge).toHaveBeenCalledTimes(2);
+  });
+
+  it('should show the alerts tab first and the unread count on Messages', async () => {
+    unread.next(2);
+    alerts.next({ items: [alert('a1', 'p1')], total: 1 });
+
+    const fixture = await render();
+
+    const tabs = Array.from(
+      fixture.nativeElement.querySelectorAll('a[role="tab"]'),
+    ) as HTMLAnchorElement[];
+    expect(tabs.map((tab) => tab.textContent!.trim())).toEqual([
+      'Alerts 1',
+      'Messages 2',
+    ]);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(fixture.nativeElement.querySelector('cp-inbox-messages')).toBeNull();
+  });
+
+  it('should show the conversations on the Messages tab', async () => {
+    const fixture = await render();
+
+    await TestBed.inject(Router).navigateByUrl('/?tab=messages');
+    await fixture.whenStable();
+
+    expect(
+      fixture.nativeElement.querySelector('cp-inbox-messages'),
+    ).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.inbox__list')).toBeNull();
   });
 });

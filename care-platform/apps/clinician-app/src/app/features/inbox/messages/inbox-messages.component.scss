@@ -1,0 +1,125 @@
+// Inbox messages — layout only. Colors via --px-* tokens.
+@use '@angular/cdk' as cdk;
+
+@include cdk.a11y-visually-hidden;
+
+:host {
+  display: block;
+  flex: 1;
+  min-height: 0;
+}
+
+.messages {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  height: 100%;
+}
+
+.messages__list,
+.messages__detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--px-surface);
+  border: 1px solid var(--px-border);
+  border-radius: var(--px-radius);
+  overflow: hidden;
+}
+
+.messages__search {
+  padding: 12px;
+  border-bottom: 1px solid var(--px-border);
+}
+
+.messages__state {
+  margin: 0;
+  padding: 16px;
+  color: var(--px-text-muted);
+}
+
+.messages__threads {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.messages__thread {
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--px-divider);
+  color: var(--px-text);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--px-row-hover);
+  }
+
+  &[aria-current='true'] {
+    background: var(--px-accent-soft);
+  }
+}
+
+.messages__avatar {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--px-surface-3);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.messages__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.messages__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.messages__time,
+.messages__preview {
+  color: var(--px-text-muted);
+  font-size: 12px;
+}
+
+.messages__time {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.messages__preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.messages__thread--unread {
+  .messages__patient,
+  .messages__topic {
+    font-weight: 700;
+    color: var(--px-text-strong);
+  }
+}
+
+@media (max-width: 900px) {
+  .messages {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    height: auto;
+  }
+}

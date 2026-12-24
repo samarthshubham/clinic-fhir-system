@@ -4,6 +4,8 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { AuthService, AuthUser, Role } from '@care-platform/auth';
 import { AlertPage, AlertResponse } from '@core/alert.models';
 import { AlertService } from '@core/alert.service';
+import { MessageService } from '@core/message.service';
+import { MessageThreadSummary } from '@core/message.models';
 import { DashboardService } from '@features/dashboard/dashboard.service';
 import { OrderActions } from '@features/orders/order-actions.service';
 import { WorklistItem } from '@features/orders/orders.model';
@@ -76,6 +78,9 @@ describe('TodayComponent', () => {
     acknowledge: ReturnType<typeof vi.fn>;
   };
   let patients: { getPatient: ReturnType<typeof vi.fn> };
+  let messages: {
+    threads$: BehaviorSubject<MessageThreadSummary[] | null>;
+  };
   let dashboard: {
     getSnapshot: ReturnType<typeof vi.fn>;
     getTimeline: ReturnType<typeof vi.fn>;
@@ -111,6 +116,7 @@ describe('TodayComponent', () => {
         { provide: ScheduleService, useValue: schedule },
         { provide: OrdersService, useValue: orders },
         { provide: AlertService, useValue: alerts },
+        { provide: MessageService, useValue: messages },
         { provide: PatientService, useValue: patients },
         { provide: DashboardService, useValue: dashboard },
         { provide: OrderActions, useValue: actions },
@@ -157,6 +163,9 @@ describe('TodayComponent', () => {
         total: 1,
       }),
       acknowledge: vi.fn(() => of(highBp)),
+    };
+    messages = {
+      threads$: new BehaviorSubject<MessageThreadSummary[] | null>([]),
     };
     patients = {
       getPatient: vi.fn((id: string) =>
@@ -411,6 +420,54 @@ describe('TodayComponent', () => {
     expect(el.querySelectorAll('.today__visit')).toHaveLength(5);
   });
 
+  it('should show the latest unread conversations and their count', async () => {
+    const thread = (id: string, unreadCount: number, name: string) =>
+      ({
+        id,
+        patientName: name,
+        topic: `Topic ${id}`,
+        lastMessageAt: '2026-12-23T00:10:00',
+        lastMessagePreview: `Preview ${id}`,
+        unreadCount,
+      }) as MessageThreadSummary;
+    messages.threads$.next([
+      thread('t1', 2, 'Priya Nair'),
+      thread('t2', 0, 'Tony Stark'),
+      thread('t3', 1, 'Gerald Horton'),
+    ]);
+
+    const el = await render();
+    const messageCard = card(el, 'today-messages');
+
+    expect(text(el.querySelector('.today__summary'))).toBe(
+      '4 visits · 2 items need you · 3 unread messages',
+    );
+    expect(
+      Array.from(messageCard.querySelectorAll('.today__message')).map(text),
+    ).toEqual([
+      'Priya Nair12:10 AMTopic t1Preview t1',
+      'Gerald Horton12:10 AMTopic t3Preview t3',
+    ]);
+    expect(
+      messageCard.querySelector('.today__link')?.getAttribute('href'),
+    ).toBe('/inbox?tab=messages');
+    expect(
+      messageCard.querySelector('.today__message-link')?.getAttribute('href'),
+    ).toBe('/inbox?tab=messages&thread=t1');
+  });
+
+  it('should say when there are no unread messages or they fail to load', async () => {
+    const el = await render();
+    expect(text(card(el, 'today-messages'))).toContain('No unread messages.');
+
+    messages.threads$.next(null);
+    await fixture.whenStable();
+
+    expect(text(card(el, 'today-messages'))).toContain(
+      'Could not load messages.',
+    );
+  });
+
   it('should give the front desk the schedule and nothing clinical', async () => {
     const el = await render(['FRONT_DESK']);
 
@@ -421,5 +478,6 @@ describe('TodayComponent', () => {
     expect(patients.getPatient).not.toHaveBeenCalled();
     expect(dashboard.getSnapshot).not.toHaveBeenCalled();
     expect(dashboard.getTimeline).not.toHaveBeenCalled();
+    expect(el.textContent).not.toContain('Messages');
   });
 });
