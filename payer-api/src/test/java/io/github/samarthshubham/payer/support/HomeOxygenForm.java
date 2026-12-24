@@ -82,8 +82,12 @@ public final class HomeOxygenForm {
             .filter(i -> section.equals(i.getLinkId()))
             .findFirst()
             .orElseGet(() -> response.addItem().setLinkId(section));
-    item.getItem().removeIf(i -> question.equals(i.getLinkId()));
-    QuestionnaireResponseItemComponent answered = item.addItem().setLinkId(question);
+    QuestionnaireResponseItemComponent answered =
+        item.getItem().stream()
+            .filter(i -> question.equals(i.getLinkId()))
+            .findFirst()
+            .orElseGet(() -> item.addItem().setLinkId(question));
+    answered.getAnswer().clear();
     for (Type value : values) {
       answered.addAnswer().setValue(value);
     }

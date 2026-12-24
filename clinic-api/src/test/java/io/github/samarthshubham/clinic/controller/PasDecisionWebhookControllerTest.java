@@ -31,7 +31,7 @@ class PasDecisionWebhookControllerTest {
     assertThat(mvc.post().uri(PATH).header(PasDecisionService.SECRET_HEADER, "shared-test-secret"))
         .hasStatus(HttpStatus.NO_CONTENT);
 
-    verify(decisions).refreshPending();
+    verify(decisions).requestRefresh();
   }
 
   @Test

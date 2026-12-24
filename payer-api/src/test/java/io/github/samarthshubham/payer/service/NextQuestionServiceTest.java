@@ -27,6 +27,7 @@ import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.Questionnaire.QuestionnaireItemComponent;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
+import org.hl7.fhir.r4.model.QuestionnaireResponse.QuestionnaireResponseItemComponent;
 import org.hl7.fhir.r4.model.QuestionnaireResponse.QuestionnaireResponseStatus;
 import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.BeforeEach;
@@ -96,6 +97,24 @@ class NextQuestionServiceTest {
     assertThat(completed.getStatus()).isEqualTo(QuestionnaireResponseStatus.COMPLETED);
     assertThat(sections(completed)).isEqualTo(sections(response));
     assertThat(completed.getItem()).hasSameSizeAs(response.getItem());
+  }
+
+  @Test
+  void formIsCompletedWithoutReviewerNotes() {
+    QuestionnaireResponse response = service.nextQuestion(withRestingSaturation(85));
+    response = service.nextQuestion(answerPrescription(response, 5));
+
+    QuestionnaireResponse completed = service.nextQuestion(answerHighFlowTest(response));
+
+    assertThat(completed.getStatus()).isEqualTo(QuestionnaireResponseStatus.COMPLETED);
+    assertThat(form(completed).getItem())
+        .filteredOn(QuestionnaireItemComponent::getRequired)
+        .extracting(QuestionnaireItemComponent::getLinkId)
+        .isSubsetOf(
+            completed.getItem().stream()
+                .map(QuestionnaireResponseItemComponent::getLinkId)
+                .toList());
+    assertMatchesGolden(completed, "dtr/next-question-completed-output.json");
   }
 
   @Test

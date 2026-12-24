@@ -22,6 +22,8 @@ public enum Permission implements GrantedAuthority {
   COVERAGE_WRITE("coverage:write"),
   PRIOR_AUTH_READ("priorauth:read"),
   PRIOR_AUTH_WRITE("priorauth:write"),
+  MESSAGE_READ("message:read"),
+  MESSAGE_WRITE("message:write"),
   PROVIDER_IMPORT_WRITE("provider-import:write");
 
   private final String authority;

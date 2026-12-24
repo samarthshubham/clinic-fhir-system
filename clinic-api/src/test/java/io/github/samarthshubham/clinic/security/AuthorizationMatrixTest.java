@@ -26,6 +26,7 @@ import io.github.samarthshubham.clinic.service.GoalService;
 import io.github.samarthshubham.clinic.service.HighBpAlertService;
 import io.github.samarthshubham.clinic.service.InsuranceService;
 import io.github.samarthshubham.clinic.service.MedicationService;
+import io.github.samarthshubham.clinic.service.MessageService;
 import io.github.samarthshubham.clinic.service.OrderWorklistService;
 import io.github.samarthshubham.clinic.service.PatientService;
 import io.github.samarthshubham.clinic.service.PractitionerService;
@@ -44,6 +45,7 @@ import io.github.samarthshubham.clinic.support.TestAuth;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import javax.crypto.SecretKey;
@@ -204,6 +206,22 @@ class AuthorizationMatrixTest {
               CLINICAL_STAFF),
           get("/api/alerts?status=active", CLINICAL_STAFF),
           post("/api/alerts/f1/acknowledge", null, CLINICAL_STAFF),
+          get("/api/messages/threads", CLINICAL_STAFF_AND_OWNER),
+          get("/api/messages/threads?status=open&patientId=p1", CLINICAL_STAFF_AND_OWNER),
+          get("/api/messages/threads/t1", CLINICAL_STAFF_AND_OWNER),
+          post(
+              "/api/messages/threads",
+              """
+              {"patientId":"p1","topic":"Refill","text":"Please renew my lisinopril."}
+              """,
+              CLINICAL_STAFF_AND_OWNER),
+          post(
+              "/api/messages/threads/t1/replies",
+              "{\"text\":\"Thanks\"}",
+              CLINICAL_STAFF_AND_OWNER),
+          post("/api/messages/threads/t1/read", null, CLINICAL_STAFF_AND_OWNER),
+          post("/api/messages/threads/t1/resolve", null, CLINICAL_STAFF),
+          get("/api/messages/unread-count", CLINICAL_STAFF_AND_OWNER),
           post(PAS_WEBHOOK, null, Set.of()));
 
   @Autowired private MockMvcTester mvc;
@@ -239,6 +257,7 @@ class AuthorizationMatrixTest {
   @MockitoBean private FormularyService formularyService;
   @MockitoBean private DtrService dtrService;
   @MockitoBean private ProviderImportService providerImports;
+  @MockitoBean private MessageService messageService;
 
   static Stream<Arguments> endpoints() {
     return ENDPOINTS.stream().map(endpoint -> Arguments.of(endpoint));
@@ -284,6 +303,7 @@ class AuthorizationMatrixTest {
     when(providerImports.poll(
             org.mockito.ArgumentMatchers.eq(IMPORT_JOB), org.mockito.ArgumentMatchers.anyString()))
         .thenReturn(new ProviderImportResult(5, 0, 0, 0));
+    when(messageService.patientIdOfThread("t1")).thenReturn(Optional.of(TestAuth.OWN_PATIENT_ID));
     var request = mvc.method(endpoint.method()).uri(endpoint.uri());
     if (endpoint.body() != null) {
       request = request.contentType(MediaType.APPLICATION_JSON).content(endpoint.body());

@@ -77,10 +77,17 @@ Tokens carry **roles**; on each request the server expands them into **permissio
 | `coverage:read` | `GET /api/coverages?patientId=` | ✓ | ✓ | ✓ | own |
 | `coverage:write` | `POST /api/coverages` | ✓ | ✓ | ✓ | |
 | `coverage:write` | `PUT /api/coverages/{id}` | ✓ | ✓ | ✓ | |
+| `message:read` | `GET /api/messages/threads`, `GET /api/messages/unread-count` | | ✓ | ✓ | own |
+| `message:read` | `GET /api/messages/threads/{id}`, `POST /api/messages/threads/{id}/read` | | ✓ | ✓ | own thread |
+| `message:write` | `POST /api/messages/threads` | | ✓ | ✓ | own |
+| `message:write` | `POST /api/messages/threads/{id}/replies` | | ✓ | ✓ | own thread |
+| `message:write` | `POST /api/messages/threads/{id}/resolve` | | ✓ | ✓ | |
 
 The front desk records insurance at registration and check-in, and clinicians need it when they order (CRD and prior auth later), so both get `coverage:read` and `coverage:write`.
 
 **own**: a `PATIENT` has no permissions of its own. These endpoints add `or @patientAccess.isSelf(#id)`, which is true only when the token's `patient_id` claim matches the patient in the request. Tony can read his own snapshot, but gets `403` for Priya's and for the patient list
+
+**own thread**: these endpoints add `or @patientAccess.ownsThread(#id)`. It is true when the conversation's `subject` is the token's patient. For any other conversation, including one that doesn't exist, a patient gets `404`, not `403`, so a patient can't tell whether another patient's conversation exists. Messages are for the clinical team, so `FRONT_DESK` has no `message:*` permission.
 
 Request-body validation (`@Valid`) runs before the permission check, so an invalid body returns `400` even for a role that would get `403`.
 
@@ -686,6 +693,68 @@ Requires `priorauth:write` (ADMIN, CLINICIAN). Returns eligible finalized diagno
 ### POST /api/alerts/{id}/documents
 
 Requires `priorauth:write` (ADMIN, CLINICIAN). Pass one to ten selections in `documents`, each with `kind` and `id`. The clinic sends the selected content to the payer. Returns `204` after the payer confirms receipt and the clinic closes the request. A missing request or record yields `404`, an unavailable request yields `409`, and an ineligible selection yields `422`.
+
+---
+
+## Message APIs
+
+Secure in-app messages between a patient and the clinic care team. Each message is a FHIR `Communication` in the clinic HAPI (see [03-fhir-mapping.md](./03-fhir-mapping.md#message--fhir-communication)). Messages stay in the app: nothing is sent by SMS or email, so no PHI leaves the system. A conversation's `id` is the id of its first message.
+
+For a patient, the sender and the subject always come from the access token (`patient_id`); a `patientId` in the body is ignored. For staff, the sender is the token's `practitioner_id` and `patientId` names the patient. A staff token without `practitioner_id` can read but gets `403` when posting. A patient's messages are addressed to the clinic `Organization` named by `clinic.default-org-id`; when it doesn't exist in HAPI, a patient's post returns `503` and clinic-api logs the missing id.
+
+Text is plain: 1 to 2000 characters after trimming, with no control characters except line breaks and tabs. The topic is a single line of 1 to 120 characters after trimming. Otherwise `400`.
+
+### GET /api/messages/threads?status=&patientId=
+`message:read`, or a patient. Lists conversations, newest message first, as `PageResponse<MessageThreadSummary>`. `status` is optional (`open` or `resolved`). Staff see every conversation and may filter by `patientId`. A patient sees only their own; a `patientId` other than their own → `404`.
+
+```json
+{
+  "items": [
+    {
+      "id": "812",
+      "patientId": "seed-tony-stark",
+      "patientName": "Tony Stark",
+      "topic": "Home cuff reads higher in the mornings",
+      "status": "open",
+      "lastMessageAt": "2026-12-01T09:10:00Z",
+      "lastMessagePreview": "Please log your readings twice a day for a week.",
+      "lastSenderType": "practitioner",
+      "unreadCount": 1
+    }
+  ],
+  "total": 1
+}
+```
+
+`unreadCount` counts the other side's messages without `received`: practitioner messages for a patient, patient messages for staff. The preview is the last message cut to 120 characters.
+
+### GET /api/messages/threads/{id}
+`message:read`, or the patient the conversation is about. Returns `MessageThreadResponse`, the summary fields plus `messages[]` oldest first:
+
+```json
+{ "id": "812", "...": "...", "messages": [
+  { "id": "812", "senderType": "patient", "senderName": "Tony Stark",
+    "text": "My home cuff reads about 150 over 95 most mornings since the dose change.",
+    "sentAt": "2026-12-01T08:30:00Z", "readAt": "2026-12-01T09:05:00Z" }
+] }
+```
+
+Opening a conversation sets `received` on the reader's unread messages, the ones the other side sent. `received` is set once and never moved, so `readAt` is the first time the other side opened it. An unknown id, the id of a reply, or another patient's conversation → `404`.
+
+### POST /api/messages/threads
+`message:write`, or a patient. Body `NewThreadRequest`: `{ "patientId": "seed-tony-stark", "topic": "…", "text": "…" }`. `patientId` is required for staff (`400` without it) and ignored for a patient. An unknown patient → `404`. Returns `201` with the new `MessageThreadResponse`, status `open`.
+
+### POST /api/messages/threads/{id}/replies
+`message:write`, or the patient the conversation is about. Body `ReplyRequest`: `{ "text": "…" }`. Returns `201` with the new `MessageResponse`. A patient reply on a `resolved` conversation sets it back to `open`.
+
+### POST /api/messages/threads/{id}/read
+`message:read`, or the patient the conversation is about. Marks the reader's unread messages as received, like opening it, and returns the `MessageThreadResponse`.
+
+### POST /api/messages/threads/{id}/resolve
+`message:write` only; a patient gets `403`. Sets the conversation's status to `resolved` and returns the `MessageThreadResponse`. Resolving a resolved conversation changes nothing.
+
+### GET /api/messages/unread-count
+`message:read`, or a patient. `{ "unreadCount": 3 }`: the other side's unread messages across the reader's conversations (all conversations for staff).
 
 ---
 

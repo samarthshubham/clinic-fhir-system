@@ -85,6 +85,10 @@ Given('the e2e login patients exist', () => {
   createLoginChart('other', 'e2e-patient-2', 'Evan');
 });
 
+Given('the clinic organization exists', () => {
+  cy.task('ensureClinicOrganization');
+});
+
 Given('the e2e patient account has a chart', () => {
   createLoginChart('patient', 'e2e-patient-1', 'Eve');
 });

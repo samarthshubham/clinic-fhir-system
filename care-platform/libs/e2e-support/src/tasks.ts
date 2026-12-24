@@ -269,6 +269,10 @@ export const e2eTasks = {
     });
     return { id: patient.id };
   },
+  async ensureClinicOrganization(): Promise<null> {
+    await apiClient.upsertOrganization(SEED_CLINIC.id, SEED_CLINIC);
+    return null;
+  },
   async createTestInsuranceBenefits(memberId: string): Promise<null> {
     await apiClient.upsertOrganization(SEED_CLINIC.id, SEED_CLINIC);
     await seedPayerCodeSystems(['icd-10-cm', 'hcpcs-pdex', 'x12-306']);

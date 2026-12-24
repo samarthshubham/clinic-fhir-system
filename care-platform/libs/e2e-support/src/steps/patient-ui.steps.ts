@@ -99,6 +99,45 @@ Then(
   },
 );
 
+When('the patient opens the vitals page', () => {
+  inPatientApp({}, ({ appUrl }) => {
+    cy.visit(`${appUrl}/vitals`);
+    cy.contains('.pa-header-title', 'Your vitals').should('be.visible');
+  });
+});
+
+When(
+  'the patient opens the vitals page on a screen {int} pixels wide',
+  (width: number) => {
+    cy.viewport(width, 844);
+    inPatientApp({}, ({ appUrl }) => {
+      cy.visit(`${appUrl}/vitals`);
+    });
+  },
+);
+
+Then('every vitals chart shows its last date label inside the chart', () => {
+  inPatientApp({}, () => {
+    cy.get('.pa-chart-svg', { timeout: 15_000 })
+      .should('have.length', 4)
+      .each(($chart) => {
+        const chart = $chart[0].getBoundingClientRect();
+        const labels = $chart[0].querySelectorAll('text');
+        const last = labels[labels.length - 1];
+        const label = last.getBoundingClientRect();
+        const name = `${$chart.attr('aria-label')}: ${last.textContent?.trim()}`;
+        expect(label.right, name).to.be.at.most(chart.right + 0.5);
+      });
+  });
+});
+
+Then('the patient is still on the vitals page', () => {
+  inPatientApp({}, () => {
+    cy.location('pathname').should('eq', '/vitals');
+    cy.location('hash').should('eq', '');
+  });
+});
+
 Then('the patient app greets {string}', (firstName: string) => {
   inPatientApp({ firstName }, (expected) => {
     cy.contains('.pa-page-title', expected.firstName, {

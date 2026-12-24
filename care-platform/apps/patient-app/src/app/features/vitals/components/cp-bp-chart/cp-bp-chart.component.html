@@ -59,7 +59,7 @@
         [attr.y]="H_ - 8"
         font-size="9"
         fill="var(--px-text-subtle)"
-        text-anchor="middle"
+        [attr.text-anchor]="$last ? 'end' : 'middle'"
         font-family="JetBrains Mono, monospace"
       >
         {{ xl.label }}

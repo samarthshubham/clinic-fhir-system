@@ -233,6 +233,58 @@ describe('TodayComponent', () => {
     );
   });
 
+  it.each([
+    {
+      name: 'an arrived visit, even after a booked one still to come',
+      day: [
+        visit('a', '09:00', 'booked', 'Gerald Horton'),
+        visit('b', '15:00', 'booked', 'Marcus Webb'),
+        visit('c', '16:00', 'arrived', 'Priya Nair'),
+      ],
+      expected: '16:00',
+    },
+    {
+      name: 'the first booked visit that starts now or later',
+      day: [
+        visit('a', '09:00', 'booked', 'Gerald Horton'),
+        visit('b', '14:00', 'booked', 'Priya Nair'),
+        visit('c', '15:00', 'booked', 'Marcus Webb'),
+      ],
+      expected: '14:00',
+    },
+    {
+      name: 'the last overdue booked visit when none is still to come',
+      day: [
+        visit('a', '09:00', 'booked', 'Gerald Horton'),
+        visit('b', '13:00', 'booked', 'Priya Nair'),
+        visit('c', '15:00', 'cancelled', 'Marcus Webb'),
+      ],
+      expected: '13:00',
+    },
+    {
+      name: 'nothing when no visit is booked or arrived',
+      day: [
+        visit('a', '09:00', 'fulfilled', 'Gerald Horton'),
+        visit('b', '13:00', 'noshow', 'Priya Nair'),
+        visit('c', '15:00', 'cancelled', 'Marcus Webb'),
+      ],
+      expected: null,
+    },
+  ])('should put next on $name', async ({ day, expected }) => {
+    vi.setSystemTime(new Date('2026-12-23T14:00:00'));
+    visits = day;
+
+    const el = await render();
+
+    const marked = Array.from(el.querySelectorAll('.today__visit--next')).map(
+      (row) => text(row.querySelector('.today__time')),
+    );
+    expect(marked).toEqual(expected ? [expected] : []);
+    expect(text(card(el, 'today-next').querySelector('h2'))).toBe(
+      expected ? `Next patient · ${expected}` : 'Next patient',
+    );
+  });
+
   it('should list alerts and orders with their actions', async () => {
     const el = await render();
     const attention = card(el, 'today-attention');

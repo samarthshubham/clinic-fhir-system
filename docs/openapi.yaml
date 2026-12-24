@@ -62,6 +62,8 @@ tags:
     description: Aggregated clinical data (flat JSON, not FHIR)
   - name: Alerts
     description: Clinician alerts driven by FHIR Subscriptions
+  - name: Messages
+    description: Secure in-app messages between patients and the care team (FHIR Communication)
 
 paths:
 
@@ -1717,6 +1719,209 @@ paths:
         '401':
           description: Missing or invalid webhook secret
 
+  # ── Messages ──────────────────────────────────────────────────────────────
+
+  /api/messages/threads:
+    get:
+      tags: [Messages]
+      summary: List conversations, newest message first
+      description: |
+        Requires `message:read` (ADMIN, CLINICIAN), or a patient. Staff see every conversation and may
+        filter by `patientId`. A patient sees only their own; a `patientId` other than their own returns 404.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, resolved]
+        - name: patientId
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9.-]{1,64}$'
+          example: seed-tony-stark
+      responses:
+        '200':
+          description: Page of conversation summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageThreadPage'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Messages]
+      summary: Start a conversation
+      description: |
+        Requires `message:write` (ADMIN, CLINICIAN), or a patient. For a patient the sender and subject come
+        from the access token and `patientId` is ignored; staff must send `patientId`. Text is plain, 1 to 2000
+        characters after trimming; the topic is one line of 1 to 120 characters after trimming.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewThreadRequest'
+      responses:
+        '201':
+          description: The new conversation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageThreadResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: A patient's message has no recipient because the clinic Organization (`clinic.default-org-id`) does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/messages/threads/{id}:
+    get:
+      tags: [Messages]
+      summary: Open a conversation
+      description: |
+        Requires `message:read` (ADMIN, CLINICIAN), or the patient the conversation is about; any other patient
+        gets 404. Sets `received` on the reader's unread messages (the other side's) the first time.
+      parameters:
+        - $ref: '#/components/parameters/ThreadId'
+      responses:
+        '200':
+          description: The conversation with its messages, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageThreadResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/messages/threads/{id}/replies:
+    post:
+      tags: [Messages]
+      summary: Reply in a conversation
+      description: |
+        Requires `message:write` (ADMIN, CLINICIAN), or the patient the conversation is about; any other patient
+        gets 404. A patient reply sets a resolved conversation back to open.
+      parameters:
+        - $ref: '#/components/parameters/ThreadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyRequest'
+      responses:
+        '201':
+          description: The new message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: A patient's message has no recipient because the clinic Organization (`clinic.default-org-id`) does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/messages/threads/{id}/read:
+    post:
+      tags: [Messages]
+      summary: Mark the reader's unread messages as received
+      description: Requires `message:read` (ADMIN, CLINICIAN), or the patient the conversation is about; any other patient gets 404.
+      parameters:
+        - $ref: '#/components/parameters/ThreadId'
+      responses:
+        '200':
+          description: The conversation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageThreadResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/messages/threads/{id}/resolve:
+    post:
+      tags: [Messages]
+      summary: Resolve a conversation
+      description: Requires `message:write` (ADMIN, CLINICIAN). A patient gets 403. Resolving a resolved conversation changes nothing.
+      parameters:
+        - $ref: '#/components/parameters/ThreadId'
+      responses:
+        '200':
+          description: The resolved conversation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageThreadResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/messages/unread-count:
+    get:
+      tags: [Messages]
+      summary: Count the reader's unread messages
+      description: Requires `message:read` (ADMIN, CLINICIAN), or a patient. Staff count patient messages across all conversations; a patient counts care team messages in their own.
+      responses:
+        '200':
+          description: Unread message count
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unreadCount]
+                properties:
+                  unreadCount:
+                    type: integer
+                    example: 3
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 # ── Components ──────────────────────────────────────────────────────────────
 
 components:
@@ -1729,6 +1934,15 @@ components:
       description: Access token from `POST /api/auth/login` (HS256, 15 minutes)
 
   parameters:
+    ThreadId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9.-]{1,64}$'
+      description: Conversation ID (the id of its first message)
+      example: "812"
     ResourceId:
       name: id
       in: path
@@ -2821,6 +3035,116 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AlertResponse'
+        total:
+          type: integer
+          example: 1
+
+    NewThreadRequest:
+      type: object
+      required: [topic, text]
+      properties:
+        patientId:
+          type: string
+          pattern: '^[A-Za-z0-9.-]{1,64}$'
+          description: Required for staff; ignored for a patient
+          example: seed-tony-stark
+        topic:
+          type: string
+          minLength: 1
+          maxLength: 120
+          example: Home cuff reads higher in the mornings
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          example: My home cuff reads about 150 over 95 most mornings since the dose change.
+
+    ReplyRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          example: Please log your readings twice a day for a week.
+
+    MessageResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "813"
+        senderType:
+          type: string
+          enum: [patient, practitioner]
+        senderName:
+          type: string
+          nullable: true
+          example: Anika Patel
+        text:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the other side first opened the conversation
+
+    MessageThreadSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "812"
+        patientId:
+          type: string
+          example: seed-tony-stark
+        patientName:
+          type: string
+          nullable: true
+          example: Tony Stark
+        topic:
+          type: string
+          nullable: true
+          example: Home cuff reads higher in the mornings
+        status:
+          type: string
+          enum: [open, resolved]
+        lastMessageAt:
+          type: string
+          format: date-time
+        lastMessagePreview:
+          type: string
+          nullable: true
+          description: The last message, cut to 120 characters
+        lastSenderType:
+          type: string
+          enum: [patient, practitioner]
+        unreadCount:
+          type: integer
+          description: The other side's messages the reader hasn't opened
+
+    MessageThreadResponse:
+      allOf:
+        - $ref: '#/components/schemas/MessageThreadSummary'
+        - type: object
+          properties:
+            messages:
+              type: array
+              items:
+                $ref: '#/components/schemas/MessageResponse'
+
+    MessageThreadPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageThreadSummary'
         total:
           type: integer
           example: 1
