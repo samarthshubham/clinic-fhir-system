@@ -257,6 +257,13 @@ When('the patient opens Messages', () => {
   });
 });
 
+When('the patient returns to Messages', () => {
+  cy.viewport('iphone-x');
+  inPatientApp({}, ({ appUrl }) => {
+    cy.visit(`${appUrl}/messages`);
+  });
+});
+
 Then(
   'the patient sees the unread conversation {string} and a dot on the Messages tab',
   (topic: string) => {
@@ -309,6 +316,12 @@ When('the patient replies {string}', (text: string) => {
     cy.get('textarea[aria-label="Write a message"]').type(reply.text);
     cy.get('button[aria-label="Send"]').click();
     cy.get('textarea[aria-label="Write a message"]').should('have.value', '');
+  });
+});
+
+When('the patient starts a new message', () => {
+  inPatientApp({}, () => {
+    cy.get('button[aria-label="New message"]').click();
   });
 });
 

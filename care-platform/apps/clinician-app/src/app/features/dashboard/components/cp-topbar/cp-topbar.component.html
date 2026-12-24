@@ -50,16 +50,12 @@
           class="cp-topbar__nav-item"
           routerLink="/inbox"
           routerLinkActive="cp-topbar__nav-item--active"
-          [attr.aria-label]="
-            activeAlertCount()
-              ? 'Inbox, ' + activeAlertCount() + ' active alerts'
-              : 'Inbox'
-          "
+          [attr.aria-label]="inboxLabel()"
         >
           Inbox
-          @if (activeAlertCount()) {
+          @if (inboxCount()) {
             <span class="cp-topbar__nav-badge" aria-hidden="true">{{
-              activeAlertCount()
+              inboxCount()
             }}</span>
           }
         </a>

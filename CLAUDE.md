@@ -723,7 +723,7 @@ color: #334155;
 - Will be replaced by `$cp-space-*` tokens when `libs/design-system` is created
 
 ### Status
-- **clinician-app**: login, Today (landing page; front desk sees the day's visits only), schedule, orders worklist, patient roster, 3-panel patient dashboard (snapshot, timeline, care panel with trend charts), alerts Inbox.
+- **clinician-app**: login, Today (landing page; front desk sees the day's visits only), schedule, orders worklist, patient roster, 3-panel patient dashboard (snapshot, timeline, care panel with trend charts), Inbox with alerts and patient messages (unread count on the nav badge and a Today card).
 - **patient-app**: login, home, vitals with charts and recording, care team messages (unread dot on the tab), profile.
 - **payer-app**: login (`reviewer` / `payeradmin`, dev only), top bar shell, prior authorization review queue, member search and detail (coverage, plan, prior auth history); Directory searches published Plan-Net providers, and Metrics shows prior authorization outcomes and median decision time.
 - **libs/design-system, libs/ui, libs/shared**: Defined in `docs/08-design-system.md` but not yet created; each app keeps its own `styles.scss` tokens.

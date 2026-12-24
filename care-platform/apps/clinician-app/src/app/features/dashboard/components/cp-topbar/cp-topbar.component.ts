@@ -10,6 +10,7 @@ import { ThemeService } from '@core/theme.service';
 import { ToastService } from '@core/toast.service';
 import { AuthService, Role } from '@care-platform/auth';
 import { AlertService } from '@core/alert.service';
+import { MessageService } from '@core/message.service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 
@@ -37,6 +38,25 @@ export class CpTopbarComponent {
     this.alerts.activeAlerts$.pipe(map((page) => page?.total ?? 0)),
     { initialValue: 0 },
   );
+  private readonly unreadCount = toSignal(inject(MessageService).unreadCount$, {
+    initialValue: 0,
+  });
+  protected readonly inboxCount = computed(
+    () => this.activeAlertCount() + this.unreadCount(),
+  );
+  protected readonly inboxLabel = computed(() => {
+    const alerts = this.activeAlertCount();
+    const unread = this.unreadCount();
+    return [
+      'Inbox',
+      alerts ? `${alerts} active alerts` : null,
+      unread
+        ? `${unread} unread ${unread === 1 ? 'message' : 'messages'}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
+  });
 
   constructor() {
     this.alerts.newAlertCount$

@@ -1,0 +1,98 @@
+@let current = view();
+@if (current.kind === 'loading') {
+  <p class="thread__state" role="status">Loading conversation…</p>
+} @else if (current.kind === 'error') {
+  <p class="thread__state" role="alert">
+    This conversation couldn't be loaded.
+  </p>
+} @else if (current.kind === 'ready') {
+  @let thread = current.thread;
+  <header class="thread__header">
+    <div class="thread__titles">
+      <h2 class="thread__topic">{{ thread.topic }}</h2>
+      <div class="thread__patient">
+        <a [routerLink]="['/patients', thread.patientId]">{{
+          thread.patientName ?? 'Unknown patient'
+        }}</a>
+        @if (patient()?.mrn; as mrn) {
+          · <span class="cp-font-mono">{{ mrn }}</span>
+        }
+      </div>
+    </div>
+    <a mat-stroked-button [routerLink]="['/patients', thread.patientId]"
+      >Open chart</a
+    >
+    @if (thread.status === 'resolved') {
+      <span class="cp-status-badge--success cp-status-badge">Resolved</span>
+    } @else {
+      <button
+        mat-button
+        type="button"
+        [disabled]="resolving()"
+        (click)="resolve()"
+      >
+        Mark resolved
+      </button>
+    }
+  </header>
+  @if (resolveFailed()) {
+    <p class="thread__error" role="alert">
+      Could not mark this conversation resolved. Try again.
+    </p>
+  }
+
+  <div class="thread__messages" aria-live="polite">
+    <ol class="thread__list">
+      @for (item of thread.messages; track item.id) {
+        <li
+          class="thread__item"
+          [class.thread__item--team]="item.senderType === 'practitioner'"
+        >
+          <p class="thread__text">{{ item.text }}</p>
+          <div class="thread__meta cp-font-mono">
+            {{
+              item.senderName ??
+                (item.senderType === 'patient'
+                  ? (thread.patientName ?? 'Patient')
+                  : 'Care team')
+            }}
+            · {{ item.sentAt | date: 'MMM d, h:mm a' }}
+            @if (item.senderType === 'practitioner' && item.readAt) {
+              · Read
+            }
+          </div>
+        </li>
+      }
+    </ol>
+    <div #end></div>
+  </div>
+
+  <form class="thread__composer" (submit)="$event.preventDefault(); send()">
+    @if (sendFailed()) {
+      <p class="thread__error" role="alert">
+        Your reply wasn't sent. Try again.
+      </p>
+    }
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{
+        patient()?.firstName ? 'Reply to ' + patient()?.firstName : 'Reply'
+      }}</mat-label>
+      <textarea
+        matInput
+        cdkTextareaAutosize
+        cdkAutosizeMinRows="3"
+        cdkAutosizeMaxRows="6"
+        maxlength="2000"
+        placeholder="Write a reply"
+        [formControl]="message"
+      ></textarea>
+      <mat-error>Write a reply first</mat-error>
+    </mat-form-field>
+    <div class="thread__actions">
+      <p class="thread__note">
+        Patients see replies in the Vitalist app. Not for urgent issues.
+      </p>
+      <button mat-flat-button type="submit" [disabled]="sending()">Send</button>
+    </div>
+  </form>
+}

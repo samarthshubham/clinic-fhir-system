@@ -7,6 +7,7 @@ export interface PatientResponse {
   phone: string | null;
   email: string | null;
   active: boolean | null;
+  mrn?: string | null;
   lastEncounterDate?: string | null;
 }
 

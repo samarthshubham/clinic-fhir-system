@@ -13,6 +13,10 @@
           {{ needs.items.length === 1 ? 'item needs' : 'items need' }} you
         }
       }
+      @if (unreadCount()) {
+        · {{ unreadCount() }} unread
+        {{ unreadCount() === 1 ? 'message' : 'messages' }}
+      }
     </p>
   </header>
 
@@ -151,83 +155,127 @@
         }
       </section>
 
-      <section class="today__card" aria-labelledby="today-next">
-        @if (next(); as patient) {
-          <div class="today__card-head">
-            <h2 id="today-next" class="today__card-title">
-              Next patient · {{ patient.visit.start | date: 'HH:mm' }}
-            </h2>
-            <a
-              class="today__link"
-              [routerLink]="['/patients', patient.visit.patientId]"
-              >Open dashboard</a
-            >
-          </div>
-          <div class="today__patient">
-            <span class="today__avatar" aria-hidden="true">{{
-              initials(patient.visit.patientName)
-            }}</span>
-            <span class="today__who">
-              <span class="today__name">{{
-                patient.visit.patientName ?? 'Unknown patient'
+      <div class="today__side">
+        <section class="today__card" aria-labelledby="today-next">
+          @if (next(); as patient) {
+            <div class="today__card-head">
+              <h2 id="today-next" class="today__card-title">
+                Next patient · {{ patient.visit.start | date: 'HH:mm' }}
+              </h2>
+              <a
+                class="today__link"
+                [routerLink]="['/patients', patient.visit.patientId]"
+                >Open dashboard</a
+              >
+            </div>
+            <div class="today__patient">
+              <span class="today__avatar" aria-hidden="true">{{
+                initials(patient.visit.patientName)
               }}</span>
-              @if (patient.details?.about) {
-                <span class="today__sub">{{ patient.details?.about }}</span>
+              <span class="today__who">
+                <span class="today__name">{{
+                  patient.visit.patientName ?? 'Unknown patient'
+                }}</span>
+                @if (patient.details?.about) {
+                  <span class="today__sub">{{ patient.details?.about }}</span>
+                }
+              </span>
+            </div>
+            @if (patient.details; as details) {
+              <dl class="today__since">
+                <dt>Latest blood pressure</dt>
+                <dd>
+                  @if (details.bloodPressure; as bp) {
+                    <span class="cp-font-mono">{{ bp.reading }} mmHg</span>
+                    · {{ bp.date | date: 'd MMM' }}
+                  } @else {
+                    None recorded
+                  }
+                </dd>
+                <dt>Last visit note</dt>
+                <dd>
+                  @if (details.lastNote; as note) {
+                    {{ note.text }}
+                    <span class="today__sub">{{
+                      note.date | date: 'd MMM y'
+                    }}</span>
+                  } @else {
+                    No earlier visit note
+                  }
+                </dd>
+                @if (details.pending.length) {
+                  <dt>Prior authorization</dt>
+                  @for (auth of details.pending; track $index) {
+                    <dd>
+                      {{ auth.orderName }}: {{ auth.status }}
+                      @if (auth.decisionDueAt) {
+                        <span class="today__sub"
+                          >{{ auth.overdue ? 'Decision was due' : 'Due' }}
+                          {{ auth.decisionDueAt | date: 'd MMM, h:mm a' }}</span
+                        >
+                      }
+                    </dd>
+                  }
+                }
+              </dl>
+              @if (details.failed) {
+                <p class="today__state" role="alert">
+                  Some details could not be loaded.
+                </p>
               }
-            </span>
-          </div>
-          @if (patient.details; as details) {
-            <dl class="today__since">
-              <dt>Latest blood pressure</dt>
-              <dd>
-                @if (details.bloodPressure; as bp) {
-                  <span class="cp-font-mono">{{ bp.reading }} mmHg</span>
-                  · {{ bp.date | date: 'd MMM' }}
-                } @else {
-                  None recorded
-                }
-              </dd>
-              <dt>Last visit note</dt>
-              <dd>
-                @if (details.lastNote; as note) {
-                  {{ note.text }}
-                  <span class="today__sub">{{
-                    note.date | date: 'd MMM y'
-                  }}</span>
-                } @else {
-                  No earlier visit note
-                }
-              </dd>
-              @if (details.pending.length) {
-                <dt>Prior authorization</dt>
-                @for (auth of details.pending; track $index) {
-                  <dd>
-                    {{ auth.orderName }}: {{ auth.status }}
-                    @if (auth.decisionDueAt) {
-                      <span class="today__sub"
-                        >{{ auth.overdue ? 'Decision was due' : 'Due' }}
-                        {{ auth.decisionDueAt | date: 'd MMM, h:mm a' }}</span
-                      >
-                    }
-                  </dd>
-                }
-              }
-            </dl>
-            @if (details.failed) {
-              <p class="today__state" role="alert">
-                Some details could not be loaded.
-              </p>
+            } @else {
+              <p class="today__state" role="status">Loading…</p>
             }
           } @else {
-            <p class="today__state" role="status">Loading…</p>
+            <div class="today__card-head">
+              <h2 id="today-next" class="today__card-title">Next patient</h2>
+            </div>
+            <p class="today__state">No upcoming visit today.</p>
           }
-        } @else {
+        </section>
+
+        <section class="today__card" aria-labelledby="today-messages">
           <div class="today__card-head">
-            <h2 id="today-next" class="today__card-title">Next patient</h2>
+            <h2 id="today-messages" class="today__card-title">Messages</h2>
+            <a
+              class="today__link"
+              routerLink="/inbox"
+              [queryParams]="{ tab: 'messages' }"
+              >Inbox</a
+            >
           </div>
-          <p class="today__state">No upcoming visit today.</p>
-        }
-      </section>
+          @if (messagesFailed()) {
+            <p class="today__state" role="alert">Could not load messages.</p>
+          } @else if (!unreadThreads()) {
+            <p class="today__state" role="status">Loading…</p>
+          } @else if (unreadThreads()!.length === 0) {
+            <p class="today__state">No unread messages.</p>
+          } @else {
+            <ul class="today__items">
+              @for (thread of unreadThreads()!.slice(0, 3); track thread.id) {
+                <li class="today__message">
+                  <a
+                    class="today__message-link"
+                    routerLink="/inbox"
+                    [queryParams]="{ tab: 'messages', thread: thread.id }"
+                  >
+                    <span class="today__name">{{
+                      thread.patientName ?? 'Unknown patient'
+                    }}</span>
+                    <span class="today__sub cp-font-mono">{{
+                      listTime(thread.lastMessageAt)
+                    }}</span>
+                  </a>
+                  <span class="today__sub">{{ thread.topic }}</span>
+                  <span class="today__sub today__preview">{{
+                    thread.lastMessagePreview
+                  }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      </div>
     }
   </div>
 </section>

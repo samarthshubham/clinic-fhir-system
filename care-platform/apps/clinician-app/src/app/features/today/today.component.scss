@@ -55,6 +55,13 @@
   min-width: 0;
 }
 
+.today__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 .today__card-head {
   display: flex;
   justify-content: space-between;
@@ -150,6 +157,24 @@
   button {
     flex-shrink: 0;
   }
+}
+
+.today__message {
+  padding: 8px 0;
+  border-top: 1px solid var(--px-divider);
+}
+
+.today__message-link {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.today__preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .today__chip {
