@@ -64,7 +64,9 @@ class PlanNetDirectoryInteropTest {
     return Stream.of(
             "practitioner",
             "practitioner-role-aisha",
+            "organization-group",
             "organization-clinic",
+            "location-campus",
             "location-clinic",
             "healthcare-service",
             "insurance-plan",

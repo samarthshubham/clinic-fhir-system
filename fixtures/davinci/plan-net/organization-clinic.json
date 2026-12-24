@@ -18,6 +18,9 @@
     }
   ],
   "name": "Praxis Clinic",
+  "partOf": {
+    "reference": "Organization/praxis-health-group"
+  },
   "address": [
     {
       "use": "work",

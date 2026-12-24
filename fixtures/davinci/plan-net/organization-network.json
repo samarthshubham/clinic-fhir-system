@@ -27,7 +27,7 @@
   ],
   "name": "Praxis Standard Network",
   "partOf": {
-    "reference": "Organization/praxis-health-plan"
+    "reference": "Organization/praxis-health-group"
   },
   "identifier": [
     {

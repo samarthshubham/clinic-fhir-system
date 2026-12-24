@@ -75,7 +75,7 @@ The [Inferno runbook](../infra/inferno/README.md) identifies which official suit
 | PDex | The official payer suite runs the HRex member match as the `northwind-mutual` partner. The runner sets the consent period around the run date, and the golden fixture's consent runs to 2036. It also leaves `relationship` and `period` out of the `CoverageToLink` it sends: the suite tests HRex 1.0.0, which does not mark them must-support, while HRex 1.2.0 requires `relationship`, so the fixture keeps both. Two member-match checks still fail because of the kit, see [PDex 2.0.0 kit against 2.2.0](#pdex-200-kit-against-220). Bulk `Group/$multi-member-match` is not on the roadmap. | [#207](https://github.com/samarthshubham/clinic-fhir-system/issues/207), [#249](https://github.com/samarthshubham/clinic-fhir-system/issues/249) |
 | PDex | Kit problem: `pdex_member_match_response_profile` validates the `$member-match` answer against HRex 1.0.0. The answer follows HRex 1.2.0, and no answer can satisfy both and still return the `MemberId`. | [#249](https://github.com/samarthshubham/clinic-fhir-system/issues/249) |
 | PDex | Kit problem: `pdex_member_match_identifier_to_id` searches `Patient?identifier=` with the partner's system token and gets 403. The guides do not require that search, and the payer keeps partner tokens away from Patient reads and searches. | [#249](https://github.com/samarthshubham/clinic-fhir-system/issues/249) |
-| Plan-Net | The InsurancePlan owned-by and administered-by name chains, the OrganizationAffiliation organization and network chains and the Location reverse chain through InsurancePlan coverage-area return the seeded directory, and Organization validation passes. The remaining kit failures come from how the 1.1.0 kit picks its chain values, from relationships the seeded directory does not hold and from 1.1.0 rules that 1.2.0 changed, see [Plan-Net 1.1.0 kit against 1.2.0](#plan-net-110-kit-against-120). | [#186](https://github.com/samarthshubham/clinic-fhir-system/issues/186) |
+| Plan-Net | The InsurancePlan owned-by and administered-by name chains, the OrganizationAffiliation organization and network chains and the Location reverse chain through InsurancePlan coverage-area return the seeded directory, and Organization validation passes. The remaining kit failures come from how the 1.1.0 kit picks its chain values and from 1.1.0 rules that 1.2.0 changed, see [Plan-Net 1.1.0 kit against 1.2.0](#plan-net-110-kit-against-120). | [#186](https://github.com/samarthshubham/clinic-fhir-system/issues/186), [#286](https://github.com/samarthshubham/clinic-fhir-system/issues/286) |
 | Formulary | `CapabilityStatement.instantiates` now declares the server canonical, so the capability group passes. The remaining differences between the 2.0.1 kit and the 2.1.0 profiles are in [Formulary 2.0.1 kit against 2.1.0](#formulary-201-kit-against-210). | [#185](https://github.com/samarthshubham/clinic-fhir-system/issues/185) |
 
 The released PDex, Plan-Net and Drug Formulary suites test earlier versions than the project's declared versions. Keep the native validator on PDex 2.2.0, Plan-Net 1.2.0 and Drug Formulary 2.1.0. The kits reach the payer through a local HTTPS proxy with a throwaway CA, so the CRD, DTR, PDex, Plan-Net and Drug Formulary TLS tests pass against it and describe the synthetic environment only ([runbook](../infra/inferno/README.md#tls)).
@@ -94,27 +94,26 @@ The kit (0.13.3) tests PDex 2.0.0 with HRex 1.0.0. The payer follows PDex 2.2.0 
 
 ### Plan-Net 1.1.0 kit against 1.2.0
 
-The kit (0.13.4) tests Plan-Net 1.1.0. The payer validates and publishes 1.2.0. The seed adds the relationships and Must Support examples the kit looks for: telecom with available times and an intermediary, accepting-patients and qualification extensions, hours, holidays, identifiers with types, geolocation and a GeoJSON state boundary. The suite now reports 214 passed, 23 failed and 16 skipped (it was 198, 24 and 31):
+The kit (0.13.4) tests Plan-Net 1.1.0. The payer validates and publishes 1.2.0. The seed adds the relationships and Must Support examples the kit looks for: telecom with available times and an intermediary, accepting-patients and qualification extensions, hours, holidays, identifiers with types, geolocation and a GeoJSON state boundary. A parent Organization (Praxis Health Group) with `partOf` from the health plan, the clinic and the network, and a clinic-managed campus Location above the practice location, give the `partof` chains their values. The suite now reports 226 passed, 11 failed and 16 skipped (it was 214, 23 and 16):
 
 | Group | Passed | Not passed |
 |---|---|---|
 | Capability statement | 5 | none |
-| Endpoint | 12 | 1 forward chain |
-| InsurancePlan | 17 | 4 forward chains |
-| OrganizationAffiliation | 36 | 5 forward chains |
-| PractitionerRole | 37 | 3 forward chains; Must Support skip for the qualification sub-extensions |
+| Endpoint | 13 | none |
+| InsurancePlan | 19 | 2 forward chains |
+| OrganizationAffiliation | 38 | 3 forward chains |
+| PractitionerRole | 38 | 2 forward chains; Must Support skip for the qualification sub-extensions |
 | Practitioner | 14 | `qualification.issuer` reference resolution skipped |
-| HealthcareService | 30 | 1 forward chain; 2 skips from the kit's earlier-results rule |
-| Location | 27 | 3 forward chains; 1 skip from the kit's earlier-results rule |
-| Network | 16 | 3 forward chains; 2 `endpoint` search skips; Must Support skip for `telecom` and `endpoint` |
-| Organization | 20 | 3 forward chains; 2 `endpoint` search skips; 5 skips from the kit's earlier-results rule; Must Support skip for `address.text` and `endpoint` |
+| HealthcareService | 31 | 2 skips from the kit's earlier-results rule |
+| Location | 30 | 1 skip from the kit's earlier-results rule |
+| Network | 17 | 2 forward chains; 2 `endpoint` search skips; Must Support skip for `telecom` and `endpoint` |
+| Organization | 21 | 2 forward chains; 2 `endpoint` search skips; 5 skips from the kit's earlier-results rule; Must Support skip for `address.text` and `endpoint` |
 
 Why the rest does not pass:
 
 | Kit behaviour or 1.2.0 change | Effect on the payer |
 |---|---|
-| Each forward-chain test takes its value from the first resource of the target type that any earlier group returned, whatever it references. The Praxis Clinic Organization comes first, so the kit searches `InsurancePlan?owned-by.name=Praxis Clinic` or `PractitionerRole?network.type=prvgrp`. | 11 chains: InsurancePlan `owned-by.name` and `administered-by.name`; OrganizationAffiliation `primary-organization.name`, `primary-organization.type` and `network.name`; PractitionerRole `network.name` and `network.type`; Organization and Network `partof.name` and `partof.type`. Each returns results with a value the directory holds. The seed checks the name chains on InsurancePlan and OrganizationAffiliation (`payer-directory.feature`), and `PlanNetDirectoryInteropTest` covers the forwarding. |
-| Gap in the seeded directory data, not in the kit: the only Organization with `partOf` is the Network (part of the health plan), and the only parent Location, the State of Illinois, has no `type` or `managingOrganization`. | 10 chains return nothing for any value: Endpoint `organization.partof` (its organization is the clinic); InsurancePlan `owned-by.partof` and `administered-by.partof` (the health plan); OrganizationAffiliation `primary-organization.partof` (the health plan) and `participating-organization.partof` (the clinic); PractitionerRole, HealthcareService and Location `organization.partof` (the clinic); Location `partof.type` and `partof.organization` (the State of Illinois). |
+| Each forward-chain test takes its value from the first resource of the target type that any earlier group returned, whatever it references. The Praxis Clinic Organization comes first, so the kit searches `InsurancePlan?owned-by.name=Praxis Clinic` or `PractitionerRole?network.type=prvgrp`. | 9 chains: InsurancePlan `owned-by.name` and `administered-by.name`; OrganizationAffiliation `primary-organization.name`, `primary-organization.type` and `network.name`; PractitionerRole `network.name` and `network.type`; Organization and Network `partof.name`. Each returns results with a value the directory holds. The seed checks the name chains on InsurancePlan and OrganizationAffiliation (`payer-directory.feature`), and `PlanNetDirectoryInteropTest` covers the forwarding. |
 | Reverse-chain and `_revinclude` tests only look at OrganizationAffiliation resources gathered earlier in the same group. | The seeded affiliation carries location, network, service, specialty and both organizations, but the Organization, Location and HealthcareService groups never gather it. |
 | 1.2.0 sets `plannet-Network` `telecom` to 0..0; 1.1.0 lists it as Must Support. | The Network has a contact with a phone number instead, and the payer HAPI rejects a Network telecom. |
 | 1.2.0 slices the qualification sub-extensions directly under `PractitionerRole.extension`; the 1.1.0 kit expects them inside `extension:qualification`. | The seeded role carries the complete qualification extension. |
