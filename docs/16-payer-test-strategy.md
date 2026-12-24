@@ -94,7 +94,7 @@ The kit (0.13.3) tests PDex 2.0.0 with HRex 1.0.0. The payer follows PDex 2.2.0 
 
 ### Plan-Net 1.1.0 kit against 1.2.0
 
-The kit (0.13.4) tests Plan-Net 1.1.0. The payer validates and publishes 1.2.0. The seed adds the relationships and Must Support examples the kit looks for: telecom with available times and an intermediary, accepting-patients and qualification extensions, hours, holidays, identifiers with types, geolocation and a GeoJSON state boundary. A parent Organization (Praxis Health Group) with `partOf` from the health plan, the clinic and the network, and a clinic-managed campus Location above the practice location, give the `partof` chains their values. The suite now reports 226 passed, 11 failed and 16 skipped (it was 214, 23 and 16):
+The kit (0.13.4) tests Plan-Net 1.1.0. The payer validates and publishes 1.2.0. The seed adds the relationships and Must Support examples the kit looks for: telecom with available times and an intermediary, accepting-patients and qualification extensions, hours, holidays, identifiers with types, geolocation and a GeoJSON state boundary. A parent Organization (Praxis Health Group) with `partOf` from the health plan, the clinic and the network, and a clinic-managed campus Location above the practice location, give the `partof` chains their values. The Network is `partOf` the group rather than the health plan because the kit takes one `partof` value from the first Organization with `partOf` and HAPI follows one level, so a Network under the health plan would break `OrganizationAffiliation?network.partof`. The suite now reports 226 passed, 11 failed and 16 skipped (it was 214, 23 and 16):
 
 | Group | Passed | Not passed |
 |---|---|---|
