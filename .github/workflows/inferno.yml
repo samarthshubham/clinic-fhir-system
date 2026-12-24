@@ -43,12 +43,21 @@ jobs:
           WAIT_SECONDS=600 bash infra/payer/smoke.sh
           curl --fail --retry 60 --retry-all-errors --retry-delay 5 http://localhost:8080/fhir/metadata -o /dev/null
 
+      - name: Build development APIs
+        run: |
+          (cd clinic-api && ./mvnw -B -DskipTests package)
+          (cd payer-api && ./mvnw -B -DskipTests package)
+
       - name: Start development APIs
         run: |
-          (cd clinic-api && nohup ./mvnw -B spring-boot:run -Dspring-boot.run.profiles=dev > "$RUNNER_TEMP/clinic-api.log" 2>&1 &)
-          curl --fail --retry 60 --retry-all-errors --retry-delay 5 http://localhost:9090/actuator/health -o /dev/null
-          (cd payer-api && nohup ./mvnw -B spring-boot:run -Dspring-boot.run.profiles=dev > "$RUNNER_TEMP/payer-api.log" 2>&1 &)
-          curl --fail --retry 60 --retry-all-errors --retry-delay 5 http://localhost:9095/actuator/health -o /dev/null
+          start_api() {
+            (cd "$1" && nohup ./mvnw -B spring-boot:run -Dspring-boot.run.profiles=dev > "$RUNNER_TEMP/$1.log" 2>&1 &)
+            curl --fail --retry 60 --retry-all-errors --retry-delay 5 "http://localhost:$2/actuator/health" -o /dev/null && return
+            tail -n 200 "$RUNNER_TEMP/$1.log"
+            return 1
+          }
+          start_api clinic-api 9090
+          start_api payer-api 9095
 
       - name: Seed synthetic clinical and payer data
         working-directory: care-platform
@@ -69,6 +78,20 @@ jobs:
         with:
           name: inferno-reports
           path: ${{ runner.temp }}/inferno-reports
+          retention-days: 14
+
+      - name: Collect FHIR server logs
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml logs --no-color hapi-fhir hapi-fhir-payer > "$RUNNER_TEMP/hapi.log"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: server-logs
+          path: |
+            ${{ runner.temp }}/clinic-api.log
+            ${{ runner.temp }}/payer-api.log
+            ${{ runner.temp }}/hapi.log
           retention-days: 14
 
       - name: Stop conformance containers
