@@ -2,11 +2,13 @@ package io.github.samarthshubham.clinic.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.samarthshubham.clinic.security.JsonSecurityErrorHandler;
+import io.github.samarthshubham.clinic.security.MessageThreadSubjects;
 import io.github.samarthshubham.clinic.security.PatientAccess;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -31,8 +33,8 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
   @Bean
-  PatientAccess patientAccess() {
-    return new PatientAccess();
+  PatientAccess patientAccess(@Lazy MessageThreadSubjects messageThreadSubjects) {
+    return new PatientAccess(messageThreadSubjects);
   }
 
   @Bean

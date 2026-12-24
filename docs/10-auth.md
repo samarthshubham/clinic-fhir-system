@@ -138,6 +138,7 @@ How it works:
   @PreAuthorize("hasAuthority('clinical:read') or @patientAccess.isSelf(#id)")
   ```
   `PatientAccess.isSelf` is true only for a JWT with `ROLE_PATIENT` whose `patient_id` equals the id in the path, query or body.
+- Messages are checked by the conversation, not the path: `@patientAccess.ownsThread(#id)` reads the conversation's first `Communication` and compares its `subject` with the token's `patient_id`. For any other conversation it throws `ResourceNotFoundException`, so a patient gets `404`, exactly as for one that doesn't exist, and can't probe ids. When posting, the sender and subject always come from the token, never the body. `message:read` and `message:write` go to `CLINICIAN` and `ADMIN` only; a patient can't resolve a conversation.
 - `GET /api/patients` (the list) stays staff-only, so a patient can't discover other patients.
 - The Angular guards don't enforce this; the server does. Tony asking for `/api/patients/seed-priya-nair/snapshot` gets `403`.
 
@@ -202,4 +203,5 @@ Prints the payload. It's readable by anyone, which is why it holds no secrets.
 | `JwtConfigTest`, `RolePermissionsTest` | short secrets rejected; roles → authorities; the permission map |
 | `AuthServiceTest`, `AuthControllerTest` | BCrypt login, same error for unknown user and wrong password, refresh, removed accounts |
 | `AuthorizationMatrixTest` | every protected endpoint × (anonymous + 3 roles): 401 / 403 / 2xx |
+| `PatientAccessTest`, `MessageControllerTest` | a patient owns only their own conversations; patient A gets 404 for patient B's conversation and can't post into it |
 | `auth.service.spec.ts`, `auth.interceptor.spec.ts`, `auth.guard.spec.ts`, `login.component.spec.ts` | storage, shared refresh, retry on 401, guards, login form |
