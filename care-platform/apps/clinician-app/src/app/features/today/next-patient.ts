@@ -5,6 +5,7 @@ import {
 import { PRIOR_AUTH_STATUS_LABEL } from '@features/dashboard/prior-auth.service';
 import { WorklistItem } from '@features/orders/orders.model';
 import { PatientResponse } from '@features/patients/models/patient-response.model';
+import { ScheduledAppointment } from '@features/schedule/schedule.model';
 
 export interface PendingAuthorization {
   orderName: string;
@@ -19,6 +20,19 @@ export interface NextPatientDetails {
   lastNote: { text: string; date: string } | null;
   pending: PendingAuthorization[];
   failed: boolean;
+}
+
+export function nextVisit(
+  visits: ScheduledAppointment[],
+  now: Date,
+): ScheduledAppointment | null {
+  const booked = visits.filter((visit) => visit.status === 'booked');
+  return (
+    visits.find((visit) => visit.status === 'arrived') ??
+    booked.find((visit) => visit.start && new Date(visit.start) >= now) ??
+    booked[booked.length - 1] ??
+    null
+  );
 }
 
 export function age(dateOfBirth: string, today: Date): number {
