@@ -4,6 +4,7 @@ import { CpTopbarComponent } from './cp-topbar.component';
 import { ThemeService } from '@core/theme.service';
 import { ToastService } from '@core/toast.service';
 import { AlertService } from '@core/alert.service';
+import { MessageService } from '@core/message.service';
 import { AlertPage } from '@core/alert.models';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { computed, signal } from '@angular/core';
@@ -35,17 +36,23 @@ describe('CpTopbarComponent', () => {
   let auth: ReturnType<typeof fakeAuth>;
   let activeAlerts: BehaviorSubject<AlertPage | null>;
   let newAlertCount: Subject<number>;
+  let unreadCount: BehaviorSubject<number>;
 
   beforeEach(async () => {
     localStorage.clear();
     auth = fakeAuth('CLINICIAN');
     activeAlerts = new BehaviorSubject<AlertPage | null>(null);
     newAlertCount = new Subject<number>();
+    unreadCount = new BehaviorSubject(0);
     await TestBed.configureTestingModule({
       imports: [CpTopbarComponent],
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: auth },
+        {
+          provide: MessageService,
+          useValue: { unreadCount$: unreadCount },
+        },
         {
           provide: AlertService,
           useValue: {
@@ -188,6 +195,28 @@ describe('CpTopbarComponent', () => {
 
     expect(inbox.querySelector('.cp-topbar__nav-badge')).toBeNull();
     expect(inbox.getAttribute('aria-label')).toBe('Inbox');
+  });
+
+  it('should add unread messages to the Inbox badge', async () => {
+    activeAlerts.next({ items: [], total: 2 });
+    unreadCount.next(1);
+    const fixture = TestBed.createComponent(CpTopbarComponent);
+    await fixture.whenStable();
+    const inbox: HTMLAnchorElement =
+      fixture.nativeElement.querySelector('a[href="/inbox"]');
+
+    expect(
+      inbox.querySelector('.cp-topbar__nav-badge')?.textContent?.trim(),
+    ).toBe('3');
+    expect(inbox.getAttribute('aria-label')).toBe(
+      'Inbox, 2 active alerts, 1 unread message',
+    );
+
+    activeAlerts.next({ items: [], total: 0 });
+    unreadCount.next(4);
+    await fixture.whenStable();
+
+    expect(inbox.getAttribute('aria-label')).toBe('Inbox, 4 unread messages');
   });
 
   it('should hide the badge when alerts could not be loaded', async () => {

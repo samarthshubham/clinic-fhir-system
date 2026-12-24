@@ -25,11 +25,13 @@ import {
 } from 'rxjs';
 import { AuthService } from '@care-platform/auth';
 import { AlertService } from '@core/alert.service';
+import { MessageService } from '@core/message.service';
 import { DashboardService } from '@features/dashboard/dashboard.service';
 import { withPatientNames } from '@features/inbox/alert-patients';
 import { OrderActions } from '@features/orders/order-actions.service';
 import { WorklistItem } from '@features/orders/orders.model';
 import { OrdersService } from '@features/orders/orders.service';
+import { listTime } from '@features/inbox/messages/message-time';
 import { PatientService } from '@features/patients/services/patient.service';
 import { toIsoDay } from '@features/schedule/schedule-dates';
 import { ScheduledAppointment } from '@features/schedule/schedule.model';
@@ -39,6 +41,7 @@ import {
   nextPatientDetails,
   nextVisit,
 } from './next-patient';
+import { initials } from '@shared/initials';
 import { AttentionItem, attentionItems } from './today-items';
 
 interface Attention {
@@ -68,6 +71,7 @@ export class TodayComponent {
   private readonly dashboard = inject(DashboardService);
   private readonly actions = inject(OrderActions);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly messages = inject(MessageService);
 
   protected readonly isClinical = this.auth.hasRole('ADMIN', 'CLINICIAN');
   protected readonly now = new Date();
@@ -160,6 +164,20 @@ export class TodayComponent {
     { initialValue: null },
   );
 
+  private readonly threads = toSignal(this.messages.threads$);
+  protected readonly unreadThreads = computed(() =>
+    this.threads()?.filter((thread) => thread.unreadCount > 0),
+  );
+  protected readonly unreadCount = computed(() =>
+    (this.unreadThreads() ?? []).reduce(
+      (total, thread) => total + thread.unreadCount,
+      0,
+    ),
+  );
+  protected readonly messagesFailed = computed(() => this.threads() === null);
+  protected readonly initials = initials;
+  protected readonly listTime = listTime;
+
   constructor() {
     this.acknowledge$
       .pipe(
@@ -185,15 +203,6 @@ export class TodayComponent {
     } else if (item.action === 'submit' && item.order) {
       this.reloadAfter(this.actions.submitPriorAuth(item.order));
     }
-  }
-
-  protected initials(name: string | null): string {
-    return (name ?? '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0].toUpperCase())
-      .join('');
   }
 
   private nextPatient(

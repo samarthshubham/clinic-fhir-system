@@ -223,7 +223,7 @@ Nx serves clinician-app (`:4200`) and patient-app (`:4300`) for the UI scenarios
 | `@api` | clinician-app-e2e | patients, practitioners, encounters, vitals, auto-detected hypertension and hypoxemia, conditions, medications, care plans, goals, service requests, diagnostic reports, appointments, snapshot alerts, dashboard, trends, timeline paging, alerts, login/refresh, 401/403 per role, 503 when HAPI is down |
 | `@api` | patient-app-e2e | a patient reads and records only their own data |
 | `@ui` | both | sign-in, roster, patient chart, role-based navigation, recording vitals in patient-app |
-| `@journey` | clinician-app-e2e | the patient records BP in patient-app and the clinician sees the reading, diagnosis and Inbox alert in clinician-app |
+| `@journey` | clinician-app-e2e | the patient records BP in patient-app and the clinician sees the reading, diagnosis and Inbox alert in clinician-app; the patient and the care team message each other |
 
 Each scenario creates its own test patients (family name `E2E-...`, or the `e2e-patient` / `e2e-patient-2` dev logins) and a spec's data is deleted when all its scenarios pass; after a failure the data is kept for inspection and swept at the start of the next run. The 503 scenario stops and restarts the `clinic-hapi-fhir` container. A dashboard section failing on its own cannot be triggered from outside the API, so that stays covered by the unit tests. The `e2e` GitHub workflow runs the suite on pull requests that touch `clinic-api` or `care-platform`.
 
@@ -249,7 +249,7 @@ Claude Code also reviews pull requests on every push and leaves inline comments 
 - Patients, practitioners, encounters, conditions, medications, appointments, lab/imaging orders and reports, care plans and goals (FHIR R4 resources via HAPI FHIR)
 - Vitals — blood pressure, weight, SpO2, heart rate, temperature (FHIR `Observation` with LOINC codes); hypertension and hypoxemia are diagnosed automatically from new readings
 - Experience APIs for the UI: partial-failure-safe dashboard, snapshot, chart-ready trends and a paged timeline
-- `clinician-app`: a Today page, the schedule, the orders worklist, patient roster with search, a 3-panel patient dashboard (snapshot, timeline, care plan with trend charts) and an alerts Inbox
+- `clinician-app`: a Today page, the schedule, the orders worklist, patient roster with search, a 3-panel patient dashboard (snapshot, timeline, care plan with trend charts) and an Inbox for alerts and patient messages
 - `patient-app`: patients sign in to see their own vitals and charts, record readings and manage their profile
 - JWT login with role-based access control (`ADMIN`, `CLINICIAN`, `FRONT_DESK`, `PATIENT` limited to their own record) — see [auth](./docs/10-auth.md)
 - Clinician alerts for critical systolic BP via FHIR Subscriptions: stored as FHIR `Flag`s, shown in the clinician-app Inbox with a live badge, plus a mock SMS in the log — see [demo](./docs/09-bp-alerts-demo.md)

@@ -2,6 +2,7 @@
 
 :host {
   display: block;
+  height: 100%;
 }
 
 .inbox {
@@ -10,9 +11,36 @@
   padding: 24px 16px;
 }
 
+.inbox--messages {
+  display: flex;
+  flex-direction: column;
+  max-width: 1232px;
+  height: 100%;
+
+  .inbox__panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+}
+
+.inbox__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
 .inbox__title {
-  margin: 0 0 16px;
+  margin: 0;
   color: var(--px-text-strong);
+}
+
+.inbox__panel {
+  display: block;
 }
 
 .inbox__state {

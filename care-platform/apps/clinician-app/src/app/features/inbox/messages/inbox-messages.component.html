@@ -1,0 +1,81 @@
+<div class="messages">
+  <div class="messages__list">
+    <mat-form-field
+      class="messages__search"
+      appearance="outline"
+      subscriptSizing="dynamic"
+    >
+      <input
+        matInput
+        type="search"
+        aria-label="Search patients or messages"
+        placeholder="Search patients or messages"
+        [formControl]="search"
+      />
+    </mat-form-field>
+    @if (threads() === undefined) {
+      <p class="messages__state" role="status">Loading conversations…</p>
+    } @else if (threads() === null) {
+      <div class="messages__state" role="alert">
+        <p>Could not load conversations.</p>
+        <button mat-stroked-button type="button" (click)="retry()">
+          Try again
+        </button>
+      </div>
+    } @else if (matches().length === 0) {
+      <p class="messages__state" role="status">
+        {{
+          threads()!.length
+            ? 'No conversations match your search.'
+            : 'No conversations yet.'
+        }}
+      </p>
+    } @else {
+      <ul class="messages__threads">
+        @for (thread of matches(); track thread.id) {
+          <li>
+            <a
+              class="messages__thread"
+              [class.messages__thread--unread]="thread.unreadCount > 0"
+              [routerLink]="[]"
+              [queryParams]="{ tab: 'messages', thread: thread.id }"
+              [attr.aria-current]="selectedId() === thread.id ? 'true' : null"
+            >
+              <span class="messages__avatar" aria-hidden="true">{{
+                initials(thread.patientName)
+              }}</span>
+              <span class="messages__text">
+                <span class="messages__head">
+                  <span class="messages__patient">{{
+                    thread.patientName ?? 'Unknown patient'
+                  }}</span>
+                  <time
+                    class="messages__time cp-font-mono"
+                    [attr.datetime]="thread.lastMessageAt"
+                    >{{ listTime(thread.lastMessageAt) }}</time
+                  >
+                </span>
+                <span class="messages__topic">{{ thread.topic }}</span>
+                <span class="messages__preview"
+                  >{{ previewPrefix(thread)
+                  }}{{ thread.lastMessagePreview }}</span
+                >
+                @if (thread.unreadCount > 0) {
+                  <span class="cdk-visually-hidden">Unread</span>
+                }
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  <div class="messages__detail">
+    @if (selectedId(); as threadId) {
+      <cp-inbox-thread [threadId]="threadId" />
+    } @else {
+      <p class="messages__state">Select a conversation to read it here.</p>
+    }
+  </div>
+</div>
