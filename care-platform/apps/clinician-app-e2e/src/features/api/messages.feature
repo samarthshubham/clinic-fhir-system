@@ -3,6 +3,7 @@ Feature: Patient and care team messages
 
   Background:
     Given the e2e login patients exist
+    And the clinic organization exists
 
   Scenario: A patient writes to the care team, a clinician reads, replies and resolves
     Given I am signed in to the API as "e2e-patient"

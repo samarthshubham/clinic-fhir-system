@@ -15,11 +15,13 @@ import io.github.samarthshubham.clinic.dto.MessageThreadSummary;
 import io.github.samarthshubham.clinic.dto.NewThreadRequest;
 import io.github.samarthshubham.clinic.dto.ReplyRequest;
 import io.github.samarthshubham.clinic.exception.MessageRequestException;
+import io.github.samarthshubham.clinic.exception.MessagingUnavailableException;
 import io.github.samarthshubham.clinic.exception.ResourceNotFoundException;
 import io.github.samarthshubham.clinic.mapper.CommunicationMapper;
 import io.github.samarthshubham.clinic.support.FhirClientStub;
 import java.time.Instant;
 import org.hl7.fhir.r4.model.Communication;
+import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +49,23 @@ class MessageServiceTest {
     fhir = new FhirClientStub();
     service = new MessageService(fhir.client(), mapper, patientService, "org1");
     when(patientService.findPatient("p1")).thenReturn(tony());
+    fhir.givenStored(new Organization(), "org1");
+  }
+
+  @Test
+  void aPatientMessageFailsClearlyWhenTheClinicOrganizationIsMissing() {
+    fhir = new FhirClientStub();
+    service = new MessageService(fhir.client(), mapper, patientService, "org1");
+    givenThread("c1", TONY);
+
+    assertThatThrownBy(() -> service.startThread(TONY, new NewThreadRequest(null, TOPIC, TEXT)))
+        .isInstanceOf(MessagingUnavailableException.class)
+        .hasMessage("Messages to the care team cannot be sent because the clinic is not set up.");
+    assertThatThrownBy(() -> service.reply(TONY, "c1", new ReplyRequest("Hello")))
+        .isInstanceOf(MessagingUnavailableException.class);
+    service.reply(DR_PATEL, "c1", new ReplyRequest("Care team replies go to the patient."));
+
+    assertThat(fhir.created()).singleElement();
   }
 
   @Test

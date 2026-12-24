@@ -12,6 +12,7 @@ import io.github.samarthshubham.clinic.dto.PageResponse;
 import io.github.samarthshubham.clinic.dto.ReplyRequest;
 import io.github.samarthshubham.clinic.dto.UnreadCountResponse;
 import io.github.samarthshubham.clinic.exception.MessageRequestException;
+import io.github.samarthshubham.clinic.exception.MessagingUnavailableException;
 import io.github.samarthshubham.clinic.exception.ResourceNotFoundException;
 import io.github.samarthshubham.clinic.mapper.CommunicationMapper;
 import io.github.samarthshubham.clinic.security.MessageThreadSubjects;
@@ -23,13 +24,16 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Communication;
+import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class MessageService implements MessageThreadSubjects {
 
@@ -98,6 +102,7 @@ public class MessageService implements MessageThreadSubjects {
       throw new MessageRequestException("patientId is required");
     }
     Patient patient = patientService.findPatient(patientId);
+    requireClinicRecipient(sender);
     Communication thread =
         mapper.newThread(
             patient, sender, clinicOrganizationId, request.topic(), request.text(), Instant.now());
@@ -108,6 +113,7 @@ public class MessageService implements MessageThreadSubjects {
   public MessageResponse reply(MessageActor sender, String threadId, ReplyRequest request) {
     requireSenderId(sender);
     Communication thread = findThread(sender, threadId);
+    requireClinicRecipient(sender);
     Communication reply =
         mapper.reply(thread, sender, clinicOrganizationId, request.text(), Instant.now());
     create(reply);
@@ -196,6 +202,22 @@ public class MessageService implements MessageThreadSubjects {
   private void create(Communication message) {
     String id = fhirClient.create().resource(message).execute().getId().getIdPart();
     message.setId(id);
+  }
+
+  private void requireClinicRecipient(MessageActor sender) {
+    if (!sender.isPatient()) {
+      return;
+    }
+    try {
+      fhirClient.read().resource(Organization.class).withId(clinicOrganizationId).execute();
+    } catch (ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException
+        | ca.uhn.fhir.rest.server.exceptions.ResourceGoneException e) {
+      log.error(
+          "Clinic Organization/{} (clinic.default-org-id) does not exist, so patient messages"
+              + " have no recipient",
+          clinicOrganizationId);
+      throw new MessagingUnavailableException();
+    }
   }
 
   private static void requireSenderId(MessageActor sender) {

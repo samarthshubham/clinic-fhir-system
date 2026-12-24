@@ -692,7 +692,7 @@ Requires `priorauth:write` (ADMIN, CLINICIAN). Pass one to ten selections in `do
 
 Secure in-app messages between a patient and the clinic care team. Each message is a FHIR `Communication` in the clinic HAPI (see [03-fhir-mapping.md](./03-fhir-mapping.md#message--fhir-communication)). Messages stay in the app: nothing is sent by SMS or email, so no PHI leaves the system. A conversation's `id` is the id of its first message.
 
-For a patient, the sender and the subject always come from the access token (`patient_id`); a `patientId` in the body is ignored. For staff, the sender is the token's `practitioner_id` and `patientId` names the patient. A staff token without `practitioner_id` can read but gets `403` when posting.
+For a patient, the sender and the subject always come from the access token (`patient_id`); a `patientId` in the body is ignored. For staff, the sender is the token's `practitioner_id` and `patientId` names the patient. A staff token without `practitioner_id` can read but gets `403` when posting. A patient's messages are addressed to the clinic `Organization` named by `clinic.default-org-id`; when it doesn't exist in HAPI, a patient's post returns `503` and clinic-api logs the missing id.
 
 Text is plain: 1 to 2000 characters after trimming, with no control characters except line breaks and tabs. The topic is a single line of 1 to 120 characters after trimming. Otherwise `400`.
 

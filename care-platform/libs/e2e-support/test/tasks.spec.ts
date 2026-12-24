@@ -245,6 +245,17 @@ describe('cleanUpAfterSpec', () => {
 });
 
 describe('e2eTasks', () => {
+  it('upserts the clinic organization that patient messages are addressed to', async () => {
+    const { e2eTasks } = await loadTasks();
+
+    await expect(e2eTasks.ensureClinicOrganization()).resolves.toBeNull();
+
+    expect(payer.upsertOrganization).toHaveBeenCalledWith(
+      'seed-default-org',
+      expect.objectContaining({ id: 'seed-default-org' }),
+    );
+  });
+
   it('installs the PAS bindings after the native CodeSystem fragments are ready', async () => {
     const { e2eTasks } = await loadTasks();
     await e2eTasks.ensurePasSubmissionFixtures();

@@ -80,7 +80,8 @@ public class GlobalExceptionHandler {
     PasSubmissionUnavailableException.class,
     FormularyUnavailableException.class,
     InsuranceUnavailableException.class,
-    ProviderImportUnavailableException.class
+    ProviderImportUnavailableException.class,
+    MessagingUnavailableException.class
   })
   public ResponseEntity<ErrorResponse> handlePayerUnavailable(RuntimeException ex) {
     return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)

@@ -19,6 +19,7 @@ import io.github.samarthshubham.clinic.dto.PageResponse;
 import io.github.samarthshubham.clinic.dto.ReplyRequest;
 import io.github.samarthshubham.clinic.dto.UnreadCountResponse;
 import io.github.samarthshubham.clinic.exception.MessageRequestException;
+import io.github.samarthshubham.clinic.exception.MessagingUnavailableException;
 import io.github.samarthshubham.clinic.exception.ResourceNotFoundException;
 import io.github.samarthshubham.clinic.security.Role;
 import io.github.samarthshubham.clinic.security.RolePermissions;
@@ -251,6 +252,23 @@ class MessageControllerTest {
         .hasStatus(HttpStatus.BAD_REQUEST)
         .bodyJson()
         .isStrictlyEqualTo("{\"status\":400,\"message\":\"patientId is required\"}");
+  }
+
+  @Test
+  void aMissingClinicIsReportedAsUnavailable() {
+    when(messageService.startThread(eq(TONY), any()))
+        .thenThrow(new MessagingUnavailableException());
+
+    assertThat(
+            mvc.post()
+                .uri("/api/messages/threads")
+                .with(patient("p1"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"topic\":\"Hi\",\"text\":\"Hi\"}"))
+        .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+        .bodyJson()
+        .extractingPath("$.message")
+        .isEqualTo("Messages to the care team cannot be sent because the clinic is not set up.");
   }
 
   @Test
