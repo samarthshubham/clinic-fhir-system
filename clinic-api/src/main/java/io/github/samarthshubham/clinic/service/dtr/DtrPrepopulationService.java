@@ -465,12 +465,16 @@ public class DtrPrepopulationService {
       case Condition condition -> text(condition.getCode());
       case QuestionnaireResponse response ->
           response.hasAuthored()
-              ? "Completed " + response.getAuthoredElement().getValueAsString().substring(0, 10)
+              ? "Completed " + day(response.getAuthoredElement().getValueAsString())
               : "Completed documentation";
       case Location location -> location.getName();
       case Organization organization -> organization.getName();
       default -> resource.fhirType() + "/" + resource.getIdElement().getIdPart();
     };
+  }
+
+  private static String day(String dateTime) {
+    return dateTime.substring(0, Math.min(dateTime.length(), 10));
   }
 
   static String text(Base value) {

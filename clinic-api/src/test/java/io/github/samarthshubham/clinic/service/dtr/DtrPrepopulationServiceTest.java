@@ -440,6 +440,8 @@ class DtrPrepopulationServiceTest {
     assertThat(((Reference) DtrPrepopulationService.optionValue(condition)).getReference())
         .isEqualTo("Condition/condition-84114007");
     assertThat(DtrPrepopulationService.display(completed)).isEqualTo("Completed 2026-12-20");
+    completed.setAuthoredElement(new DateTimeType("2026"));
+    assertThat(DtrPrepopulationService.display(completed)).isEqualTo("Completed 2026");
     assertThat(DtrPrepopulationService.optionValue(new CodeableConcept(new Coding("s", "c", "d"))))
         .isInstanceOf(Coding.class);
     assertThat(DtrPrepopulationService.optionValue(new Period())).isNull();
