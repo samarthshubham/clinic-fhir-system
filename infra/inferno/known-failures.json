@@ -4,15 +4,8 @@
       "run": "crd_v221_server_appointment_book:ES384",
       "test_id": "crd_server_v221-crd_v221_server_hooks-crd_v221_server_appointment_book-Group03-crd_v221_service_response_validation",
       "result": "fail",
-      "reason": "The returned Appointment keeps the contained participant references of the request, which the validator and the kit reject",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/issues/242"
-    },
-    {
-      "run": "crd_v221_server_appointment_book:ES384",
-      "test_id": "crd_server_v221-crd_v221_server_hooks-crd_v221_server_appointment_book-Group03-crd_v221_coverage_info_system_action_validation",
-      "result": "fail",
-      "reason": "The returned Appointment keeps the contained participant references of the request, which the validator and the kit reject",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/issues/242"
+      "reason": "Validator problem: inside the CRD response logical model, ref-1 does not see the Appointment's contained participants, which the participant slices of profile-appointment-no-order need; the Appointment alone passes ref-1",
+      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#4-known-conformance-gaps"
     }
   ],
   "dtr": [
