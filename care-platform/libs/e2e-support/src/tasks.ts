@@ -457,9 +457,11 @@ export const e2eTasks = {
     }
 
     for (const name of [
+      'organization-group',
       'organization-payer',
       'organization-clinic',
       'location-illinois',
+      'location-campus',
       'organization-network',
       'endpoint',
       'location-clinic',

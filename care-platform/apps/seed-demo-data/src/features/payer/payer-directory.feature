@@ -7,9 +7,11 @@ Feature: Seed payer — Plan-Net directory
     Given payer organization "PHP01" named "Praxis Health Plan" is in the payer HAPI
     And the payer HAPI has these Plan-Net fixtures:
       | file                          |
+      | organization-group.json       |
       | organization-payer.json       |
       | organization-clinic.json      |
       | location-illinois.json        |
+      | location-campus.json          |
       | organization-network.json     |
       | endpoint.json                 |
       | location-clinic.json          |
@@ -35,10 +37,22 @@ Feature: Seed payer — Plan-Net directory
       | OrganizationAffiliation | participating-organization.name=Praxis%20Clinic | praxis-clinic-affiliation |
       | OrganizationAffiliation | network.name=Praxis%20Standard%20Network   | praxis-clinic-affiliation     |
       | Location                | _has:InsurancePlan:coverage-area:name=Praxis%20Gold%20PPO | state-of-illinois |
+      | Endpoint                | organization.partof=Organization/praxis-health-group | praxis-clinic-directory       |
+      | PractitionerRole        | organization.partof=Organization/praxis-health-group | praxis-aisha-internal-medicine |
+      | HealthcareService       | organization.partof=Organization/praxis-health-group | praxis-primary-care           |
+      | Location                | organization.partof=Organization/praxis-health-group | praxis-clinic-location        |
+      | Location                | partof.type=PC                             | praxis-clinic-location        |
+      | Location                | partof.organization=Organization/praxis-clinic | praxis-clinic-location        |
+      | OrganizationAffiliation | primary-organization.partof=Organization/praxis-health-group | praxis-clinic-affiliation     |
+      | OrganizationAffiliation | participating-organization.partof=Organization/praxis-health-group | praxis-clinic-affiliation     |
+      | OrganizationAffiliation | network.partof=Organization/praxis-health-group | praxis-clinic-affiliation     |
+      | Organization            | partof.type=prvgrp                         | praxis-standard-network       |
     And the public directory returns these insurance plans:
       | query                                           | plan            |
       | owned-by.name=Praxis%20Health%20Plan            | Praxis Gold PPO |
       | administered-by.name=Praxis%20Health%20Plan     | Praxis Gold PPO |
+      | owned-by.partof=Organization/praxis-health-group        | Praxis Gold PPO |
+      | administered-by.partof=Organization/praxis-health-group | Praxis Gold PPO |
     And the public formulary has these search matches:
       | type          | query                                                                                                                             | id                    |
       | InsurancePlan | coverage-area=Location/state-of-illinois&coverage-type=DRUGPOL&formulary-coverage=InsurancePlan/praxis-formulary-2026&_include=InsurancePlan:formulary-coverage | praxis-formulary-2026 |

@@ -10,7 +10,9 @@ which records, including search inclusions, it can publish.
 
 The seed publishes provider organizations, networks, practitioner roles and
 practice locations. It links plan networks to the Praxis InsurancePlan
-records. The payer and clinic apps display provider names, specialties,
+records. Praxis Health Group is the parent (`partOf`) of the health plan,
+the clinic and the network, and the clinic's practice location is part of
+the clinic-managed Praxis Example Avenue Campus. The payer and clinic apps display provider names, specialties,
 practice locations, addresses and organizations from the catalog.
 [Plan-Net 1.2.0](https://hl7.org/fhir/us/davinci-pdex-plan-net/STU1.2/)
 

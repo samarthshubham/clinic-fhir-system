@@ -315,7 +315,7 @@ def runs(kit):
                 "practitioner_role": ["practitioner-role-aisha", "practitioner-role-anika"],
                 "practitioner": ["practitioner", "practitioner-clinician"],
                 "healthcare_service": ["healthcare-service"],
-                "location": ["location-clinic", "location-illinois"],
+                "location": ["location-clinic", "location-campus", "location-illinois"],
                 "network": ["organization-network"],
             }
             yield None, {

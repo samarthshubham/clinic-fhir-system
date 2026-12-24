@@ -610,7 +610,7 @@ describe('ensurePlanNetFixtures', () => {
       payer.putPayerResource,
     );
     expect(requests()).toEqual([`GET ${formularyUrl}`]);
-    expect(payer.putPayerResource).toHaveBeenCalledTimes(12);
+    expect(payer.putPayerResource).toHaveBeenCalledTimes(14);
     expect(payer.putPayerResource).toHaveBeenCalledWith(
       expect.objectContaining({
         resourceType: 'InsurancePlan',

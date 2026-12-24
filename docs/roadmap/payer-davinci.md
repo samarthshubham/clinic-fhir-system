@@ -1191,6 +1191,21 @@ Labels: `payer` `davinci` `backend` · Size: S
   - [ ] Make the `additional-notes` group optional
   - [ ] Inferno DTR comparison
 
+#### E9-S26 · Seed the Plan-Net directory data the chain searches need
+Labels: `payer` `davinci` · Size: S
+- **AC**
+  - [ ] The Plan-Net seed adds an Organization hierarchy (`partOf`) and a typed parent Location with a managing organization, conformant to Plan-Net 1.1.0 and passing ig-validate
+  - [ ] The seed stays idempotent (two runs, same counts)
+  - [ ] `python3 infra/inferno/run.py plan-net` (or the conformance workflow on the branch) passes the chain checks that failed for these reasons, and their entries are removed from `infra/inferno/known-failures.json`; no new failure appears
+  - [ ] Any entry that still fails for another reason keeps a correct reason
+- **Tests:** payer-api directory reads of the new fixtures; seed checks of the `partof` chain searches; ig-validate on the fixtures; the Inferno Plan-Net Server suite before and after
+- **Data:** a parent Organization and a campus Location in the Plan-Net seed
+- **Refs:** NFR-CONF-2; [Plan-Net Organization profile](https://hl7.org/fhir/us/davinci-pdex-plan-net/STU1.2/StructureDefinition-plannet-Organization.html); [Plan-Net Location profile](https://hl7.org/fhir/us/davinci-pdex-plan-net/STU1.2/StructureDefinition-plannet-Location.html); E9-S10
+- **Tasks**
+  - [ ] Organization hierarchy and parent Location
+  - [ ] Known failure list
+  - [ ] docs/16 update
+
 ### E10 · UI refresh
 
 The three apps get the approved desired screens: the payer app moves to the clinician app's look with the azure accent, the clinician app gets targeted fixes plus new Today, Schedule and Orders pages, and the patient app gets small fixes. Every story keeps what already works: existing routes, controls, states and tests stay, API changes are additive, and new features are built end to end with seed data. Care team messaging is a separate epic outside this roadmap.
@@ -1445,5 +1460,5 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S21 #249, S22 #253, S23 #254, S24 #256, S25 #262 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S21 #249, S22 #253, S23 #254, S24 #256, S25 #262, S26 #286 |
 | E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |

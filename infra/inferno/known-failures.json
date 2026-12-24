@@ -64,13 +64,6 @@
   "plan-net": [
     {
       "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_endpoint-davinci_plan_net_v110_forward_chain_endpoint_organization_partof_search_test",
-      "result": "fail",
-      "reason": "Seeded directory gap: the organization this chain starts from is not part of another organization, so no value can match",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_insurance_plan-davinci_plan_net_v110_forward_chain_insurance_plan_administered_by_name_search_test",
       "result": "fail",
       "reason": "The kit takes the chain value from an unrelated resource; the chain returns results with the values the directory holds",
@@ -78,23 +71,9 @@
     },
     {
       "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_insurance_plan-davinci_plan_net_v110_forward_chain_insurance_plan_administered_by_partof_search_test",
-      "result": "fail",
-      "reason": "Seeded directory gap: the organization this chain starts from is not part of another organization, so no value can match",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_insurance_plan-davinci_plan_net_v110_forward_chain_insurance_plan_owned_by_name_search_test",
       "result": "fail",
       "reason": "The kit takes the chain value from an unrelated resource; the chain returns results with the values the directory holds",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_insurance_plan-davinci_plan_net_v110_forward_chain_insurance_plan_owned_by_partof_search_test",
-      "result": "fail",
-      "reason": "Seeded directory gap: the organization this chain starts from is not part of another organization, so no value can match",
       "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
     },
     {
@@ -113,30 +92,9 @@
     },
     {
       "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_org_affil-davinci_plan_net_v110_forward_chain_org_affil_primary_organization_partof_search_test",
-      "result": "fail",
-      "reason": "Seeded directory gap: the organization this chain starts from is not part of another organization, so no value can match",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_org_affil-davinci_plan_net_v110_forward_chain_org_affil_participating_organization_partof_search_test",
-      "result": "fail",
-      "reason": "Seeded directory gap: the organization this chain starts from is not part of another organization, so no value can match",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_org_affil-davinci_plan_net_v110_forward_chain_org_affil_network_name_search_test",
       "result": "fail",
       "reason": "The kit takes the chain value from an unrelated resource; the chain returns results with the values the directory holds",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_practitioner_role-davinci_plan_net_v110_forward_chain_practitioner_role_organization_partof_search_test",
-      "result": "fail",
-      "reason": "Seeded directory gap: the organization this chain starts from is not part of another organization, so no value can match",
       "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
     },
     {
@@ -176,13 +134,6 @@
     },
     {
       "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_healthcare_service-davinci_plan_net_v110_forward_chain_healthcare_service_organization_partof_search_test",
-      "result": "fail",
-      "reason": "Seeded directory gap: the organization this chain starts from is not part of another organization, so no value can match",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_healthcare_service-davinci_plan_net_v110_healthcare_service_combination_list_specialty_covered_by_network_search_test",
       "result": "skip",
       "reason": "The kit only looks at OrganizationAffiliation resources gathered earlier in the same group",
@@ -193,27 +144,6 @@
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_location-davinci_plan_net_v110_revinclude_location_organization_affiliation_location_search_test",
       "result": "skip",
       "reason": "The kit only looks at OrganizationAffiliation resources gathered earlier in the same group",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_location-davinci_plan_net_v110_forward_chain_location_partof_type_search_test",
-      "result": "fail",
-      "reason": "Seeded directory gap: the only parent Location has no type, so no value can match",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_location-davinci_plan_net_v110_forward_chain_location_partof_organization_search_test",
-      "result": "fail",
-      "reason": "Seeded directory gap: the only parent Location has no managing organization, so no value can match",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_location-davinci_plan_net_v110_forward_chain_location_organization_partof_search_test",
-      "result": "fail",
-      "reason": "Seeded directory gap: the organization this chain starts from is not part of another organization, so no value can match",
       "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
     },
     {
@@ -233,13 +163,6 @@
     {
       "run": "suite",
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_network-davinci_plan_net_v110_forward_chain_network_partof_name_search_test",
-      "result": "fail",
-      "reason": "The kit takes the chain value from an unrelated resource; the chain returns results with the values the directory holds",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_network-davinci_plan_net_v110_forward_chain_network_partof_type_search_test",
       "result": "fail",
       "reason": "The kit takes the chain value from an unrelated resource; the chain returns results with the values the directory holds",
       "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
@@ -289,13 +212,6 @@
     {
       "run": "suite",
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_organization-davinci_plan_net_v110_forward_chain_organization_partof_name_search_test",
-      "result": "fail",
-      "reason": "The kit takes the chain value from an unrelated resource; the chain returns results with the values the directory holds",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_organization-davinci_plan_net_v110_forward_chain_organization_partof_type_search_test",
       "result": "fail",
       "reason": "The kit takes the chain value from an unrelated resource; the chain returns results with the values the directory holds",
       "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"

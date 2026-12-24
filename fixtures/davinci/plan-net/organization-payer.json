@@ -31,6 +31,9 @@
     }
   ],
   "name": "Praxis Health Plan",
+  "partOf": {
+    "reference": "Organization/praxis-health-group"
+  },
   "telecom": [
     {
       "extension": [
