@@ -75,8 +75,8 @@ The Spring Boot API requires a JWT, so a Cucumber `BeforeAll` hook (`src/support
 Expected output on success:
 
 ```
-31 scenarios (31 passed)
-245 steps (245 passed)
+42 scenarios (42 passed)
+270 steps (270 passed)
 ```
 
 An HTML report is written to `apps/seed-demo-data/reports/seed-data-report.html` after each run.
@@ -125,7 +125,19 @@ The RxNorm fragment pins the November 2026 RxNorm concepts used by the formulary
 
 ### Today's visits (`src/features/visits/visits-today.feature`)
 
-Runs last. Books one visit today for each demo patient, at a fixed local time, with `user-clinician`, then moves it to its status through `POST /api/appointments/{id}/status` (two fulfilled, one arrived, the rest booked). A rerun, on the same day or later, replaces that visit.
+Runs after the payer features. Books one visit today for each demo patient, at a fixed local time, with `user-clinician`, then moves it to its status through `POST /api/appointments/{id}/status` (two fulfilled, one arrived, the rest booked). A rerun, on the same day or later, replaces that visit.
+
+### Conversations (`src/features/messaging/messaging.feature`)
+
+Runs last. Writes three conversations to the provider HAPI as `Communication`s, in the shape clinic-api writes them, with sent times relative to today:
+
+| Patient       | Topic                             | State                                            |
+| ------------- | --------------------------------- | ------------------------------------------------ |
+| Priya Nair    | Cetirizine with my new medication | open; a patient question answered by Anika Patel |
+| Gerald Horton | Home BP readings                  | open; one unread patient message                 |
+| Tony Stark    | Stress test scheduling            | resolved                                         |
+
+Each message has a fixed `Communication.identifier` (`http://praxis.clinic/fhir/identifier/inbox-message`) and is written with a conditional update, so a repeated run keeps one copy of each message.
 
 ---
 

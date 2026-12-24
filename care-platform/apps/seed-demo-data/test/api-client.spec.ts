@@ -1570,3 +1570,35 @@ describe('documentation seed client', () => {
     expect(init?.body).toBe(JSON.stringify({ answers }));
   });
 });
+
+describe('upsertProviderByIdentifier', () => {
+  const identifier = { system: 'http://example.test/id', value: 'a1' };
+
+  it('conditionally updates by identifier and returns the stored id', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: '41' }, 201));
+
+    await expect(
+      apiClient.upsertProviderByIdentifier(
+        { resourceType: 'Communication' },
+        identifier,
+      ),
+    ).resolves.toEqual({ id: '41' });
+
+    const [{ url, init }] = calls();
+    expect(url).toBe(
+      `${HAPI}/Communication?identifier=${encodeURIComponent('http://example.test/id|a1')}`,
+    );
+    expect(init?.method).toBe('PUT');
+  });
+
+  it('reports a rejected write', async () => {
+    fetchMock.mockResolvedValueOnce(textResponse('nope', 412));
+
+    await expect(
+      apiClient.upsertProviderByIdentifier(
+        { resourceType: 'Communication' },
+        identifier,
+      ),
+    ).rejects.toThrow('[412]: nope');
+  });
+});
