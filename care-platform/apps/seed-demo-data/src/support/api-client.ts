@@ -316,7 +316,7 @@ class ApiClient {
     body: object,
     retryColdProfile = false,
     headers: Record<string, string> = {},
-  ): Promise<void> {
+  ): Promise<Response> {
     const response = await this.fetchWithRetry(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/fhir+json', ...headers },
@@ -331,13 +331,13 @@ class ApiClient {
         text.includes('Slicing cannot be evaluated') &&
         text.includes('sdc-questionnaire-launchContext')
       ) {
-        await this.put(url, body);
-        return;
+        return this.put(url, body);
       }
       throw new Error(
         `PUT ${url} failed [${response.status}]: ${text.slice(0, 300)}`,
       );
     }
+    return response;
   }
 
   private async searchFhirIds(
@@ -877,6 +877,19 @@ class ApiClient {
     );
   }
 
+  async upsertProviderByIdentifier(
+    resource: FhirResource,
+    identifier: FhirIdentifier,
+  ): Promise<CreatedResource> {
+    const token = `${identifier.system}|${identifier.value}`;
+    const response = await this.put(
+      `${HAPI_FHIR}/fhir/${resource.resourceType}?identifier=${encodeURIComponent(token)}`,
+      resource,
+    );
+    const { id } = (await response.json()) as CreatedResource;
+    return { id };
+  }
+
   async cascadeDeletePatient(id: string): Promise<void> {
     // Order matters: delete referencing resources before the resources they reference.
     // Communication (message) → Patient, and a reply → its first message, so newest first;
@@ -1123,11 +1136,11 @@ class ApiClient {
     );
   }
 
-  saveDocumentation(
+  async saveDocumentation(
     orderId: string,
     answers: { linkId: string; values: { valueBoolean: boolean }[] }[],
   ): Promise<void> {
-    return this.put(
+    await this.put(
       `${SPRING_API}/api/service-requests/${orderId}/documentation`,
       { answers },
       false,
