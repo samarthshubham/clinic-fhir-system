@@ -6,10 +6,19 @@ const orderDialog = () => cy.get('mat-dialog-container');
 const pendingOrder = (display: string) =>
   cy.contains('li.order-row', display, { timeout: 15_000 });
 
-function choose(control: string, option: string): void {
-  orderDialog().find(`mat-select[formcontrolname="${control}"]`).click();
-  cy.contains('mat-option', option).click();
+// Dialogs autofocus only after their open animation, stealing focus from earlier clicks.
+const waitForDialogFocus = (dialog: string) => cy.focused().closest(dialog);
+
+function choose(
+  select: Cypress.Chainable<JQuery<HTMLElement>>,
+  option: string | RegExp,
+): void {
+  select.click().should('have.attr', 'aria-expanded', 'true');
+  cy.contains('mat-option', option).should('be.visible').click();
 }
+
+const orderSelect = (control: string) =>
+  orderDialog().find(`mat-select[formcontrolname="${control}"]`);
 
 function placeOrder(
   entryPoint: string,
@@ -21,9 +30,10 @@ function placeOrder(
   cy.get(entryPoint)
     .contains('button', 'New order', { timeout: 15_000 })
     .click();
+  waitForDialogFocus('mat-dialog-container');
   orderDialog().find('input[formcontrolname="display"]').type(display).blur();
-  choose('category', category);
-  choose('codeSystem', system);
+  choose(orderSelect('category'), category);
+  choose(orderSelect('codeSystem'), system);
   orderDialog().find('input[formcontrolname="code"]').type(code).blur();
   orderDialog().contains('button', 'Place order').click();
   orderDialog()
@@ -79,6 +89,7 @@ Then(
 const documentation = () => cy.get('cp-documentation-dialog');
 const question = (linkId: string) =>
   documentation().find(`[data-link-id="${linkId}"]`);
+const questionSelect = (linkId: string) => question(linkId).find('mat-select');
 
 Given('the payer offers the MRI documentation questionnaire', () => {
   cy.task('ensureMriDtrFixtures', null, { timeout: 780_000 });
@@ -101,6 +112,7 @@ When('I open documentation from the order dialog', () => {
     cy.spy(window.console, 'error').as('documentationConsoleErrors');
   });
   orderDialog().contains('button', 'Complete documentation').click();
+  waitForDialogFocus('cp-documentation-dialog');
 });
 
 Then('the MRI form shows the diagnosis prefilled from the chart', () => {
@@ -138,6 +150,7 @@ When(
   'I reopen documentation from the pending order {string}',
   (display: string) => {
     pendingOrder(display).contains('button', 'Complete documentation').click();
+    waitForDialogFocus('cp-documentation-dialog');
   },
 );
 
@@ -158,8 +171,7 @@ When(
       .clear()
       .type(String(weeks));
     for (const linkId of ['neurological-deficit', 'prior-imaging-done']) {
-      question(linkId).find('mat-select').click();
-      cy.contains('mat-option', /^No$/).click();
+      choose(questionSelect(linkId), /^No$/);
     }
     documentation().contains('button[type="submit"]', 'Complete').click();
     documentation()
@@ -171,10 +183,8 @@ When(
 );
 
 When('I record a neurological deficit and no prior imaging', () => {
-  question('neurological-deficit').find('mat-select').click();
-  cy.contains('mat-option', /^Yes$/).click();
-  question('prior-imaging-done').find('mat-select').click();
-  cy.contains('mat-option', /^No$/).click();
+  choose(questionSelect('neurological-deficit'), /^Yes$/);
+  choose(questionSelect('prior-imaging-done'), /^No$/);
   question('prior-imaging-date').should('not.exist');
 });
 
