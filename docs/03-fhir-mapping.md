@@ -153,6 +153,28 @@ The member id system belongs to the payer (`http://praxishealthplan.example/fhir
 
 ---
 
+## Message → FHIR Communication
+
+US Core has no Communication profile, so messages use base [FHIR R4 Communication](https://hl7.org/fhir/R4/communication.html). Each message, the first one and every reply, is its own `Communication`.
+
+| Field | FHIR Path |
+|---|---|
+| *(fixed)* | `Communication.status` = `completed` |
+| *(fixed)* | `Communication.category[0]` = `http://praxis.clinic/fhir/CodeSystem/message-category#patient-message` |
+| patient (token for a patient, `patientId` for staff) | `Communication.subject` → `Patient/{id}`, `display` the patient's name |
+| sender (from the access token) | `Communication.sender` → `Patient/{patient_id}` or `Practitioner/{practitioner_id}`, `display` the token's `name` |
+| recipient | `Communication.recipient[0]` → `Organization/{clinic.default-org-id}` when the patient writes, `Patient/{id}` when the care team writes |
+| `sentAt` | `Communication.sent` |
+| `readAt` | `Communication.received`: set the first time the other side opens the conversation |
+| `text` | `Communication.payload[0].contentString` |
+| `topic` *(first message only)* | `Communication.topic.text` |
+| conversation | a reply sets `Communication.inResponseTo[0]` → the first message |
+| `status` *(first message only)* | extension `http://praxis.clinic/fhir/extension/thread-status`, `valueCode` `open` or `resolved`; missing means `open` |
+
+R4 has no search parameter for `inResponseTo` or the extension, so clinic-api searches by `category` (and `subject` for one patient) and groups the replies by `inResponseTo` in memory.
+
+---
+
 ## Vitals → FHIR Observation
 
 Each vital becomes a **separate Observation** resource. Blood pressure = 2 observations.

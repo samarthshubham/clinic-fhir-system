@@ -1061,11 +1061,12 @@ describe('cascadeDeletePatient', () => {
     await apiClient.cascadeDeletePatient('p1');
 
     const searches = calls().filter(({ init }) => init?.method !== 'DELETE');
-    expect(searches.map(({ url }) => url)).toEqual(
-      searchOrder.map(
+    expect(searches.map(({ url }) => url)).toEqual([
+      `${HAPI}/Communication?_count=100&_elements=id&patient=p1&_sort=-sent`,
+      ...searchOrder.map(
         (type) => `${HAPI}/${type}?_count=100&_elements=id&patient=p1`,
       ),
-    );
+    ]);
     for (const { init } of searches) {
       expect(init?.headers).toEqual({ Accept: 'application/fhir+json' });
     }
@@ -1073,6 +1074,7 @@ describe('cascadeDeletePatient', () => {
 
   it('deletes referencing resources before the resources they reference', async () => {
     routeFetch({
+      Communication: bundle('m2', 'm1'),
       QuestionnaireResponse: bundle('qr1'),
       Coverage: bundle('cov1'),
       Flag: bundle('f1'),
@@ -1093,6 +1095,8 @@ describe('cascadeDeletePatient', () => {
       .filter(({ init }) => init?.method === 'DELETE')
       .map(({ url }) => url.slice(`${HAPI}/`.length));
     expect(deletes).toEqual([
+      'Communication/m2',
+      'Communication/m1',
       'QuestionnaireResponse/qr1',
       'Coverage/cov1',
       'Flag/f1',

@@ -66,6 +66,11 @@ public class GlobalExceptionHandler {
     return ResponseEntity.badRequest().body(new ErrorResponse(400, ex.getMessage()));
   }
 
+  @ExceptionHandler(MessageRequestException.class)
+  public ResponseEntity<ErrorResponse> handleMessageRequest(MessageRequestException ex) {
+    return ResponseEntity.badRequest().body(new ErrorResponse(400, ex.getMessage()));
+  }
+
   @ExceptionHandler(PasRequestException.class)
   public ResponseEntity<ErrorResponse> handlePasRequest(PasRequestException ex) {
     return ResponseEntity.badRequest().body(new ErrorResponse(400, ex.getMessage()));
