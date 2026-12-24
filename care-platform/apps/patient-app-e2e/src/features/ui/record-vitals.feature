@@ -23,3 +23,20 @@ Feature: Recording vitals
   Scenario: Oxygen under the minimum is warned about and flagged
     When the patient records an oxygen reading of 94 percent in the patient app
     Then the patient sees oxygen flagged below 95 percent on the vitals and home pages
+
+  Scenario Outline: Chart date labels stay inside each vitals chart
+    Given "clinician" creates "earlier-reading" with POST "/api/vitals":
+      """
+      {"patientId":"{patient}","effectiveDate":"{daysAgo:10}","systolicBp":124,"diastolicBp":81,"spo2Percent":97,"heartRateBpm":72,"weightKg":68}
+      """
+    And "clinician" creates "latest-reading" with POST "/api/vitals":
+      """
+      {"patientId":"{patient}","effectiveDate":"{daysAgo:0}","systolicBp":127,"diastolicBp":83,"spo2Percent":98,"heartRateBpm":75,"weightKg":69}
+      """
+    When the patient opens the vitals page on a screen <width> pixels wide
+    Then every vitals chart shows its last date label inside the chart
+
+    Examples:
+      | width |
+      | 390   |
+      | 1280  |
