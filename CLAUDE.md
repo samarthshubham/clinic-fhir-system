@@ -125,6 +125,7 @@ care-platform/      Angular 21 Nx monorepo
                         robert-osei.feature, tony-stark.feature, staff-practitioners.feature (user-admin, user-clinician, user-frontdesk),
                         payer/payer-plans.feature, payer/payer-partners.feature, payer/payer-members.feature,
                         payer/payer-terminology.feature, payer/payer-questionnaires.feature (payer HAPI :8081)
+                        messaging/messaging.feature (three patient and care team conversations, provider HAPI)
     src/step-definitions/  background.steps.ts, patient.steps.ts, encounter.steps.ts,
                            vitals.steps.ts, clinical.steps.ts, coverage.steps.ts, payer.steps.ts
     src/support/        api-client.ts, world.ts, date-helpers.ts
