@@ -11,6 +11,8 @@ import static io.github.samarthshubham.clinic.security.Permission.COVERAGE_READ;
 import static io.github.samarthshubham.clinic.security.Permission.COVERAGE_WRITE;
 import static io.github.samarthshubham.clinic.security.Permission.ENCOUNTER_WRITE;
 import static io.github.samarthshubham.clinic.security.Permission.MEDICATION_WRITE;
+import static io.github.samarthshubham.clinic.security.Permission.MESSAGE_READ;
+import static io.github.samarthshubham.clinic.security.Permission.MESSAGE_WRITE;
 import static io.github.samarthshubham.clinic.security.Permission.ORDER_WRITE;
 import static io.github.samarthshubham.clinic.security.Permission.PATIENT_READ;
 import static io.github.samarthshubham.clinic.security.Permission.PATIENT_WRITE;
@@ -58,7 +60,9 @@ public final class RolePermissions {
           COVERAGE_READ,
           COVERAGE_WRITE,
           PRIOR_AUTH_READ,
-          PRIOR_AUTH_WRITE);
+          PRIOR_AUTH_WRITE,
+          MESSAGE_READ,
+          MESSAGE_WRITE);
 
   private static final Map<Role, Set<Permission>> PERMISSIONS =
       Map.of(

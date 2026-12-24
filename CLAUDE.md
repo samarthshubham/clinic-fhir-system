@@ -47,7 +47,7 @@ clinic-api/         Spring Boot backend (Maven)
                     PractitionerController, ConditionController, MedicationController,
                     AppointmentController, ServiceRequestController, DocumentationController,
                     DiagnosticReportController, CarePlanController, GoalController,
-                    CoverageController, DashboardController, AlertController, AuthController
+                    CoverageController, DashboardController, AlertController, MessageController, AuthController
     service/        PatientService, EncounterService, VitalsService,
                     PractitionerService, ConditionService, MedicationService,
                     AppointmentService, ServiceRequestService, DiagnosticReportService,
@@ -55,6 +55,7 @@ clinic-api/         Spring Boot backend (Maven)
                     SnapshotService, TrendsService, TimelineService,
                     DashboardService, ConditionEvaluationService,
                     HighBpAlertService, Notifier, LoggingSmsNotifier, FlagNotifier, AlertService,
+                    MessageService (patient and care team messages as FHIR Communication),
                     AuthService, TokenService, StaffAccountBootstrap
     service/dtr/    DtrPrepopulationService (prefills a DTR Questionnaire from the provider chart into a
                     QuestionnaireResponse, `information-origin` = auto-client), DtrExpressionEvaluator
@@ -65,7 +66,7 @@ clinic-api/         Spring Boot backend (Maven)
     mapper/         PatientMapper, EncounterMapper, ObservationMapper,
                     PractitionerMapper, ConditionMapper, MedicationMapper,
                     AppointmentMapper, ServiceRequestMapper, DiagnosticReportMapper,
-                    CarePlanMapper, GoalMapper, CoverageMapper, FlagMapper, DocumentationMapper (DTR form),
+                    CarePlanMapper, GoalMapper, CoverageMapper, FlagMapper, CommunicationMapper, DocumentationMapper (DTR form),
                     PageMapper (search result → PageResponse), FhirValues,
                     UsCoreProfiles (US Core 7.0.0 meta.profile URLs)
     dto/            PatientRequest, EncounterRequest, VitalsRequest,
@@ -81,7 +82,8 @@ clinic-api/         Spring Boot backend (Maven)
                     DataPoint, BpSeries, SimpleSeries, ClinicianAlert, AlertResponse,
                     GroupedObservation, PatientSummary, DocumentationRequest, DocumentationItemAnswers,
                     DocumentationResponse, DocumentationItem, DocumentationAnswer, DocumentationValue,
-                    DocumentationCoding, DocumentationEnableWhen,
+                    DocumentationCoding, DocumentationEnableWhen, NewThreadRequest, ReplyRequest,
+                    MessageResponse, MessageThreadSummary, MessageThreadResponse, UnreadCountResponse, MessageActor,
                     LoginRequest, RefreshRequest, TokenResponse, AuthUser  (all Java records)
     exception/      ResourceNotFoundException, ReferenceValidationException,
                     UnauthorizedWebhookException, DocumentationNotFoundException (404),
@@ -499,7 +501,7 @@ Base URL: `http://localhost:9090`
 | `POST` | `/api/auth/login` | `{username, password}` → `TokenResponse` (access 15 min + refresh 7 days) |
 | `POST` | `/api/auth/refresh` | `{refreshToken}` → new `TokenResponse` |
 
-Every other `/api/**` endpoint needs `Authorization: Bearer <accessToken>` (except the alert webhook). Each controller method has `@PreAuthorize("hasAuthority('<permission>')")`; `RolePermissions` maps roles to permissions — see `docs/10-auth.md`; `coverage:read` / `coverage:write` go to FRONT_DESK and CLINICIAN (and ADMIN). New endpoints must get a `@PreAuthorize` and a row in `AuthorizationMatrixTest`. `@WebMvcTest` controller tests use `@Import(SecurityConfig.class)` + `@WithRole(Role.ADMIN)`. Endpoints a patient may use for **their own** record add `or @patientAccess.isSelf(#id)` (`security/PatientAccess`, `patient_id` claim); `PATIENT` has no permissions of its own. Frontend auth (service, interceptor, guards) lives in `care-platform/libs/auth` (`@care-platform/auth`), configured per app with `provideAuth({...})`.
+Every other `/api/**` endpoint needs `Authorization: Bearer <accessToken>` (except the alert webhook). Each controller method has `@PreAuthorize("hasAuthority('<permission>')")`; `RolePermissions` maps roles to permissions — see `docs/10-auth.md`; `coverage:read` / `coverage:write` go to FRONT_DESK and CLINICIAN (and ADMIN); `message:read` / `message:write` go to CLINICIAN and ADMIN only. New endpoints must get a `@PreAuthorize` and a row in `AuthorizationMatrixTest`. `@WebMvcTest` controller tests use `@Import(SecurityConfig.class)` + `@WithRole(Role.ADMIN)`. Endpoints a patient may use for **their own** record add `or @patientAccess.isSelf(#id)` (`security/PatientAccess`, `patient_id` claim); message conversation endpoints add `or @patientAccess.ownsThread(#id)`, which answers 404 for another patient's conversation; `PATIENT` has no permissions of its own. Frontend auth (service, interceptor, guards) lives in `care-platform/libs/auth` (`@care-platform/auth`), configured per app with `provideAuth({...})`.
 
 ### CRUD — return response DTOs (`application/json`)
 
@@ -561,6 +563,20 @@ Every other `/api/**` endpoint needs `Authorization: Bearer <accessToken>` (exce
 | `POST` | `/api/alerts/bp-subscription` | HAPI rest-hook webhook (empty body, `X-Alert-Secret` header required) — alerts clinicians via every `Notifier` (mock SMS log + `FlagNotifier`) on systolic BP above `systolic-critical`; alerts carry only Patient/Observation references |
 | `GET` | `/api/alerts?status=active` | Stored alerts (FHIR `Flag`) newest first → `PageResponse<AlertResponse>` (`alert:read`) |
 | `POST` | `/api/alerts/{id}/acknowledge` | Mark an alert inactive → `AlertResponse` (`alert:write`) |
+
+### Messages
+
+In-app only (no SMS or email). Each message is a FHIR `Communication` (category `message-category#patient-message`); replies set `inResponseTo` to the first message, whose `thread-status` extension is `open` or `resolved`. For a patient the sender and subject always come from the token.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/messages/threads?status=&patientId=` | Conversation summaries, newest first (`message:read`, or a patient for their own; another `patientId` → 404) |
+| `GET` | `/api/messages/threads/{id}` | Conversation with messages; sets `received` on the reader's unread messages (`message:read` or `@patientAccess.ownsThread`) |
+| `POST` | `/api/messages/threads` | Start a conversation (`message:write`, or a patient) |
+| `POST` | `/api/messages/threads/{id}/replies` | Reply; a patient reply reopens a resolved conversation (`message:write` or `ownsThread`) |
+| `POST` | `/api/messages/threads/{id}/read` | Mark the reader's unread messages received (`message:read` or `ownsThread`) |
+| `POST` | `/api/messages/threads/{id}/resolve` | Resolve (`message:write`; patients get 403) |
+| `GET` | `/api/messages/unread-count` | `{unreadCount}` for the reader (`message:read`, or a patient) |
 
 ---
 

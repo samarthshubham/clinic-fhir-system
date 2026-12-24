@@ -879,11 +879,20 @@ class ApiClient {
 
   async cascadeDeletePatient(id: string): Promise<void> {
     // Order matters: delete referencing resources before the resources they reference.
+    // Communication (message) → Patient, and a reply → its first message, so newest first;
     // QuestionnaireResponse (DTR) → Coverage, ServiceRequest, Patient;
     // Coverage → Patient;
     // Flag (clinician alert) → Observation; CarePlan → Goal, Condition;
     // DiagnosticReport → ServiceRequest, Observation;
     // ServiceRequest, Observation → Encounter; everything → Patient.
+
+    const messageIds = await this.searchFhirIds(
+      'Communication',
+      `patient=${id}&_sort=-sent`,
+    );
+    for (const mid of messageIds) {
+      await this.deleteFhirById('Communication', mid);
+    }
 
     const responseIds = await this.searchFhirIds(
       'QuestionnaireResponse',

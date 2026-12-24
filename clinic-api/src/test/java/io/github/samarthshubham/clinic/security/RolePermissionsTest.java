@@ -31,6 +31,15 @@ class RolePermissionsTest {
   }
 
   @Test
+  void onlyClinicalStaffMayReadAndWriteMessages() {
+    assertThat(RolePermissions.permissionsFor(Role.CLINICIAN))
+        .contains(Permission.MESSAGE_READ, Permission.MESSAGE_WRITE);
+    assertThat(RolePermissions.permissionsFor(Role.FRONT_DESK))
+        .doesNotContain(Permission.MESSAGE_READ, Permission.MESSAGE_WRITE);
+    assertThat(RolePermissions.permissionsFor(Role.PATIENT)).isEmpty();
+  }
+
+  @Test
   void frontDeskIsLimitedToRegistrationSchedulingAndInsurance() {
     assertThat(RolePermissions.permissionsFor(Role.FRONT_DESK))
         .containsExactlyInAnyOrder(
