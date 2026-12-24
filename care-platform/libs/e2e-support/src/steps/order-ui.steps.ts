@@ -6,6 +6,9 @@ const orderDialog = () => cy.get('mat-dialog-container');
 const pendingOrder = (display: string) =>
   cy.contains('li.order-row', display, { timeout: 15_000 });
 
+// Dialogs autofocus only after their open animation, stealing focus from earlier clicks.
+const waitForDialogFocus = (dialog: string) => cy.focused().closest(dialog);
+
 function choose(
   select: Cypress.Chainable<JQuery<HTMLElement>>,
   option: string | RegExp,
@@ -27,6 +30,7 @@ function placeOrder(
   cy.get(entryPoint)
     .contains('button', 'New order', { timeout: 15_000 })
     .click();
+  waitForDialogFocus('mat-dialog-container');
   orderDialog().find('input[formcontrolname="display"]').type(display).blur();
   choose(orderSelect('category'), category);
   choose(orderSelect('codeSystem'), system);
@@ -86,9 +90,6 @@ const documentation = () => cy.get('cp-documentation-dialog');
 const question = (linkId: string) =>
   documentation().find(`[data-link-id="${linkId}"]`);
 const questionSelect = (linkId: string) => question(linkId).find('mat-select');
-// The dialog autofocuses only after its open animation, stealing focus from earlier clicks.
-const waitForDocumentationFocus = () =>
-  cy.focused().closest('cp-documentation-dialog');
 
 Given('the payer offers the MRI documentation questionnaire', () => {
   cy.task('ensureMriDtrFixtures', null, { timeout: 780_000 });
@@ -111,7 +112,7 @@ When('I open documentation from the order dialog', () => {
     cy.spy(window.console, 'error').as('documentationConsoleErrors');
   });
   orderDialog().contains('button', 'Complete documentation').click();
-  waitForDocumentationFocus();
+  waitForDialogFocus('cp-documentation-dialog');
 });
 
 Then('the MRI form shows the diagnosis prefilled from the chart', () => {
@@ -149,7 +150,7 @@ When(
   'I reopen documentation from the pending order {string}',
   (display: string) => {
     pendingOrder(display).contains('button', 'Complete documentation').click();
-    waitForDocumentationFocus();
+    waitForDialogFocus('cp-documentation-dialog');
   },
 );
 
