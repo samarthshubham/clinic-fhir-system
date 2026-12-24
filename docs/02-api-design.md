@@ -719,14 +719,15 @@ Text is plain: 1 to 2000 characters after trimming, with no control characters e
       "lastMessageAt": "2026-12-01T09:10:00Z",
       "lastMessagePreview": "Please log your readings twice a day for a week.",
       "lastSenderType": "practitioner",
-      "unreadCount": 1
+      "unreadCount": 1,
+      "careTeamName": "Anika Patel"
     }
   ],
   "total": 1
 }
 ```
 
-`unreadCount` counts the other side's messages without `received`: practitioner messages for a patient, patient messages for staff. The preview is the last message cut to 120 characters.
+`unreadCount` counts the other side's messages without `received`: practitioner messages for a patient, patient messages for staff. The preview is the last message cut to 120 characters. `careTeamName` is the sender name of the latest care team message, `null` until the care team has written.
 
 ### GET /api/messages/threads/{id}
 `message:read`, or the patient the conversation is about. Returns `MessageThreadResponse`, the summary fields plus `messages[]` oldest first:

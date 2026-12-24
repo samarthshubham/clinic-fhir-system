@@ -243,3 +243,99 @@ Then(
     cy.get('@insuranceConsoleError').should('not.have.been.called');
   },
 );
+
+const MESSAGES_TAB = 'nav.pa-bottom-nav button';
+
+When('the patient opens Messages', () => {
+  cy.viewport('iphone-x');
+  inPatientApp({ tab: MESSAGES_TAB }, ({ tab }) => {
+    cy.window().then((window) =>
+      cy.spy(window.console, 'error').as('messagesConsoleError'),
+    );
+    cy.contains(tab, 'Messages').click();
+    cy.location('pathname').should('eq', '/messages');
+  });
+});
+
+Then(
+  'the patient sees the unread conversation {string} and a dot on the Messages tab',
+  (topic: string) => {
+    inPatientApp({ topic, tab: MESSAGES_TAB }, (expected) => {
+      cy.contains('.pa-msg-card', expected.topic, { timeout: 15_000 })
+        .find('[aria-label="Unread"]')
+        .should('be.visible');
+      cy.contains(expected.tab, 'Messages')
+        .find('.pa-nav-dot')
+        .should('be.visible');
+    });
+  },
+);
+
+When('the patient opens the conversation {string}', (topic: string) => {
+  inPatientApp({ topic }, (expected) => {
+    cy.contains('.pa-msg-card', expected.topic).click();
+    cy.contains('h2', expected.topic).should('be.visible');
+  });
+});
+
+Then('the conversation shows {string} from the care team', (text: string) => {
+  inPatientApp({ text }, (expected) => {
+    cy.contains('.app-thread__item', expected.text, { timeout: 15_000 })
+      .should('be.visible')
+      .and('not.have.class', 'app-thread__item--own');
+  });
+});
+
+Then('the conversation shows {string} from the patient', (text: string) => {
+  inPatientApp({ text }, (expected) => {
+    cy.contains('.app-thread__item--own', expected.text, {
+      timeout: 15_000,
+    }).should('be.visible');
+    cy.get('@messagesConsoleError').should('not.have.been.called');
+  });
+});
+
+Then('the Messages tab has no dot after going back to the list', () => {
+  inPatientApp({ tab: MESSAGES_TAB }, ({ tab }) => {
+    cy.get('[aria-label="Back to messages"]').click();
+    cy.get('.pa-msg-card').should('be.visible');
+    cy.get('.pa-msg-card [aria-label="Unread"]').should('not.exist');
+    cy.contains(tab, 'Messages').find('.pa-nav-dot').should('not.exist');
+  });
+});
+
+When('the patient replies {string}', (text: string) => {
+  inPatientApp({ text }, (reply) => {
+    cy.get('textarea[aria-label="Write a message"]').type(reply.text);
+    cy.get('button[aria-label="Send"]').click();
+    cy.get('textarea[aria-label="Write a message"]').should('have.value', '');
+  });
+});
+
+When('the patient sends a new message without a topic or text', () => {
+  inPatientApp({}, () => {
+    cy.get('button[aria-label="New message"]').click();
+    cy.contains('mat-dialog-container button', 'Send').click();
+  });
+});
+
+Then('the patient is asked for the topic and the message', () => {
+  inPatientApp({}, () => {
+    cy.contains('mat-error', 'Topic is required').should('be.visible');
+    cy.contains('mat-error', 'Message is required').should('be.visible');
+  });
+});
+
+When(
+  'the patient sends a new message {string} saying {string}',
+  (topic: string, text: string) => {
+    inPatientApp({ topic, text }, (message) => {
+      cy.get('input[formcontrolname="topic"]').type(message.topic);
+      cy.get('textarea[formcontrolname="text"]').type(message.text);
+      cy.contains('mat-dialog-container button', 'Send').click();
+      cy.contains('h2', message.topic, { timeout: 15_000 }).should(
+        'be.visible',
+      );
+    });
+  },
+);

@@ -11,4 +11,5 @@ public record MessageThreadSummary(
     OffsetDateTime lastMessageAt,
     String lastMessagePreview,
     String lastSenderType,
-    int unreadCount) {}
+    int unreadCount,
+    String careTeamName) {}

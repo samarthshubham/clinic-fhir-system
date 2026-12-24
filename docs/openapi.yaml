@@ -3126,6 +3126,11 @@ components:
         unreadCount:
           type: integer
           description: The other side's messages the reader hasn't opened
+        careTeamName:
+          type: string
+          nullable: true
+          description: Sender name of the latest care team message
+          example: Anika Patel
 
     MessageThreadResponse:
       allOf:

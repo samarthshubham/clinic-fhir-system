@@ -17,6 +17,21 @@
   display: none;
 }
 
+.pa-tab-icon,
+.pa-nav-item .ico {
+  position: relative;
+}
+
+.pa-nav-dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--px-accent);
+}
+
 // ── Bottom nav ───────────────────────────────────────────────────────────────
 .pa-bottom-nav {
   position: fixed;

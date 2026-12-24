@@ -136,6 +136,28 @@ class CommunicationMapperTest {
     assertThat(forCareTeam.lastSenderType()).isEqualTo("practitioner");
     assertThat(forCareTeam.unreadCount()).isEqualTo(1);
     assertThat(forPatient.unreadCount()).isEqualTo(1);
+    assertThat(forPatient.careTeamName()).isEqualTo(DR_PATEL.name());
+  }
+
+  @Test
+  void careTeamNameIsTheLatestCareTeamSenderEvenAfterThePatientWritesAgain() {
+    Communication thread = patientThread();
+    Communication answer =
+        mapper.reply(thread, DR_PATEL, "org1", "Please log them.", SENT.plusSeconds(60));
+    Communication followUp = mapper.reply(thread, TONY, "org1", "Will do.", SENT.plusSeconds(120));
+
+    assertThat(
+            mapper
+                .toThread(thread, List.of(followUp, answer), MessageActor.Side.PATIENT)
+                .careTeamName())
+        .isEqualTo(DR_PATEL.name());
+  }
+
+  @Test
+  void careTeamNameIsNullUntilTheCareTeamHasWritten() {
+    assertThat(
+            mapper.toSummary(patientThread(), List.of(), MessageActor.Side.PATIENT).careTeamName())
+        .isNull();
   }
 
   @Test

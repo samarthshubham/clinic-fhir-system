@@ -64,6 +64,7 @@
         class="pa-nav-item"
         [class.active]="activeTab() === 'messages'"
         [attr.aria-current]="activeTab() === 'messages' ? 'page' : null"
+        [attr.aria-label]="hasUnreadMessages() ? 'Messages, unread' : null"
         (click)="navigate('messages')"
       >
         <span class="ico">
@@ -75,6 +76,9 @@
               stroke-linejoin="round"
             />
           </svg>
+          @if (hasUnreadMessages()) {
+          <span class="pa-nav-dot" aria-hidden="true"></span>
+          }
         </span>
         Messages
       </button>
@@ -141,7 +145,7 @@
     <router-outlet />
   </main>
 
-  @if (showNav()) {
+  @if (showNav() && !conversationOpen()) {
   <nav class="pa-bottom-nav" role="tablist">
     <button
       class="pa-tab"
@@ -188,6 +192,7 @@
       [class.active]="activeTab() === 'messages'"
       role="tab"
       [attr.aria-selected]="activeTab() === 'messages'"
+      [attr.aria-label]="hasUnreadMessages() ? 'Messages, unread' : null"
       (click)="navigate('messages')"
     >
       <span class="pa-tab-icon">
@@ -199,6 +204,9 @@
             stroke-linejoin="round"
           />
         </svg>
+        @if (hasUnreadMessages()) {
+        <span class="pa-nav-dot" aria-hidden="true"></span>
+        }
       </span>
       Messages
     </button>

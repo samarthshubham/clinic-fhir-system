@@ -126,7 +126,8 @@ public class CommunicationMapper {
         FhirValues.offsetDateTime(last.getSentElement()),
         preview(text(last)),
         senderType(last),
-        (int) messages.stream().filter(message -> isUnreadFor(message, reader)).count());
+        (int) messages.stream().filter(message -> isUnreadFor(message, reader)).count(),
+        latestCareTeamName(messages));
   }
 
   public MessageThreadResponse toThread(
@@ -142,6 +143,7 @@ public class CommunicationMapper {
         summary.lastMessagePreview(),
         summary.lastSenderType(),
         summary.unreadCount(),
+        summary.careTeamName(),
         inSentOrder(thread, replies).stream().map(this::toMessage).toList());
   }
 
@@ -175,6 +177,15 @@ public class CommunicationMapper {
                 (Communication message) -> FhirValues.offsetDateTime(message.getSentElement()),
                 Comparator.nullsFirst(Comparator.comparing(OffsetDateTime::toInstant))))
         .toList();
+  }
+
+  private static String latestCareTeamName(List<Communication> messagesInSentOrder) {
+    return messagesInSentOrder.reversed().stream()
+        .filter(message -> senderSide(message) == MessageActor.Side.CARE_TEAM)
+        .map(message -> message.getSender().getDisplay())
+        .filter(name -> name != null && !name.isBlank())
+        .findFirst()
+        .orElse(null);
   }
 
   private static MessageActor.Side senderSide(Communication message) {
