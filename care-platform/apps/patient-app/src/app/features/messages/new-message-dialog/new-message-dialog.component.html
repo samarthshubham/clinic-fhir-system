@@ -1,0 +1,36 @@
+<h2 mat-dialog-title>New message</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content class="app-new-message__fields">
+    <mat-form-field appearance="outline">
+      <mat-label>Topic</mat-label>
+      <input matInput formControlName="topic" maxlength="120" required />
+      <mat-error>Topic is required</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Message</mat-label>
+      <textarea
+        matInput
+        formControlName="text"
+        rows="5"
+        maxlength="2000"
+        required
+      ></textarea>
+      <mat-error>Message is required</mat-error>
+    </mat-form-field>
+
+    @if (state() === 'error') {
+      <p class="app-new-message__error" role="alert">
+        Your message wasn't sent. Try again.
+      </p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="state() === 'sending'">
+      {{ state() === 'sending' ? 'Sending…' : 'Send' }}
+    </button>
+  </mat-dialog-actions>
+</form>

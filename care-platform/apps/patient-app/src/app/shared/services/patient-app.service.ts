@@ -10,6 +10,10 @@ import {
   PostVitalsRequest,
   AppointmentResponse,
   PageResponse,
+  Message,
+  MessageThread,
+  MessageThreadSummary,
+  NewMessageThread,
 } from '../models/patient-app.models';
 
 @Injectable({ providedIn: 'root' })
@@ -68,5 +72,34 @@ export class PatientAppService {
             );
         }),
       );
+  }
+
+  getMessageThreads(): Observable<MessageThreadSummary[]> {
+    return this.http
+      .get<PageResponse<MessageThreadSummary>>('/api/messages/threads')
+      .pipe(map((page) => page.items));
+  }
+
+  getMessageThread(threadId: string): Observable<MessageThread> {
+    return this.http.get<MessageThread>(
+      `/api/messages/threads/${encodeURIComponent(threadId)}`,
+    );
+  }
+
+  startMessageThread(body: NewMessageThread): Observable<MessageThread> {
+    return this.http.post<MessageThread>('/api/messages/threads', body);
+  }
+
+  replyToThread(threadId: string, text: string): Observable<Message> {
+    return this.http.post<Message>(
+      `/api/messages/threads/${encodeURIComponent(threadId)}/replies`,
+      { text },
+    );
+  }
+
+  getUnreadMessageCount(): Observable<number> {
+    return this.http
+      .get<{ unreadCount: number }>('/api/messages/unread-count')
+      .pipe(map((response) => response.unreadCount));
   }
 }

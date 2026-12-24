@@ -59,6 +59,7 @@ class MessageControllerTest {
           TEXT,
           "patient",
           0,
+          null,
           List.of(new MessageResponse("c1", "patient", "Tony Stark", TEXT, SENT, null)));
 
   @Autowired private MockMvcTester mvc;

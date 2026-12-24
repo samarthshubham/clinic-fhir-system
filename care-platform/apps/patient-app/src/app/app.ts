@@ -10,6 +10,7 @@ import { filter, map, startWith } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { AuthService, SkipLinkComponent } from '@care-platform/auth';
+import { MessageInboxService } from '@shared/services/message-inbox.service';
 
 @Component({
   selector: 'app-root',
@@ -30,6 +31,13 @@ export class App {
     ),
     { initialValue: this.router.url },
   );
+
+  private readonly unreadCount = toSignal(
+    inject(MessageInboxService).unreadCount$,
+    { initialValue: 0 },
+  );
+
+  readonly hasUnreadMessages = computed(() => this.unreadCount() > 0);
 
   readonly desktop = toSignal(
     inject(BreakpointObserver)
@@ -54,6 +62,11 @@ export class App {
     if (url.startsWith('/insurance')) return 'insurance';
     if (url.startsWith('/profile')) return 'profile';
     return 'home';
+  });
+
+  readonly conversationOpen = computed(() => {
+    const [path, query] = this.url().split('?');
+    return path === '/messages' && new URLSearchParams(query).has('thread');
   });
 
   readonly patientName = computed(() => this.auth.user()?.name ?? '');

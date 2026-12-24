@@ -1,0 +1,89 @@
+@let current = view();
+<header class="app-thread__header">
+  <a
+    mat-icon-button
+    class="app-thread__back"
+    [routerLink]="[]"
+    [queryParams]="{}"
+    aria-label="Back to messages"
+  >
+    <mat-icon aria-hidden="true">chevron_left</mat-icon>
+  </a>
+  <div class="app-thread__titles">
+    @if (current.kind === 'ready') {
+      <h2 class="app-thread__topic">{{ current.thread.topic }}</h2>
+      <div class="app-thread__team">
+        {{ current.thread.careTeamName ?? careTeam }}
+      </div>
+    }
+  </div>
+</header>
+
+<div class="app-thread__messages" aria-live="polite">
+  @if (current.kind === 'loading') {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading conversation" />
+  } @else if (current.kind === 'error') {
+    <p class="app-thread__notice" role="alert">
+      This conversation couldn't be loaded.
+    </p>
+  } @else if (current.kind === 'ready') {
+    <ol class="app-thread__list">
+      @for (item of current.thread.messages; track item.id) {
+        <li
+          class="app-thread__item"
+          [class.app-thread__item--own]="item.senderType === 'patient'"
+        >
+          <p class="app-thread__bubble">{{ item.text }}</p>
+          <div class="app-thread__meta">
+            {{
+              item.senderType === 'patient'
+                ? 'You'
+                : (item.senderName ?? careTeam)
+            }}
+            · {{ bubbleTime(item.sentAt) }}
+          </div>
+        </li>
+      }
+    </ol>
+  }
+  <div #end></div>
+</div>
+
+@if (current.kind === 'ready') {
+  <div class="app-thread__composer">
+    @if (sendFailed()) {
+      <p class="app-thread__error" role="alert">
+        Your message wasn't sent. Try again.
+      </p>
+    }
+    <form class="app-thread__form" (submit)="$event.preventDefault(); send()">
+      <mat-form-field
+        class="app-thread__field"
+        appearance="outline"
+        subscriptSizing="dynamic"
+      >
+        <textarea
+          matInput
+          rows="1"
+          cdkTextareaAutosize
+          cdkAutosizeMaxRows="4"
+          [formControl]="message"
+          maxlength="2000"
+          aria-label="Write a message"
+          placeholder="Write a message"
+          (keydown.enter)="sendOnEnter($event)"
+        ></textarea>
+        <mat-error>Write a message first</mat-error>
+      </mat-form-field>
+      <button
+        mat-mini-fab
+        class="app-thread__send"
+        type="submit"
+        aria-label="Send"
+        [disabled]="sending()"
+      >
+        <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+      </button>
+    </form>
+  </div>
+}

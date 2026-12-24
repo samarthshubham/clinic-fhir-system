@@ -13,4 +13,5 @@ public record MessageThreadResponse(
     String lastMessagePreview,
     String lastSenderType,
     int unreadCount,
+    String careTeamName,
     List<MessageResponse> messages) {}

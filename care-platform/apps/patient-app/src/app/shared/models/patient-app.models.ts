@@ -151,3 +151,31 @@ interface InsuranceAmount {
   value: number;
   currency: string;
 }
+
+export interface MessageThreadSummary {
+  id: string;
+  topic: string | null;
+  status: string;
+  lastMessageAt: string | null;
+  lastMessagePreview: string | null;
+  lastSenderType: 'patient' | 'practitioner';
+  unreadCount: number;
+  careTeamName: string | null;
+}
+
+export interface Message {
+  id: string;
+  senderType: 'patient' | 'practitioner';
+  senderName: string | null;
+  text: string | null;
+  sentAt: string | null;
+}
+
+export interface MessageThread extends MessageThreadSummary {
+  messages: Message[];
+}
+
+export interface NewMessageThread {
+  topic: string;
+  text: string;
+}
