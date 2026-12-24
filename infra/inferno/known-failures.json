@@ -27,7 +27,7 @@
       "run": "dtr_payer_server_v220_questionnaire_operations",
       "test_id": "dtr_payer_server_v220-dtr_payer_server_v220_questionnaire_operations-dtr_payer_v220_questionnaire_design-dtr_v220_payer_questionnaire_expression_language",
       "result": "fail",
-      "reason": "Five MRI form item expressions are FHIRPath, not CQL (ADR 0005)",
+      "reason": "Some item expressions are FHIRPath, not CQL: in the MRI form, the echocardiogram answer expressions and the polysomnography body mass index (ADR 0005)",
       "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#4-known-conformance-gaps"
     },
     {
@@ -41,22 +41,8 @@
       "run": "dtr_payer_server_v220_questionnaire_operations",
       "test_id": "dtr_payer_server_v220-dtr_payer_server_v220_questionnaire_operations-dtr_payer_server_v220_must_support-dtr_v220_payer_questionnaire_base_must_support",
       "result": "fail",
-      "reason": "The forms do not use every Questionnaire must-support element yet (E9-S14)",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/issues/211"
-    },
-    {
-      "run": "dtr_payer_server_v220_questionnaire_operations",
-      "test_id": "dtr_payer_server_v220-dtr_payer_server_v220_questionnaire_operations-dtr_payer_server_v220_must_support-dtr_v220_payer_questionnaire_standard_must_support",
-      "result": "fail",
-      "reason": "The forms do not use every Questionnaire must-support element yet (E9-S14)",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/issues/211"
-    },
-    {
-      "run": "dtr_payer_server_v220_questionnaire_operations",
-      "test_id": "dtr_payer_server_v220-dtr_payer_server_v220_questionnaire_operations-dtr_payer_server_v220_must_support-dtr_v220_payer_questionnaire_adaptive_search_must_support",
-      "result": "fail",
-      "reason": "The adaptive home oxygen form does not use every adaptive search must-support element yet (E9-S14)",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/issues/211"
+      "reason": "Kit and guide conflict: the test looks for rendering-xhtml and valueReference on answerOption.value[x]; DTR 2.2.0 and R4 make a form or its responses invalid with either",
+      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#4-known-conformance-gaps"
     }
   ],
   "pdex": [

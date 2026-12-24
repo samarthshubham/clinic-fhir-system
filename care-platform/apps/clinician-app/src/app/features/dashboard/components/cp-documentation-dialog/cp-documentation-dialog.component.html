@@ -28,6 +28,40 @@
             [evaluation]="formState"
             [locked]="!!current.pending"
           />
+          @if (current.model.signatureRequired) {
+            @if (current.model.completed) {
+              @if (current.model.response.signedAt; as signedAt) {
+                <p class="app-documentation__signature">
+                  Signed on {{ signedAt | date: 'd MMM y, h:mm a' }}
+                </p>
+              }
+            } @else {
+              <div
+                class="app-documentation__signature"
+                [attr.data-link-id]="signatureKey"
+              >
+                <mat-checkbox
+                  [formControl]="current.model.signature"
+                  [aria-describedby]="
+                    formState.errors.has(signatureKey)
+                      ? formId + '-signature-error'
+                      : ''
+                  "
+                  >I sign this documentation</mat-checkbox
+                >
+                @if (formState.errors.has(signatureKey)) {
+                  <p
+                    class="app-documentation__error"
+                    [id]="formId + '-signature-error'"
+                    role="alert"
+                  >
+                    The payer needs your signature to complete this
+                    documentation.
+                  </p>
+                }
+              </div>
+            }
+          }
         </form>
       }
     }

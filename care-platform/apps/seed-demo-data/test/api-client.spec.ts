@@ -1191,13 +1191,29 @@ describe('DTR questionnaires', () => {
 
   it('retries the cold SDC snapshot failure once and reports a persistent failure', async () => {
     const message =
-      'Slicing cannot be evaluated in sdc-questionnaire-launchContext';
+      'Slicing cannot be evaluated in http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-launchContext';
     fetchMock
       .mockResolvedValueOnce(textResponse(message, 422))
       .mockResolvedValueOnce(textResponse(message, 422));
     await expect(
       apiClient.putPayerResource({ resourceType: 'Questionnaire', id: 'mri' }),
     ).rejects.toThrow(message);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries the cold snapshot failure of any complex SDC extension', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        textResponse(
+          'Slicing cannot be evaluated: Could not match discriminator (url) for slice Extension.extension:label in profile http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-contextExpression|4.0.0',
+          422,
+        ),
+      )
+      .mockResolvedValueOnce(textResponse('', 200));
+    await apiClient.putPayerResource({
+      resourceType: 'Questionnaire',
+      id: 'echocardiogram',
+    });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

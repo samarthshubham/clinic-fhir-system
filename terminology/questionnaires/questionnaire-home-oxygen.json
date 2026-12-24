@@ -17,6 +17,34 @@
         "system": "http://hl7.org/fhir/version-algorithm",
         "code": "semver"
       }
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/cqf-library",
+      "valueCanonical": "http://praxishealthplan.example/fhir/Library/home-oxygen-prepopulation|1.0.0"
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-performerType",
+      "valueCode": "Practitioner"
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-entryMode",
+      "valueCode": "sequential"
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-signatureRequired",
+      "valueCodeableConcept": {
+        "coding": [
+          {
+            "system": "urn:iso-astm:E1762-95:2013",
+            "code": "1.2.840.10065.1.12.1.1",
+            "display": "Author's Signature"
+          }
+        ]
+      }
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer",
+      "valueUrl": "http://praxishealthplan.example/fhir"
     }
   ],
   "url": "http://praxishealthplan.example/fhir/Questionnaire/home-oxygen",

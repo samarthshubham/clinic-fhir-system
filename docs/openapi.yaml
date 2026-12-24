@@ -1050,7 +1050,8 @@ paths:
       description: >-
         Requires the `order:write` permission (ADMIN, CLINICIAN). Applies the optional answers like
         `PUT`, checks that every enabled required question is answered and saves the
-        QuestionnaireResponse as `completed`.
+        QuestionnaireResponse as `completed`. A form with `signatureRequired` needs
+        `"signed": true`; the response then carries the clinician's signature.
       parameters:
         - $ref: '#/components/parameters/ResourceId'
       requestBody:
@@ -1076,6 +1077,47 @@ paths:
           $ref: '#/components/responses/DocumentationNotFound'
         '409':
           $ref: '#/components/responses/DocumentationCompleted'
+        '422':
+          $ref: '#/components/responses/DocumentationInvalid'
+        '503':
+          $ref: '#/components/responses/PayerUnavailable'
+
+  /api/service-requests/{id}/documentation/evaluate:
+    post:
+      tags: [Service Requests]
+      summary: Evaluate the DTR form's expressions for these answers
+      description: >-
+        Requires the `clinical:read` permission (ADMIN, CLINICIAN). Applies the answers like `PUT`
+        and returns the form with its calculated answers and `enableWhenExpression` results for
+        them. Nothing is saved.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentationRequest'
+            example:
+              answers:
+                - linkId: last-ejection-fraction
+                  values:
+                    - valueDecimal: 35
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: The form with the answers applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentationResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/DocumentationNotFound'
         '422':
           $ref: '#/components/responses/DocumentationInvalid'
         '503':
@@ -2459,6 +2501,76 @@ components:
           allOf:
             - $ref: '#/components/schemas/DocumentationCoding'
           nullable: true
+        valueQuantity:
+          type: object
+          nullable: true
+          properties:
+            value:
+              type: number
+              nullable: true
+            unit:
+              type: string
+              nullable: true
+            system:
+              type: string
+              nullable: true
+            code:
+              type: string
+              nullable: true
+              example: "kg"
+        valueReference:
+          type: object
+          nullable: true
+          properties:
+            reference:
+              type: string
+              example: "Condition/c1"
+            display:
+              type: string
+              nullable: true
+        valueAttachment:
+          type: object
+          nullable: true
+          properties:
+            contentType:
+              type: string
+              nullable: true
+              example: "application/pdf"
+            data:
+              type: string
+              nullable: true
+              description: Base64 content, at most 1 MB
+            title:
+              type: string
+              nullable: true
+            size:
+              type: integer
+              nullable: true
+
+    DocumentationOption:
+      type: object
+      properties:
+        value:
+          $ref: '#/components/schemas/DocumentationValue'
+        exclusive:
+          type: boolean
+          description: questionnaire-optionExclusive; no other answer may be given with it
+        xhtml:
+          type: string
+          nullable: true
+          description: rendering-xhtml of the option value
+
+    DocumentationContext:
+      type: object
+      properties:
+        label:
+          type: string
+          nullable: true
+          example: "Indications on the chart"
+        values:
+          type: array
+          items:
+            type: string
 
     DocumentationAnswer:
       type: object
@@ -2467,7 +2579,7 @@ components:
           $ref: '#/components/schemas/DocumentationValue'
         prefilled:
           type: boolean
-          description: True when the answer came from the chart (information-origin auto-client) unchanged
+          description: True when the answer came from the chart, a calculation or an initial value (information-origin auto-client) unchanged
 
     DocumentationEnableWhen:
       type: object
@@ -2486,24 +2598,40 @@ components:
       properties:
         linkId:
           type: string
+        prefix:
+          type: string
+          nullable: true
         text:
           type: string
           nullable: true
+        textXhtml:
+          type: string
+          nullable: true
+          description: rendering-xhtml of the item text
         type:
           type: string
           example: "boolean"
-          description: FHIR Questionnaire item type (group, display, string, text, boolean, integer, decimal, date, dateTime, choice, open-choice)
+          description: FHIR Questionnaire item type (group, display, string, text, boolean, integer, decimal, date, dateTime, choice, open-choice, quantity, reference, attachment)
         required:
           type: boolean
         repeats:
           type: boolean
         readOnly:
           type: boolean
+        hidden:
+          type: boolean
+          description: questionnaire-hidden; not shown, its answers are kept
+        calculated:
+          type: boolean
+          description: The answers come from the item's calculatedExpression
         options:
           type: array
-          description: answerOption values, or the codes of the item's answerValueSet
+          description: >-
+            answerOption values, or the codes of the item's answerValueSet, then the
+            candidateExpression results and, for a reference item with a lookupQuestionnaire, the
+            patient's completed responses to it
           items:
-            $ref: '#/components/schemas/DocumentationValue'
+            $ref: '#/components/schemas/DocumentationOption'
         enableWhen:
           type: array
           items:
@@ -2512,6 +2640,29 @@ components:
           type: string
           nullable: true
           enum: [all, any, null]
+        enabledByExpression:
+          type: boolean
+          nullable: true
+          description: Result of the item's enableWhenExpression; null when it has none
+        mimeTypes:
+          type: array
+          items:
+            type: string
+        unitOptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentationCoding'
+        referenceResources:
+          type: array
+          items:
+            type: string
+        lookupQuestionnaire:
+          type: string
+          nullable: true
+        context:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentationContext'
         answers:
           type: array
           items:
@@ -2541,6 +2692,12 @@ components:
         status:
           type: string
           enum: [in-progress, completed]
+        signatureRequired:
+          type: boolean
+        signedAt:
+          type: string
+          nullable: true
+          description: When the clinician signed the completed form
         items:
           type: array
           items:
@@ -2567,6 +2724,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DocumentationItemAnswers'
+        signed:
+          type: boolean
+          nullable: true
+          description: The clinician signs the form; needed to complete a form with signatureRequired
 
     ServiceRequestResponse:
       type: object

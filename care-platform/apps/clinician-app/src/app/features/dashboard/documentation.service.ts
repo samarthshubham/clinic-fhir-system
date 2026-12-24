@@ -24,6 +24,13 @@ export class DocumentationService {
     );
   }
 
+  evaluate(orderId: string, request: DocumentationRequest) {
+    return this.http.post<DocumentationResponse>(
+      this.url(orderId) + '/evaluate',
+      request,
+    );
+  }
+
   private url(orderId: string): string {
     return (
       '/api/service-requests/' + encodeURIComponent(orderId) + '/documentation'

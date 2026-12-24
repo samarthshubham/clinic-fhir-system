@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
@@ -12,6 +13,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -19,6 +21,8 @@ import {
 } from '@angular/material/dialog';
 import {
   catchError,
+  debounceTime,
+  distinctUntilChanged,
   exhaustMap,
   finalize,
   map,
@@ -28,7 +32,10 @@ import {
   Subject,
   switchMap,
 } from 'rxjs';
-import { DocumentationForm } from '@features/dashboard/documentation-form';
+import {
+  DocumentationForm,
+  SIGNATURE_KEY,
+} from '@features/dashboard/documentation-form';
 import { DocumentationRequest } from '@features/dashboard/documentation.model';
 import { DocumentationService } from '@features/dashboard/documentation.service';
 import { CpQuestionnaireItemsComponent } from '@features/dashboard/components/cp-questionnaire-items/cp-questionnaire-items.component';
@@ -53,8 +60,10 @@ type State =
 @Component({
   selector: 'cp-documentation-dialog',
   imports: [
+    DatePipe,
     ReactiveFormsModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatDialogModule,
     CpQuestionnaireItemsComponent,
   ],
@@ -80,6 +89,7 @@ export class CpDocumentationDialogComponent {
   private readonly attempted = signal<Action | null>(null);
 
   protected readonly formId = this.dialogRef.id + '-form';
+  protected readonly signatureKey = SIGNATURE_KEY;
 
   protected readonly state = toSignal(
     merge(
@@ -154,12 +164,40 @@ export class CpDocumentationDialogComponent {
     ),
   );
 
+  /** The server's evaluation of the form's expressions for the latest answers. */
+  private readonly live = toSignal(
+    toObservable(this.state).pipe(
+      switchMap((state) =>
+        state.status === 'ready' && state.model.live && !state.model.completed
+          ? state.model.form.valueChanges.pipe(
+              debounceTime(400),
+              map(() => state.model.evaluate().request),
+              distinctUntilChanged(
+                (a, b) => JSON.stringify(a) === JSON.stringify(b),
+              ),
+              switchMap((request) =>
+                this.service.evaluate(this.orderId, request).pipe(
+                  map((response) => ({ model: state.model, response })),
+                  catchError(() => of(null)),
+                ),
+              ),
+            )
+          : of(null),
+      ),
+    ),
+    { initialValue: null },
+  );
+
   protected readonly evaluation = computed(() => {
     this.formChanges();
     const state = this.state();
     if (state.status !== 'ready') return null;
     const attempted = this.attempted();
-    const evaluation = state.model.evaluate(attempted === 'complete');
+    const live = this.live();
+    const evaluation = state.model.evaluate(
+      attempted === 'complete',
+      live?.model === state.model ? live.response : null,
+    );
     if (!attempted) evaluation.errors.clear();
     return evaluation;
   });
@@ -173,7 +211,11 @@ export class CpDocumentationDialogComponent {
     if (state.status !== 'ready' || state.pending || state.model.completed)
       return;
     this.attempted.set(action);
-    const { errors, request } = state.model.evaluate(action === 'complete');
+    const live = this.live();
+    const { errors, request } = state.model.evaluate(
+      action === 'complete',
+      live?.model === state.model ? live.response : null,
+    );
     const firstError = errors.keys().next().value;
     if (firstError !== undefined) {
       afterNextRender(
@@ -187,7 +229,7 @@ export class CpDocumentationDialogComponent {
           );
           item
             ?.querySelector<HTMLElement>(
-              'input, textarea, mat-select, [role="alert"]',
+              'input, textarea, mat-select, mat-checkbox input, [role="alert"]',
             )
             ?.focus();
         },

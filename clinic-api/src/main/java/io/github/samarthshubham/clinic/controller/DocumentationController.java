@@ -52,6 +52,15 @@ public class DocumentationController {
     return ResponseEntity.ok(dtrService.completeDocumentation(id, request, practitionerId(jwt)));
   }
 
+  @PreAuthorize("hasAuthority('clinical:read')")
+  @PostMapping("/evaluate")
+  public ResponseEntity<DocumentationResponse> evaluateDocumentation(
+      @PathVariable @NotBlank String id,
+      @Valid @RequestBody DocumentationRequest request,
+      @AuthenticationPrincipal Jwt jwt) {
+    return ResponseEntity.ok(dtrService.evaluateDocumentation(id, request, practitionerId(jwt)));
+  }
+
   private static String practitionerId(Jwt jwt) {
     return jwt == null ? null : jwt.getClaimAsString(JwtConfig.PRACTITIONER_ID_CLAIM);
   }

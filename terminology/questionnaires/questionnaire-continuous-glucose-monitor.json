@@ -62,6 +62,10 @@
     {
       "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/request-specific",
       "valueBoolean": true
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer",
+      "valueUrl": "http://praxishealthplan.example/fhir"
     }
   ],
   "url": "http://praxishealthplan.example/fhir/Questionnaire/continuous-glucose-monitor",
@@ -216,6 +220,34 @@
           "linkId": "problematic-hypoglycemia",
           "text": "Has the patient had problematic hypoglycemia?",
           "type": "boolean"
+        },
+        {
+          "linkId": "severe-hypoglycemia-events",
+          "text": "Severe hypoglycemia events in the last 12 months",
+          "type": "integer",
+          "enableWhen": [
+            {
+              "question": "insulin-treated",
+              "operator": "=",
+              "answerBoolean": true
+            },
+            {
+              "question": "problematic-hypoglycemia",
+              "operator": "=",
+              "answerBoolean": true
+            }
+          ],
+          "enableBehavior": "any",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/minValue",
+              "valueInteger": 0
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/maxValue",
+              "valueInteger": 52
+            }
+          ]
         }
       ]
     },

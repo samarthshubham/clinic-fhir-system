@@ -58,11 +58,13 @@ clinic-api/         Spring Boot backend (Maven)
                     MessageService (patient and care team messages as FHIR Communication),
                     AuthService, TokenService, StaffAccountBootstrap
     service/dtr/    DtrPrepopulationService (prefills a DTR Questionnaire from the provider chart into a
-                    QuestionnaireResponse, `information-origin` = auto-client), DtrExpressionEvaluator
+                    QuestionnaireResponse, `information-origin` = auto-client; evaluates calculated, enableWhen,
+                    candidate and context expressions and `itemPopulationContext` into a DtrFormState), DtrExpressionEvaluator
                     (FHIRPath `initialExpression` / `variable` and `x-fhir-query` via the HL7 FHIRPathEngine),
                     DtrCqlEvaluator (`text/cql` / `text/cql-identifier` statements from the package CQL Libraries via `cqf-fhir-cr`),
                     DtrService (order documentation: QuestionnaireResponse in the provider HAPI, linked to the
-                    order with `qr-context`; enableWhen, required items, information-origin per answer)
+                    order with `qr-context`; enableWhen, required items, information-origin per answer, signature,
+                    lookupQuestionnaire candidates, ValueSets from the payer's preferred terminology server)
     mapper/         PatientMapper, EncounterMapper, ObservationMapper,
                     PractitionerMapper, ConditionMapper, MedicationMapper,
                     AppointmentMapper, ServiceRequestMapper, DiagnosticReportMapper,
@@ -82,7 +84,8 @@ clinic-api/         Spring Boot backend (Maven)
                     DataPoint, BpSeries, SimpleSeries, ClinicianAlert, AlertResponse,
                     GroupedObservation, PatientSummary, DocumentationRequest, DocumentationItemAnswers,
                     DocumentationResponse, DocumentationItem, DocumentationAnswer, DocumentationValue,
-                    DocumentationCoding, DocumentationEnableWhen, NewThreadRequest, ReplyRequest,
+                    DocumentationCoding, DocumentationEnableWhen, DocumentationOption, DocumentationContext,
+                    DocumentationQuantity, DocumentationReference, DocumentationAttachment, NewThreadRequest, ReplyRequest,
                     MessageResponse, MessageThreadSummary, MessageThreadResponse, UnreadCountResponse, MessageActor,
                     LoginRequest, RefreshRequest, TokenResponse, AuthUser  (all Java records)
     exception/      ResourceNotFoundException, ReferenceValidationException,
@@ -534,7 +537,8 @@ Every other `/api/**` endpoint needs `Authorization: Bearer <accessToken>` (exce
 | `GET` | `/api/orders/worklist?view=` | Orders across patients (`needs-action`, `awaiting-payer`, `open`, `completed`) with documentation and prior authorization status, from clinic data only (`clinical:read` and `priorauth:read`) |
 | `GET` | `/api/service-requests/{id}/documentation` | DTR form from the payer's `$questionnaire-package`: saved answers, or prefilled from the chart (not stored) (`clinical:read`) |
 | `PUT` | `/api/service-requests/{id}/documentation` | Save answers per linkId as the order's `in-progress` QuestionnaireResponse (`order:write`) |
-| `POST` | `/api/service-requests/{id}/documentation/complete` | Check enabled required items, save as `completed` (`order:write`); 422 lists missing linkIds |
+| `POST` | `/api/service-requests/{id}/documentation/complete` | Check enabled required items, save as `completed` (`order:write`); 422 lists missing linkIds; a form with `signatureRequired` needs `signed: true` |
+| `POST` | `/api/service-requests/{id}/documentation/evaluate` | The form with these answers, its calculated and `enableWhenExpression` results; nothing saved (`clinical:read`) |
 | `POST` | `/api/prior-auths` | Submit an order for prior authorization and return its current status (`priorauth:write`) |
 | `GET` | `/api/prior-auths?patientId={id}` | List tracked order authorizations for a patient with the decision due time while undecided (`priorauth:read`); an undecided request past it raises one "Decision overdue" Inbox alert |
 | `POST` | `/api/diagnostic-reports` | Create report (auto-completes linked ServiceRequest) |

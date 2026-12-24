@@ -2,21 +2,40 @@
   *ngTemplateOutlet="questions; context: { $implicit: model().response.items }"
 />
 
+<ng-template #itemText let-item>
+  @if (item.prefix) {
+    <span class="app-questionnaire__prefix">{{ item.prefix }}</span>
+  }
+  @if (item.textXhtml) {
+    <span [innerHTML]="markup(item.textXhtml)"></span>
+  } @else {
+    {{ item.text || item.linkId }}
+  }
+</ng-template>
+
 <ng-template #questions let-items>
   @for (item of items; track item.linkId) {
-    @if (evaluation().enabled.has(item.linkId)) {
+    @if (evaluation().enabled.has(item.linkId) && !item.hidden) {
       @let label = item.text || item.linkId;
       @switch (item.type) {
         @case ('group') {
           <section class="app-questionnaire__group">
-            <h3>{{ label }}</h3>
+            <h3>
+              <ng-container
+                *ngTemplateOutlet="itemText; context: { $implicit: item }"
+              />
+            </h3>
             <ng-container
               *ngTemplateOutlet="questions; context: { $implicit: item.items }"
             />
           </section>
         }
         @case ('display') {
-          <p>{{ label }}</p>
+          <p>
+            <ng-container
+              *ngTemplateOutlet="itemText; context: { $implicit: item }"
+            />
+          </p>
         }
         @default {
           @let controls = model().controls(item);
@@ -24,174 +43,311 @@
             @let id = fieldId(item.linkId);
             @let error = evaluation().errors.get(item.linkId);
             @let errorId = id + '-error';
+            @let calculated = evaluation().calculated.get(item.linkId);
             <div
               class="app-questionnaire__question"
               [attr.data-link-id]="item.linkId"
             >
-              @for (control of controls; track $index; let index = $index) {
-                @if (model().completed || item.readOnly) {
-                  <dl class="app-questionnaire__read-only">
-                    <dt>{{ label }}</dt>
-                    <dd>{{ displayAnswer(control.value) || 'Unanswered' }}</dd>
-                    @if (model().prefilled(item, control.value)) {
-                      <dd>Prefilled from the chart</dd>
-                    }
-                  </dl>
-                } @else {
-                  @let controlId = id + '-answer-' + index;
-                  @let labelId = controlId + '-label';
-                  <label [id]="labelId" [attr.for]="controlId">
-                    {{ label
-                    }}{{
-                      controls.length > 1 ? ' (answer ' + (index + 1) + ')' : ''
+              @for (context of item.context ?? []; track $index) {
+                <p class="app-questionnaire__context">
+                  {{ context.label }}:
+                  {{
+                    context.values.length
+                      ? context.values.join(', ')
+                      : 'None found'
+                  }}
+                </p>
+              }
+              @if (calculated) {
+                <dl class="app-questionnaire__read-only">
+                  <dt>
+                    <ng-container
+                      *ngTemplateOutlet="itemText; context: { $implicit: item }"
+                    />
+                  </dt>
+                  <dd>
+                    {{
+                      calculated.length
+                        ? calculated.map(displayAnswer).join(', ')
+                        : 'Not calculated yet'
                     }}
-                    @if (item.required && index === 0) {
-                      (required)
-                    }
-                  </label>
-                  <div class="app-questionnaire__answer">
-                    <mat-form-field
-                      appearance="outline"
-                      subscriptSizing="dynamic"
-                    >
+                  </dd>
+                  <dd>Calculated from the other answers</dd>
+                </dl>
+              } @else {
+                @for (control of controls; track $index; let index = $index) {
+                  @if (model().completed || item.readOnly) {
+                    <dl class="app-questionnaire__read-only">
+                      <dt>
+                        <ng-container
+                          *ngTemplateOutlet="
+                            itemText;
+                            context: { $implicit: item }
+                          "
+                        />
+                      </dt>
+                      <dd>
+                        {{ displayAnswer(control.value) || 'Unanswered' }}
+                      </dd>
+                      @if (model().prefilled(item, control.value)) {
+                        <dd>Prefilled from the chart</dd>
+                      }
+                    </dl>
+                  } @else {
+                    @let controlId = id + '-answer-' + index;
+                    @let labelId = controlId + '-label';
+                    <label [id]="labelId" [attr.for]="controlId">
+                      <ng-container
+                        *ngTemplateOutlet="
+                          itemText;
+                          context: { $implicit: item }
+                        "
+                      />{{
+                        controls.length > 1
+                          ? ' (answer ' + (index + 1) + ')'
+                          : ''
+                      }}
+                      @if (item.required && index === 0) {
+                        (required)
+                      }
+                    </label>
+                    <div class="app-questionnaire__answer">
                       @switch (item.type) {
-                        @case ('boolean') {
-                          <mat-select
-                            [id]="controlId"
-                            [aria-labelledby]="labelId"
-                            [aria-describedby]="error ? errorId : ''"
-                            [formControl]="control"
-                            [required]="item.required && !item.repeats"
-                          >
-                            <mat-option>Unanswered</mat-option>
-                            <mat-option [value]="true">Yes</mat-option>
-                            <mat-option [value]="false">No</mat-option>
-                          </mat-select>
-                        }
-                        @case ('choice') {
-                          <mat-select
-                            [id]="controlId"
-                            [aria-labelledby]="labelId"
-                            [aria-describedby]="error ? errorId : ''"
-                            [formControl]="control"
-                            [compareWith]="model().compareOptions"
-                            [required]="item.required && !item.repeats"
-                          >
-                            <mat-option>Unanswered</mat-option>
-                            @for (option of item.options; track $index) {
-                              <mat-option [value]="fieldValue(option)">
-                                {{ displayAnswer(fieldValue(option)) }}
-                              </mat-option>
-                            }
-                          </mat-select>
-                        }
-                        @case ('open-choice') {
+                        @case ('attachment') {
                           <input
-                            matInput
+                            type="file"
                             [id]="controlId"
                             [attr.aria-labelledby]="labelId"
-                            [aria-describedby]="error ? errorId : ''"
-                            [formControl]="control"
-                            [matAutocomplete]="suggestions"
-                            [required]="item.required && !item.repeats"
+                            [attr.aria-describedby]="error ? errorId : null"
+                            [accept]="(item.mimeTypes ?? []).join(',')"
+                            [disabled]="locked()"
+                            (change)="chooseFile(control, $event)"
                           />
-                          <mat-autocomplete
-                            #suggestions="matAutocomplete"
-                            [displayWith]="displayAnswer"
+                          @if (control.value) {
+                            <span class="app-questionnaire__file">{{
+                              displayAnswer(control.value)
+                            }}</span>
+                          }
+                        }
+                        @case ('quantity') {
+                          <mat-form-field
+                            appearance="outline"
+                            subscriptSizing="dynamic"
                           >
-                            @for (option of item.options; track $index) {
-                              <mat-option [value]="fieldValue(option)">
-                                {{ displayAnswer(fieldValue(option)) }}
-                              </mat-option>
-                            }
-                          </mat-autocomplete>
-                        }
-                        @case ('text') {
-                          <textarea
-                            matInput
-                            rows="3"
-                            [id]="controlId"
-                            [attr.aria-labelledby]="labelId"
-                            [aria-describedby]="error ? errorId : ''"
-                            [formControl]="control"
-                            [required]="item.required && !item.repeats"
-                          ></textarea>
-                        }
-                        @case ('integer') {
-                          <input
-                            matInput
-                            type="number"
-                            step="1"
-                            [id]="controlId"
-                            [attr.aria-labelledby]="labelId"
-                            [aria-describedby]="error ? errorId : ''"
-                            [formControl]="control"
-                            [required]="item.required && !item.repeats"
-                          />
-                        }
-                        @case ('decimal') {
-                          <input
-                            matInput
-                            type="number"
-                            step="any"
-                            [id]="controlId"
-                            [attr.aria-labelledby]="labelId"
-                            [aria-describedby]="error ? errorId : ''"
-                            [formControl]="control"
-                            [required]="item.required && !item.repeats"
-                          />
+                            <input
+                              matInput
+                              type="number"
+                              step="any"
+                              [id]="controlId"
+                              [attr.aria-labelledby]="labelId"
+                              [aria-describedby]="error ? errorId : ''"
+                              [disabled]="locked()"
+                              [value]="quantityValue(control)"
+                              (input)="setQuantityValue(control, $event)"
+                            />
+                          </mat-form-field>
+                          @if (item.unitOptions?.length) {
+                            <mat-form-field
+                              appearance="outline"
+                              subscriptSizing="dynamic"
+                              class="app-questionnaire__unit"
+                            >
+                              <mat-select
+                                [aria-label]="'Unit for ' + label"
+                                [disabled]="locked()"
+                                [value]="quantityUnit(control)"
+                                (selectionChange)="
+                                  setQuantityUnit(control, item, $event.value)
+                                "
+                              >
+                                @for (
+                                  unit of item.unitOptions;
+                                  track unit.code
+                                ) {
+                                  <mat-option [value]="unit.code">{{
+                                    unit.display || unit.code
+                                  }}</mat-option>
+                                }
+                              </mat-select>
+                            </mat-form-field>
+                          }
                         }
                         @default {
-                          <input
-                            matInput
-                            [id]="controlId"
-                            [attr.aria-labelledby]="labelId"
-                            [aria-describedby]="error ? errorId : ''"
-                            [formControl]="control"
-                            [required]="item.required && !item.repeats"
-                          />
+                          <mat-form-field
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                          >
+                            @switch (item.type) {
+                              @case ('boolean') {
+                                <mat-select
+                                  [id]="controlId"
+                                  [aria-labelledby]="labelId"
+                                  [aria-describedby]="error ? errorId : ''"
+                                  [formControl]="control"
+                                  [required]="item.required && !item.repeats"
+                                >
+                                  <mat-option>Unanswered</mat-option>
+                                  <mat-option [value]="true">Yes</mat-option>
+                                  <mat-option [value]="false">No</mat-option>
+                                </mat-select>
+                              }
+                              @case ('open-choice') {
+                                <input
+                                  matInput
+                                  [id]="controlId"
+                                  [attr.aria-labelledby]="labelId"
+                                  [aria-describedby]="error ? errorId : ''"
+                                  [formControl]="control"
+                                  [matAutocomplete]="suggestions"
+                                  [required]="item.required && !item.repeats"
+                                />
+                                <mat-autocomplete
+                                  #suggestions="matAutocomplete"
+                                  [displayWith]="displayAnswer"
+                                >
+                                  @for (option of item.options; track $index) {
+                                    <mat-option
+                                      [value]="fieldValue(option.value)"
+                                    >
+                                      <ng-container
+                                        *ngTemplateOutlet="
+                                          optionText;
+                                          context: { $implicit: option }
+                                        "
+                                      />
+                                    </mat-option>
+                                  }
+                                </mat-autocomplete>
+                              }
+                              @case ('text') {
+                                <textarea
+                                  matInput
+                                  rows="3"
+                                  [id]="controlId"
+                                  [attr.aria-labelledby]="labelId"
+                                  [aria-describedby]="error ? errorId : ''"
+                                  [formControl]="control"
+                                  [required]="item.required && !item.repeats"
+                                ></textarea>
+                              }
+                              @case ('integer') {
+                                <input
+                                  matInput
+                                  type="number"
+                                  step="1"
+                                  [id]="controlId"
+                                  [attr.aria-labelledby]="labelId"
+                                  [aria-describedby]="error ? errorId : ''"
+                                  [formControl]="control"
+                                  [required]="item.required && !item.repeats"
+                                />
+                              }
+                              @case ('decimal') {
+                                <input
+                                  matInput
+                                  type="number"
+                                  step="any"
+                                  [id]="controlId"
+                                  [attr.aria-labelledby]="labelId"
+                                  [aria-describedby]="error ? errorId : ''"
+                                  [formControl]="control"
+                                  [required]="item.required && !item.repeats"
+                                />
+                              }
+                              @default {
+                                @if (
+                                  item.type === 'choice' ||
+                                  item.type === 'reference'
+                                ) {
+                                  <mat-select
+                                    [id]="controlId"
+                                    [aria-labelledby]="labelId"
+                                    [aria-describedby]="error ? errorId : ''"
+                                    [formControl]="control"
+                                    [compareWith]="model().compareOptions"
+                                    [required]="item.required && !item.repeats"
+                                  >
+                                    <mat-option>Unanswered</mat-option>
+                                    @for (
+                                      option of item.options;
+                                      track $index
+                                    ) {
+                                      <mat-option
+                                        [value]="fieldValue(option.value)"
+                                      >
+                                        <ng-container
+                                          *ngTemplateOutlet="
+                                            optionText;
+                                            context: { $implicit: option }
+                                          "
+                                        />
+                                      </mat-option>
+                                    }
+                                  </mat-select>
+                                } @else {
+                                  <input
+                                    matInput
+                                    [id]="controlId"
+                                    [attr.aria-labelledby]="labelId"
+                                    [aria-describedby]="error ? errorId : ''"
+                                    [formControl]="control"
+                                    [required]="item.required && !item.repeats"
+                                  />
+                                }
+                              }
+                            }
+                            @if (item.type === 'open-choice') {
+                              <mat-hint
+                                >Choose an option or enter your own
+                                answer.</mat-hint
+                              >
+                            } @else if (item.type === 'date') {
+                              <mat-hint>YYYY-MM-DD, YYYY-MM, or YYYY</mat-hint>
+                            } @else if (
+                              item.type === 'reference' && !item.options.length
+                            ) {
+                              <mat-hint>{{
+                                item.lookupQuestionnaire
+                                  ? 'No completed documentation for the linked form yet'
+                                  : 'No matching records on the chart'
+                              }}</mat-hint>
+                            }
+                            @if (model().prefilled(item, control.value)) {
+                              <mat-hint align="end"
+                                >Prefilled from the chart</mat-hint
+                              >
+                            }
+                          </mat-form-field>
                         }
                       }
-                      @if (item.type === 'open-choice') {
-                        <mat-hint
-                          >Choose an option or enter your own answer.</mat-hint
+                      @if (item.repeats && controls.length > 1) {
+                        <button
+                          mat-button
+                          type="button"
+                          [disabled]="locked()"
+                          [attr.aria-label]="
+                            'Remove answer ' + (index + 1) + ' for ' + label
+                          "
+                          (click)="model().removeAnswer(item, index)"
                         >
-                      } @else if (item.type === 'date') {
-                        <mat-hint>YYYY-MM-DD, YYYY-MM, or YYYY</mat-hint>
+                          Remove
+                        </button>
                       }
-                      @if (model().prefilled(item, control.value)) {
-                        <mat-hint align="end"
-                          >Prefilled from the chart</mat-hint
-                        >
-                      }
-                    </mat-form-field>
-                    @if (item.repeats && controls.length > 1) {
-                      <button
-                        mat-button
-                        type="button"
-                        [disabled]="locked()"
-                        [attr.aria-label]="
-                          'Remove answer ' + (index + 1) + ' for ' + label
-                        "
-                        (click)="model().removeAnswer(item, index)"
-                      >
-                        Remove
-                      </button>
-                    }
-                  </div>
+                    </div>
+                  }
                 }
-              }
 
-              @if (item.repeats && !item.readOnly && !model().completed) {
-                <button
-                  mat-button
-                  type="button"
-                  [disabled]="locked()"
-                  [attr.aria-label]="'Add answer for ' + label"
-                  (click)="model().addAnswer(item)"
-                >
-                  Add answer
-                </button>
+                @if (item.repeats && !item.readOnly && !model().completed) {
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="locked()"
+                    [attr.aria-label]="'Add answer for ' + label"
+                    (click)="model().addAnswer(item)"
+                  >
+                    Add answer
+                  </button>
+                }
               }
               @if (error) {
                 <p
@@ -200,12 +356,7 @@
                   role="alert"
                   tabindex="-1"
                 >
-                  {{ label }} —
-                  {{
-                    error === 'required'
-                      ? 'An answer is required.'
-                      : 'Enter a valid answer.'
-                  }}
+                  {{ label }} — {{ errorText[error] }}
                 </p>
               }
             </div>
@@ -216,5 +367,13 @@
         }
       }
     }
+  }
+</ng-template>
+
+<ng-template #optionText let-option>
+  @if (option.xhtml) {
+    <span [innerHTML]="markup(option.xhtml)"></span>
+  } @else {
+    {{ displayAnswer(fieldValue(option.value)) }}
   }
 </ng-template>

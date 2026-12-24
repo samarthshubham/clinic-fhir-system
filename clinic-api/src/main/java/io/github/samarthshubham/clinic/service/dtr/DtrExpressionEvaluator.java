@@ -52,9 +52,15 @@ public class DtrExpressionEvaluator {
     };
   }
 
+  /** The focus is the launch patient; %resource is the response being filled in, when given. */
   private List<Base> fhirPath(String expression, Map<String, List<Base>> variables) {
-    Base focus = variables.getOrDefault("patient", List.of()).stream().findFirst().orElse(null);
-    return engine.evaluate(variables, focus, focus, focus, engine.parse(expression));
+    Base focus = first(variables, "patient");
+    Base resource = variables.containsKey("resource") ? first(variables, "resource") : focus;
+    return engine.evaluate(variables, resource, resource, focus, engine.parse(expression));
+  }
+
+  private static Base first(Map<String, List<Base>> variables, String name) {
+    return variables.getOrDefault(name, List.of()).stream().findFirst().orElse(null);
   }
 
   private Bundle fhirQuery(String query, Map<String, List<Base>> variables) {

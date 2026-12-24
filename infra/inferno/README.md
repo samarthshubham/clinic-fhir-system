@@ -85,7 +85,7 @@ For each kit the output and `<kit>.json` separate:
 
 A failure is `fail`, `error`, `cancel`, `running`, `wait`, or a `skip` of a required test. A skipped optional test and an omitted test are not failures.
 
-When a change fixes a listed test, remove its entry in the same pull request. E9-S14 ([#211](https://github.com/samarthshubham/clinic-fhir-system/issues/211)) owns the DTR must-support entries, and [#242](https://github.com/samarthshubham/clinic-fhir-system/issues/242) the CRD appointment-book entries. Add an entry only with a reason that the docs or an open issue support.
+When a change fixes a listed test, remove its entry in the same pull request. [#242](https://github.com/samarthshubham/clinic-fhir-system/issues/242) owns the CRD appointment-book entries. The DTR base Questionnaire must-support entry stays while the kit and the DTR guide disagree about option XHTML ([known gaps](../../docs/16-payer-test-strategy.md#4-known-conformance-gaps)). Add an entry only with a reason that the docs or an open issue support.
 
 The comparison is tested with `python3 -m unittest discover -s infra/inferno -p 'test_*.py'`.
 

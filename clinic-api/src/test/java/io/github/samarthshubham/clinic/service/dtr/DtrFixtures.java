@@ -3,6 +3,7 @@ package io.github.samarthshubham.clinic.service.dtr;
 import ca.uhn.fhir.context.FhirContext;
 import io.github.samarthshubham.clinic.client.DtrPackage;
 import io.github.samarthshubham.clinic.support.GoldenFhir;
+import java.util.Arrays;
 import java.util.List;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -44,6 +45,30 @@ public final class DtrFixtures {
         List.of(
             parse(ValueSet.class, "terminology/valuesets/valueset-lumbar-spine-indications.json")),
         List.of(parse(Library.class, "terminology/libraries/library-mri-lumbar-spine.json")));
+  }
+
+  /** A form's package as payer-api sends it, with an empty response. */
+  public static DtrPackage formPackage(String form, String... valueSets) {
+    Questionnaire questionnaire =
+        parse(Questionnaire.class, "terminology/questionnaires/questionnaire-" + form + ".json");
+    QuestionnaireResponse empty = new QuestionnaireResponse();
+    empty.setQuestionnaire(questionnaire.getUrl());
+    empty.setStatus(QuestionnaireResponse.QuestionnaireResponseStatus.INPROGRESS);
+    return new DtrPackage(
+        questionnaire,
+        empty,
+        Arrays.stream(valueSets)
+            .map(name -> parse(ValueSet.class, "terminology/valuesets/valueset-" + name + ".json"))
+            .toList(),
+        List.of(parse(Library.class, "terminology/libraries/library-" + form + ".json")));
+  }
+
+  public static DtrPackage echocardiogramPackage() {
+    return formPackage("echocardiogram", "echocardiogram-indications");
+  }
+
+  public static DtrPackage polysomnographyPackage() {
+    return formPackage("polysomnography", "sleep-study-comorbidities", "body-height-units");
   }
 
   public static QuestionnaireResponse mriPrefilled() {

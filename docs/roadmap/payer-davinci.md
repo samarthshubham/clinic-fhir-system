@@ -867,7 +867,7 @@ Labels: `payer` `davinci` `backend` · Size: M
   - [ ] The standard Questionnaire examples include the must-support elements the kit checks, including entry mode and conditional item expression examples
   - [ ] The package endpoint accepts a context-only request without an order or Questionnaire canonical
   - [ ] `Questionnaire/$log-questionnaire-errors` and its response match the DTR 2.2.0 definition and the advertised operation
-  - [ ] The Questionnaire Operations group of the Inferno DTR Payer Server suite shows no failure for these items
+  - [ ] The Questionnaire Operations group of the Inferno DTR Payer Server suite shows no failure for these items, apart from the two answer option elements that DTR 2.2.0 and R4 make invalid (E9-S14)
 - **Tests:** payer-api tests for each AC; ig-validate on the changed fixtures; the Inferno DTR Payer Server suite rerun
 - **Data:** updated Questionnaire and ValueSet fixtures and examples
 - **Refs:** NFR-CONF-2; CQL and prepopulation findings stay in #80
@@ -1023,7 +1023,7 @@ Labels: `payer` `davinci` `backend` `frontend` · Size: L
   - [ ] The client renders and saves reference, attachment and quantity items, and applies calculated, candidate and context expressions, `alternativeExpression`, `lookupQuestionnaire` and `itemPopulationContext`
   - [ ] The client honours `signatureRequired` and `terminologyServer`
   - [ ] The four Questionnaires in `terminology/questionnaires/` include these elements where a form can use them, and `ig-validate` passes on them
-  - [ ] The Questionnaire must-support tests of the Inferno DTR Payer Server suite pass
+  - [ ] The Questionnaire must-support tests of the Inferno DTR Payer Server suite pass, except the base test's checks for `rendering-xhtml` on `answerOption.value[x]` and for `answerOption.valueReference`, which DTR 2.2.0 and R4 make invalid in a Questionnaire; that conflict between the kit and the guides has its own Known conformance gaps row
   - [ ] The remaining acceptance criteria of #182 are met and its Known conformance gaps row in `docs/16-payer-test-strategy.md` is removed
 - **Tests:** clinic-api tests for each element on the mapper, expression evaluation and save and complete paths; clinician-app specs for each rendered element; a clinician-app Cypress scenario that completes a form using the new elements; the Inferno DTR Payer Server Questionnaire must-support tests
 - **Data:** updated Questionnaires in `terminology/questionnaires/` and the seed packages that load them

@@ -24,6 +24,8 @@ import {
   DocumentationValue,
 } from './documentation.model';
 
+type FixtureOption = DocumentationValue & { extension?: { url: string }[] };
+
 interface FixtureItem {
   linkId: string;
   type: string;
@@ -31,7 +33,7 @@ interface FixtureItem {
   required?: boolean;
   repeats?: boolean;
   readOnly?: boolean;
-  answerOption?: DocumentationValue[];
+  answerOption?: FixtureOption[];
   answerValueSet?: string;
   enableWhen?: {
     question: string;
@@ -76,10 +78,18 @@ function response(
         required: item.required ?? false,
         repeats: item.repeats ?? false,
         readOnly: item.readOnly ?? false,
-        options:
-          item.answerOption ??
+        options: (
+          (item.answerOption as FixtureOption[] | undefined) ??
           valueSets.get(item.answerValueSet?.split('|')[0] ?? '') ??
-          [],
+          []
+        ).map(({ extension, ...value }: FixtureOption) => ({
+          value,
+          exclusive:
+            extension?.some((ext) =>
+              ext.url.endsWith('/questionnaire-optionExclusive'),
+            ) ?? false,
+          xhtml: null,
+        })),
         enableWhen: (item.enableWhen ?? []).map(
           ({ question, operator, answerBoolean }) => ({
             question,
@@ -160,7 +170,7 @@ describe('DocumentationForm with DTR golden fixtures', () => {
     expect(model.controls(therapies)).toHaveLength(2);
     model.removeAnswer(therapies, 1);
     model.addAnswer(therapies);
-    model.controls(therapies)[1].setValue(therapies.options[2]);
+    model.controls(therapies)[1].setValue(therapies.options[2].value);
     model
       .controls(question(model, 'primary-diagnosis'))[0]
       .setValue('Lumbar pain');
@@ -168,7 +178,7 @@ describe('DocumentationForm with DTR golden fixtures', () => {
       expect.arrayContaining([
         {
           linkId: therapies.linkId,
-          values: [therapies.options[0], therapies.options[2]],
+          values: [therapies.options[0].value, therapies.options[2].value],
         },
         {
           linkId: 'primary-diagnosis',
@@ -240,17 +250,21 @@ describe('DocumentationForm with DTR golden fixtures', () => {
         operator: '>=',
         answer: { valueInteger: 10 },
       },
-      { question: therapy.linkId, operator: '=', answer: therapy.options[0] },
+      {
+        question: therapy.linkId,
+        operator: '=',
+        answer: therapy.options[0].value,
+      },
     ];
     expect(model.evaluate().enabled.has(notes.linkId)).toBe(true);
-    first.setValue(therapy.options[2]);
+    first.setValue(therapy.options[2].value);
     expect(model.evaluate().enabled.has(notes.linkId)).toBe(false);
     weeks.setValue(10);
     expect(model.evaluate().enabled.has(notes.linkId)).toBe(true);
 
     notes.enableBehavior = 'all';
     notes.enableWhen[0].operator = '>';
-    first.setValue(therapy.options[0]);
+    first.setValue(therapy.options[0].value);
     expect(model.evaluate().enabled.has(notes.linkId)).toBe(false);
     weeks.setValue(11);
     expect(model.evaluate().enabled.has(notes.linkId)).toBe(true);

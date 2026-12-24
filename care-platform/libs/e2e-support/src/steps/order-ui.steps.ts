@@ -228,3 +228,104 @@ Then('the MRI documentation is complete', () => {
 Then('the clinician app logged no errors during documentation', () => {
   cy.get('@documentationConsoleErrors').should('not.have.been.called');
 });
+
+Given('the payer offers the echocardiogram documentation questionnaire', () => {
+  cy.task('ensureEchocardiogramDtrFixtures', null, { timeout: 780_000 });
+});
+
+Given('the test patient has a chart diagnosis of heart failure', () => {
+  asStaff('clinician', 'POST', '/api/conditions', {
+    patientId: ctx.ids['patient'],
+    code: '84114007',
+    display: 'Heart failure',
+    clinicalStatus: 'active',
+    onsetDate: isoDate(-90),
+  })
+    .its('status')
+    .should('eq', 201);
+});
+
+function answerYes(linkId: string): void {
+  question(linkId).find('mat-select').click();
+  cy.contains('mat-option', /^Yes$/).click();
+}
+
+Then(
+  'the echocardiogram form shows the chart indication and the reviewing network',
+  () => {
+    documentation()
+      .contains('h2', 'Echocardiogram documentation', { timeout: 20_000 })
+      .should('be.visible');
+    question('indication').find('input').should('have.value', 'Heart failure');
+    question('indication').should(
+      'contain.text',
+      'Indications on the chart: Heart failure',
+    );
+    question('review-network').should(
+      'contain.text',
+      'Praxis Standard Network',
+    );
+    question('chart-indication-found').should('not.exist');
+    question('reduced-ejection-fraction-plan').should('not.exist');
+  },
+);
+
+When(
+  'I pick the chart diagnosis, attach the prior report and enter an ejection fraction of {int}',
+  (fraction: number) => {
+    question('indication-condition').find('mat-select').click();
+    cy.contains('mat-option', 'Heart failure').click();
+    answerYes('symptoms-new-or-worse');
+    answerYes('prior-echo-done');
+    question('prior-echo-date').find('input').type('2025-06-10');
+    question('prior-echo-report')
+      .find('input[type="file"]')
+      .selectFile({
+        contents: Cypress.Buffer.from('%PDF-1.4\n% echocardiogram report\n'),
+        fileName: 'echo-2025-06-10.pdf',
+        mimeType: 'application/pdf',
+      });
+    question('prior-echo-report').should('contain.text', 'echo-2025-06-10.pdf');
+    question('last-ejection-fraction').find('input').type(String(fraction));
+  },
+);
+
+Then('the echocardiogram form asks for the treatment changes', () => {
+  question('reduced-ejection-fraction-plan')
+    .find('textarea', { timeout: 15_000 })
+    .should('be.visible');
+});
+
+When(
+  'I describe the treatment changes and try to complete the echocardiogram documentation',
+  () => {
+    question('reduced-ejection-fraction-plan')
+      .find('textarea')
+      .type('Started sacubitril-valsartan in July');
+    documentation().find('button[type="submit"]').click();
+  },
+);
+
+Then('the echocardiogram form needs my signature', () => {
+  documentation()
+    .contains(
+      '[role="alert"]',
+      'The payer needs your signature to complete this documentation.',
+    )
+    .scrollIntoView()
+    .should('be.visible');
+});
+
+When('I sign and complete the echocardiogram documentation', () => {
+  documentation().contains('mat-checkbox', 'I sign this documentation').click();
+  documentation().find('button[type="submit"]').click();
+});
+
+Then('the echocardiogram documentation is signed and complete', () => {
+  documentation()
+    .contains('[role="status"]', 'Documentation complete.', { timeout: 20_000 })
+    .should('be.visible');
+  documentation().should('contain.text', 'Signed on');
+  question('prior-echo-report').should('contain.text', 'echo-2025-06-10.pdf');
+  question('indication-condition').should('contain.text', 'Heart failure');
+});

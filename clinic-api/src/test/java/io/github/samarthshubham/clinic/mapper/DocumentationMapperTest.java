@@ -2,12 +2,17 @@ package io.github.samarthshubham.clinic.mapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.samarthshubham.clinic.client.DtrPackage;
 import io.github.samarthshubham.clinic.dto.DocumentationAnswer;
+import io.github.samarthshubham.clinic.dto.DocumentationAttachment;
 import io.github.samarthshubham.clinic.dto.DocumentationCoding;
 import io.github.samarthshubham.clinic.dto.DocumentationEnableWhen;
 import io.github.samarthshubham.clinic.dto.DocumentationItem;
+import io.github.samarthshubham.clinic.dto.DocumentationOption;
+import io.github.samarthshubham.clinic.dto.DocumentationQuantity;
+import io.github.samarthshubham.clinic.dto.DocumentationReference;
 import io.github.samarthshubham.clinic.dto.DocumentationResponse;
 import io.github.samarthshubham.clinic.dto.DocumentationValue;
 import io.github.samarthshubham.clinic.exception.DocumentationValidationException;
@@ -15,25 +20,31 @@ import io.github.samarthshubham.clinic.service.dtr.DtrFixtures;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Date;
 import java.util.List;
+import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.BooleanType;
+import org.hl7.fhir.r4.model.CodeType;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DateType;
 import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.IntegerType;
+import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.Questionnaire.QuestionnaireItemComponent;
 import org.hl7.fhir.r4.model.Questionnaire.QuestionnaireItemType;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.QuestionnaireResponse.QuestionnaireResponseStatus;
+import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Type;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class DocumentationMapperTest {
@@ -55,7 +66,7 @@ class DocumentationMapperTest {
     assertThat(diagnosis.type()).isEqualTo("open-choice");
     assertThat(diagnosis.required()).isTrue();
     assertThat(diagnosis.options()).hasSize(6);
-    assertThat(diagnosis.options().getFirst().valueCoding())
+    assertThat(diagnosis.options().getFirst().value().valueCoding())
         .isEqualTo(new DocumentationCoding(SNOMED, "279039007", "Low back pain"));
     assertThat(diagnosis.answers())
         .containsExactly(new DocumentationAnswer(text("Lumbar radiculopathy"), true));
@@ -230,7 +241,7 @@ class DocumentationMapperTest {
   @ParameterizedTest
   @EnumSource(
       value = QuestionnaireItemType.class,
-      names = {"GROUP", "DISPLAY", "ATTACHMENT"})
+      names = {"GROUP", "DISPLAY", "URL"})
   void itemsWithoutSupportedAnswersTakeNone(QuestionnaireItemType type) {
     assertThatThrownBy(() -> value(type, text("x")))
         .isInstanceOf(DocumentationValidationException.class)
@@ -244,7 +255,9 @@ class DocumentationMapperTest {
         .isEqualTo("2026-10-05T09:30:00Z");
     assertThat(DocumentationMapper.toValue(new DecimalType("2.5")).valueDecimal())
         .isEqualByComparingTo("2.5");
-    assertThat(DocumentationMapper.toValue(new Quantity(3)))
+    assertThat(DocumentationMapper.toValue(new Quantity(3)).valueQuantity().value())
+        .isEqualByComparingTo("3");
+    assertThat(DocumentationMapper.toValue(new Period()))
         .isEqualTo(new DocumentationValue(null, null, null, null, null, null, null));
     assertThat(DocumentationMapper.toValue(null))
         .isEqualTo(new DocumentationValue(null, null, null, null, null, null, null));
@@ -256,6 +269,127 @@ class DocumentationMapperTest {
             DocumentationMapper.origin(
                 new QuestionnaireResponse.QuestionnaireResponseItemAnswerComponent()))
         .isNull();
+  }
+
+  @Test
+  void anOptionCarriesItsXhtmlRenderingAndWhetherItIsExclusive() {
+    Questionnaire questionnaire = new Questionnaire();
+    QuestionnaireItemComponent item =
+        questionnaire.addItem().setLinkId("q").setType(QuestionnaireItemType.CHOICE);
+    Coding none = new Coding(DTR_ANSWERS, "none", "None");
+    none.addExtension(
+        "http://hl7.org/fhir/StructureDefinition/rendering-xhtml",
+        new StringType("<div xmlns=\"http://www.w3.org/1999/xhtml\"><b>None</b></div>"));
+    item.addAnswerOption()
+        .setValue(none)
+        .addExtension(
+            "http://hl7.org/fhir/StructureDefinition/questionnaire-optionExclusive",
+            new BooleanType(true));
+    item.addAnswerOption().setValue(new Coding(DTR_ANSWERS, "some", "Some"));
+    DtrPackage form = new DtrPackage(questionnaire, null, List.of(), List.of());
+
+    DocumentationResponse response = mapper.toResponse("sr1", form, new QuestionnaireResponse());
+
+    assertThat(response.items().getFirst().options())
+        .extracting(DocumentationOption::exclusive, DocumentationOption::xhtml)
+        .containsExactly(
+            tuple(true, "<div xmlns=\"http://www.w3.org/1999/xhtml\"><b>None</b></div>"),
+            tuple(false, null));
+    assertThat(DocumentationMapper.exclusive(item, new Coding(DTR_ANSWERS, "none", null))).isTrue();
+    assertThat(DocumentationMapper.exclusive(item, new Coding(DTR_ANSWERS, "some", null)))
+        .isFalse();
+  }
+
+  @Test
+  void aChoiceReferenceAnswerMustBeAReferenceOption() {
+    QuestionnaireItemComponent item = item("location", QuestionnaireItemType.CHOICE);
+    item.addAnswerOption().setValue(new Reference("Location/a").setDisplay("A"));
+
+    assertThat(
+            mapper.toAnswerValue(
+                item, DocumentationValue.of(new DocumentationReference("Location/a", null)), mri))
+        .isInstanceOfSatisfying(Reference.class, r -> assertThat(r.getDisplay()).isEqualTo("A"));
+    assertThatThrownBy(
+            () ->
+                mapper.toAnswerValue(
+                    item,
+                    DocumentationValue.of(new DocumentationReference("Location/b", null)),
+                    mri))
+        .isInstanceOf(DocumentationValidationException.class)
+        .hasMessage("'Location/b' is not an answer option of 'location'");
+    assertThatThrownBy(
+            () ->
+                value(
+                    QuestionnaireItemType.REFERENCE,
+                    DocumentationValue.of(new DocumentationReference(" ", null))))
+        .isInstanceOf(DocumentationValidationException.class);
+  }
+
+  @Test
+  void aQuantityWithoutUnitOptionsKeepsItsOwnUnit() {
+    assertThat(
+            value(
+                QuestionnaireItemType.QUANTITY,
+                DocumentationValue.of(
+                    new DocumentationQuantity(new BigDecimal("12"), "mmHg", null, null))))
+        .isInstanceOfSatisfying(Quantity.class, q -> assertThat(q.getUnit()).isEqualTo("mmHg"));
+    assertThatThrownBy(
+            () ->
+                value(
+                    QuestionnaireItemType.QUANTITY,
+                    DocumentationValue.of(new DocumentationQuantity(null, "kg", null, null))))
+        .isInstanceOf(DocumentationValidationException.class)
+        .hasMessage("The answer to 'q' must be a quantity value");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "image/png, JVBERg==, The file for 'q' must be one of application/pdf",
+    "application/pdf, not base64!, The file for 'q' is not base64",
+    "application/pdf, '', The file for 'q' is empty",
+  })
+  void anAttachmentMustHaveAnAllowedTypeAndContent(String type, String data, String error) {
+    QuestionnaireItemComponent item = item("q", QuestionnaireItemType.ATTACHMENT);
+    item.addExtension(
+        "http://hl7.org/fhir/StructureDefinition/mimeType", new CodeType("application/pdf"));
+
+    assertThatThrownBy(
+            () ->
+                mapper.toAnswerValue(
+                    item,
+                    DocumentationValue.of(new DocumentationAttachment(type, data, "x.pdf", null)),
+                    mri))
+        .isInstanceOf(DocumentationValidationException.class)
+        .hasMessage(error);
+  }
+
+  @Test
+  void anAttachmentIsAtMostOneMegabyte() {
+    String tooLarge =
+        Base64.getEncoder().encodeToString(new byte[DocumentationMapper.MAX_ATTACHMENT_BYTES + 1]);
+
+    assertThatThrownBy(
+            () ->
+                value(
+                    QuestionnaireItemType.ATTACHMENT,
+                    DocumentationValue.of(
+                        new DocumentationAttachment("application/pdf", tooLarge, null, null))))
+        .isInstanceOf(DocumentationValidationException.class)
+        .hasMessage("The file for 'q' is larger than 1 MB");
+  }
+
+  @Test
+  void newAnswerTypesConvertBackToTheirValues() {
+    Attachment attachment =
+        new Attachment().setContentType("application/pdf").setData(new byte[] {1, 2});
+    attachment.setSize(2);
+
+    assertThat(DocumentationMapper.toValue(attachment).valueAttachment())
+        .isEqualTo(new DocumentationAttachment("application/pdf", "AQI=", null, 2));
+    assertThat(DocumentationMapper.toValue(new Attachment()).valueAttachment())
+        .isEqualTo(new DocumentationAttachment(null, null, null, null));
+    assertThat(DocumentationMapper.toValue(new Reference("Condition/c1")).valueReference())
+        .isEqualTo(new DocumentationReference("Condition/c1", null));
   }
 
   private Type value(QuestionnaireItemType type, DocumentationValue value) {

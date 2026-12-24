@@ -168,6 +168,12 @@ class AuthorizationMatrixTest {
               """,
               CLINICAL_STAFF),
           post("/api/service-requests/sr1/documentation/complete", null, CLINICAL_STAFF),
+          post(
+              "/api/service-requests/sr1/documentation/evaluate",
+              """
+              {"answers":[{"linkId":"last-ejection-fraction","values":[{"valueDecimal":35}]}]}
+              """,
+              CLINICAL_STAFF),
           get("/api/diagnostic-reports?patientId=p1", CLINICAL_STAFF),
           get("/api/care-plans?patientId=p1", CLINICAL_STAFF),
           get("/api/goals?patientId=p1", CLINICAL_STAFF),

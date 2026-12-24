@@ -42,6 +42,7 @@ class DtrCqlContractTest {
       strings = {
         "continuous-glucose-monitor",
         "echocardiogram",
+        "home-oxygen",
         "mri-lumbar-spine",
         "polysomnography"
       })

@@ -11,10 +11,14 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.server.exceptions.InternalErrorException;
 import io.github.samarthshubham.clinic.client.DtrPackage;
 import io.github.samarthshubham.clinic.exception.ResourceNotFoundException;
+import io.github.samarthshubham.clinic.mapper.DocumentationMapper;
 import io.github.samarthshubham.clinic.service.PatientService;
 import io.github.samarthshubham.clinic.support.FhirClientStub;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.CodeType;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -28,16 +32,21 @@ import org.hl7.fhir.r4.model.Expression;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.InstantType;
 import org.hl7.fhir.r4.model.IntegerType;
+import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.MedicationStatement;
+import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Period;
+import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.Questionnaire.QuestionnaireItemComponent;
 import org.hl7.fhir.r4.model.Questionnaire.QuestionnaireItemType;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
+import org.hl7.fhir.r4.model.QuestionnaireResponse.QuestionnaireResponseItemAnswerComponent;
 import org.hl7.fhir.r4.model.QuestionnaireResponse.QuestionnaireResponseItemComponent;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.Type;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -285,6 +294,199 @@ class DtrPrepopulationServiceTest {
                 DtrPrepopulationService.answerValue(
                     QuestionnaireItemType.ATTACHMENT, new StringType("x")))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void echocardiogramExpressionsUseTheChartIndicationsAndThePopulationContext() {
+    givenPatient();
+    fhir.givenSearchByUrl(
+        CONDITIONS,
+        bundleOf(
+            condition("271807003", "Cholelithiasis", "2026-09-17"),
+            condition("84114007", "Heart failure", "2026-10-02")));
+
+    DtrPrepopulationService.Prefilled prefilled =
+        service.prefill(DtrFixtures.echocardiogramPackage(), PATIENT_ID);
+
+    DtrFormState state = prefilled.state();
+    assertThat(state.candidates().get("indication-condition"))
+        .singleElement()
+        .satisfies(
+            candidate -> {
+              Reference reference = (Reference) candidate;
+              assertThat(reference.getReference()).isEqualTo("Condition/condition-84114007");
+              assertThat(reference.getDisplay()).isEqualTo("Heart failure");
+            });
+    assertThat(state.contexts().get("indication"))
+        .containsExactly(
+            new DtrFormState.Context("Indications on the chart", List.of("Heart failure")));
+    assertThat(state.calculated().get("chart-indication-found"))
+        .singleElement()
+        .satisfies(value -> assertThat(((BooleanType) value).booleanValue()).isTrue());
+    QuestionnaireResponse response = prefilled.response();
+    assertThat(answer(response, "indication").getValue().primitiveValue())
+        .isEqualTo("Heart failure");
+    assertThat(answer(response, "chart-indication-found").getValue().primitiveValue())
+        .isEqualTo("true");
+    assertThat(((Reference) answer(response, "review-network").getValue()).getDisplay())
+        .isEqualTo("Praxis Standard Network");
+    assertThat(
+            answer(response, "review-network")
+                .getExtensionByUrl(DtrPrepopulationService.INFORMATION_ORIGIN))
+        .isNotNull();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"35, true", "40, false", "55, false"})
+  void enableWhenExpressionIsEvaluatedAgainstTheCurrentAnswers(String fraction, boolean enabled) {
+    givenPatient();
+    fhir.givenSearchByUrl(CONDITIONS, bundleOf());
+
+    DtrFormState state =
+        service.evaluate(
+            DtrFixtures.echocardiogramPackage(),
+            PATIENT_ID,
+            Map.of("last-ejection-fraction", List.of(answerOf(new DecimalType(fraction)))));
+
+    assertThat(state.enabledByExpression())
+        .containsEntry("reduced-ejection-fraction-plan", enabled);
+    assertThat(state.calculated().get("chart-indication-found"))
+        .singleElement()
+        .satisfies(value -> assertThat(((BooleanType) value).booleanValue()).isFalse());
+  }
+
+  @Test
+  void enableWhenExpressionIsFalseWithoutTheAnswerItReads() {
+    givenPatient();
+    fhir.givenSearchByUrl(CONDITIONS, bundleOf());
+
+    DtrFormState state =
+        service.evaluate(DtrFixtures.echocardiogramPackage(), PATIENT_ID, Map.of());
+
+    assertThat(state.enabledByExpression()).containsEntry("reduced-ejection-fraction-plan", false);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "80, kg, 180, cm, 24.7",
+    "220, [lb_av], 70, [in_i], 31.6",
+  })
+  void bodyMassIndexIsCalculatedFromWeightAndHeightInEitherUnit(
+      String weight, String weightUnit, String height, String heightUnit, String bmi) {
+    givenPatient();
+
+    DtrFormState state =
+        service.evaluate(
+            DtrFixtures.polysomnographyPackage(),
+            PATIENT_ID,
+            Map.of(
+                "body-weight", List.of(answerOf(ucum(weight, weightUnit))),
+                "body-height", List.of(answerOf(ucum(height, heightUnit)))));
+
+    assertThat(state.calculated().get("bmi"))
+        .singleElement()
+        .satisfies(value -> assertThat(((DecimalType) value).getValue()).isEqualByComparingTo(bmi));
+  }
+
+  @Test
+  void bodyMassIndexIsEmptyUntilBothMeasurementsAreAnswered() {
+    givenPatient();
+
+    DtrFormState state =
+        service.evaluate(
+            DtrFixtures.polysomnographyPackage(),
+            PATIENT_ID,
+            Map.of("body-weight", List.of(answerOf(ucum("80", "kg")))));
+
+    assertThat(state.calculated().get("bmi")).isEmpty();
+  }
+
+  @Test
+  void aFormWithoutLiveExpressionsIsNotEvaluated() {
+    DtrFormState state = service.evaluate(DtrFixtures.mriPackage(), PATIENT_ID, Map.of());
+
+    assertThat(state).isSameAs(DtrFormState.NONE);
+    assertThat(fhir.searchedUrls()).isEmpty();
+    assertThat(DtrPrepopulationService.hasLiveExpressions(DtrFixtures.mriPackage().questionnaire()))
+        .isFalse();
+  }
+
+  @Test
+  void aFailingLiveExpressionLeavesItsItemDisabledOrEmptyAndLogsTheLinkId(CapturedOutput output) {
+    givenPatient();
+    DtrPackage echo = DtrFixtures.echocardiogramPackage();
+    Questionnaire questionnaire = echo.questionnaire();
+    questionnaire.getExtension().removeIf(e -> e.getUrl().endsWith("/variable"));
+    item(questionnaire.getItem(), "reduced-ejection-fraction-plan")
+        .getExtensionFirstRep()
+        .setValue(new Expression().setLanguage("text/fhirpath").setExpression("%missing"));
+
+    DtrFormState state = service.evaluate(echo, PATIENT_ID, Map.of());
+
+    assertThat(state.enabledByExpression()).containsEntry("reduced-ejection-fraction-plan", false);
+    assertThat(state.candidates().get("indication-condition")).isEmpty();
+    assertThat(output)
+        .contains("enableWhenExpression failed")
+        .contains("linkId reduced-ejection-fraction-plan");
+  }
+
+  @Test
+  void resultsBecomeAnswerOptionsAndContextText() {
+    Condition condition = condition("84114007", "Heart failure", "2026-10-02");
+    QuestionnaireResponse completed = new QuestionnaireResponse();
+    completed.setId("qr-echo");
+    completed.setAuthoredElement(new DateTimeType("2026-12-20T10:15:00Z"));
+
+    assertThat(((Reference) DtrPrepopulationService.optionValue(condition)).getReference())
+        .isEqualTo("Condition/condition-84114007");
+    assertThat(DtrPrepopulationService.display(completed)).isEqualTo("Completed 2026-12-20");
+    completed.setAuthoredElement(new DateTimeType("2026"));
+    assertThat(DtrPrepopulationService.display(completed)).isEqualTo("Completed 2026");
+    assertThat(DtrPrepopulationService.optionValue(new CodeableConcept(new Coding("s", "c", "d"))))
+        .isInstanceOf(Coding.class);
+    assertThat(DtrPrepopulationService.optionValue(new Period())).isNull();
+    assertThat(DtrPrepopulationService.text(new Coding("s", "c", null))).isEqualTo("c");
+    assertThat(DtrPrepopulationService.text(new CodeableConcept(new Coding("s", "c", "d"))))
+        .isEqualTo("d");
+    assertThat(DtrPrepopulationService.text(ucum("2.5", "kg"))).isEqualTo("2.5 kg");
+    assertThat(DtrPrepopulationService.text(new StringType("x"))).isEqualTo("x");
+    assertThat(DtrPrepopulationService.text(new Period())).isEqualTo("Period");
+    assertThat(DtrPrepopulationService.display(new Location().setName("Clinic")))
+        .isEqualTo("Clinic");
+    assertThat(DtrPrepopulationService.display(new Organization().setName("Network")))
+        .isEqualTo("Network");
+    assertThat(DtrPrepopulationService.display(new Patient().setId("p1"))).isEqualTo("Patient/p1");
+  }
+
+  private static Quantity ucum(String value, String code) {
+    return new Quantity()
+        .setValue(new BigDecimal(value))
+        .setSystem("http://unitsofmeasure.org")
+        .setCode(code)
+        .setUnit(code);
+  }
+
+  private static QuestionnaireResponseItemAnswerComponent answerOf(Type value) {
+    return new QuestionnaireResponseItemAnswerComponent().setValue(value);
+  }
+
+  private static QuestionnaireResponseItemAnswerComponent answer(
+      QuestionnaireResponse response, String linkId) {
+    return DocumentationMapper.answersByLinkId(response).get(linkId).getFirst();
+  }
+
+  private static QuestionnaireItemComponent item(
+      List<QuestionnaireItemComponent> items, String linkId) {
+    for (QuestionnaireItemComponent item : items) {
+      if (item.getLinkId().equals(linkId)) {
+        return item;
+      }
+      QuestionnaireItemComponent child = item(item.getItem(), linkId);
+      if (child != null) {
+        return child;
+      }
+    }
+    return null;
   }
 
   private void givenPatient() {

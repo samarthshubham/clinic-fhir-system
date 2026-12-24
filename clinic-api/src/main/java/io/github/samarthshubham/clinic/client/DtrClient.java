@@ -2,6 +2,7 @@ package io.github.samarthshubham.clinic.client;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.DataFormatException;
+import io.github.samarthshubham.clinic.config.PayerApiProperties;
 import java.util.List;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +29,7 @@ import org.springframework.web.client.RestClientResponseException;
 public class DtrClient {
 
   static final String QUESTIONNAIRE_PACKAGE = "/fhir/Questionnaire/$questionnaire-package";
+  static final String VALUE_SET_EXPAND = "/fhir/ValueSet/$expand?url={url}";
   static final String INPUT_PROFILE =
       "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/dtr-qpackage-input-parameters";
   static final MediaType FHIR_JSON = MediaType.parseMediaType("application/fhir+json");
@@ -35,12 +37,47 @@ public class DtrClient {
   private final RestClient payerApiRestClient;
   private final PayerTokenClient tokenClient;
   private final FhirContext fhirContext;
+  private final String payerFhirBase;
 
   public DtrClient(
-      RestClient payerApiRestClient, PayerTokenClient tokenClient, FhirContext fhirContext) {
+      RestClient payerApiRestClient,
+      PayerTokenClient tokenClient,
+      FhirContext fhirContext,
+      PayerApiProperties properties) {
     this.payerApiRestClient = payerApiRestClient;
     this.tokenClient = tokenClient;
     this.fhirContext = fhirContext;
+    this.payerFhirBase = withoutTrailingSlash(properties.baseUrl()) + "/fhir";
+  }
+
+  public boolean isPayerFhirBase(String url) {
+    return url != null && payerFhirBase.equals(withoutTrailingSlash(url));
+  }
+
+  /**
+   * The payer's expansion of a ValueSet, or empty when payer-api has none or cannot be reached; the
+   * form then shows no options for it.
+   */
+  public Optional<ValueSet> expandValueSet(String canonical) {
+    try {
+      String response =
+          payerApiRestClient
+              .get()
+              .uri(VALUE_SET_EXPAND, canonical)
+              .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenClient.accessToken())
+              .accept(FHIR_JSON)
+              .retrieve()
+              .body(String.class);
+      return Optional.ofNullable(response)
+          .map(body -> fhirContext.newJsonParser().parseResource(ValueSet.class, body));
+    } catch (RestClientException | DataFormatException | PayerApiException e) {
+      log.warn("DTR ValueSet $expand failed: {}", e.getClass().getSimpleName());
+      return Optional.empty();
+    }
+  }
+
+  private static String withoutTrailingSlash(String url) {
+    return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
   }
 
   /**

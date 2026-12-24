@@ -96,7 +96,21 @@ class DtrServiceTest {
     when(crdService.activeCoverageWithPayer(PATIENT_ID)).thenReturn(coverage);
     when(dtrClient.questionnairePackage(any(), any()))
         .thenAnswer(invocation -> Optional.of(questionnairePackage));
-    when(prepopulation.prepopulate(any(), any())).thenAnswer(i -> DtrFixtures.mriPrefilled());
+    when(prepopulation.prefill(any(), any()))
+        .thenAnswer(
+            i ->
+                new DtrPrepopulationService.Prefilled(
+                    DtrFixtures.mriPrefilled(), DtrFormState.NONE));
+    when(prepopulation.evaluate(any(), any(), any())).thenReturn(DtrFormState.NONE);
+  }
+
+  private void givenAnEmptyPrefill() {
+    when(prepopulation.prefill(any(), any()))
+        .thenAnswer(
+            i ->
+                new DtrPrepopulationService.Prefilled(
+                    new QuestionnaireResponse().setStatus(QuestionnaireResponseStatus.INPROGRESS),
+                    DtrFormState.NONE));
   }
 
   @Test
@@ -129,7 +143,7 @@ class DtrServiceTest {
 
     assertThat(form.questionnaireResponseId()).isEqualTo("qr1");
     assertThat(form.status()).isEqualTo("in-progress");
-    verify(prepopulation, never()).prepopulate(any(), any());
+    verify(prepopulation, never()).prefill(any(), any());
   }
 
   @Test
@@ -184,7 +198,7 @@ class DtrServiceTest {
     assertThat(answer(updated, "pain-location").getValue().primitiveValue())
         .isEqualTo("L4, both sides");
     assertThat(origin(updated, "pain-location")).isEqualTo("manual");
-    verify(prepopulation).prepopulate(any(), any());
+    verify(prepopulation).prefill(any(), any());
   }
 
   @Test
@@ -274,9 +288,7 @@ class DtrServiceTest {
             QuestionnaireItemOperator.NOT_EQUAL,
             new StringType("green")));
     questionnairePackage = packageOf(questionnaire);
-    when(prepopulation.prepopulate(any(), any()))
-        .thenAnswer(
-            i -> new QuestionnaireResponse().setStatus(QuestionnaireResponseStatus.INPROGRESS));
+    givenAnEmptyPrefill();
 
     service.saveDocumentation(
         ORDER_ID,
@@ -343,9 +355,7 @@ class DtrServiceTest {
   @Test
   void enableWhenSupportsAnyBehaviourExistsAndComparisons() {
     questionnairePackage = packageOf(enableWhenQuestionnaire());
-    when(prepopulation.prepopulate(any(), any()))
-        .thenAnswer(
-            i -> new QuestionnaireResponse().setStatus(QuestionnaireResponseStatus.INPROGRESS));
+    givenAnEmptyPrefill();
 
     service.saveDocumentation(
         ORDER_ID,

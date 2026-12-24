@@ -324,12 +324,13 @@ class ApiClient {
     });
     if (!response.ok) {
       const text = await response.text();
-      // The first DTR write on a fresh payer HAPI can race its SDC snapshot generation.
+      // The first write of a DTR form that uses a complex SDC extension (launchContext,
+      // contextExpression) on a fresh payer HAPI can race its SDC snapshot generation.
       if (
         retryColdProfile &&
         response.status === 422 &&
         text.includes('Slicing cannot be evaluated') &&
-        text.includes('sdc-questionnaire-launchContext')
+        text.includes('/StructureDefinition/sdc-questionnaire-')
       ) {
         return this.put(url, body);
       }

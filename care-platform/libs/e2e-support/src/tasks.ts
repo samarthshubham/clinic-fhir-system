@@ -203,6 +203,27 @@ async function startFhir(): Promise<void> {
   fhirStopped = false;
 }
 
+/** Puts a DTR form with its ValueSet and Library into the payer HAPI. */
+async function ensureDtrForm(valueSet: string, form: string): Promise<null> {
+  await Promise.all(
+    ['dtr-completionTime-codes', 'dtr-intendedaudience-codes'].map(
+      async (name) => seedTerminology(PAYER_HAPI, await readCodeSystem(name)),
+    ),
+  );
+  for (const [folder, name] of [
+    ['valuesets', 'valueset-' + valueSet],
+    ['libraries', 'library-' + form],
+    ['questionnaires', 'questionnaire-' + form],
+  ]) {
+    const fixture = await readFile(
+      repoPath('terminology', folder, name + '.json'),
+      'utf8',
+    );
+    await apiClient.putPayerResource(JSON.parse(fixture) as FhirResource);
+  }
+  return null;
+}
+
 export const e2eTasks = {
   trackTestData(data: TrackedData): null {
     data.patientIds?.forEach((id) => tracked.patientIds.add(id));
@@ -326,23 +347,10 @@ export const e2eTasks = {
     return null;
   },
   async ensureMriDtrFixtures(): Promise<null> {
-    await Promise.all(
-      ['dtr-completionTime-codes', 'dtr-intendedaudience-codes'].map(
-        async (name) => seedTerminology(PAYER_HAPI, await readCodeSystem(name)),
-      ),
-    );
-    for (const [folder, name] of [
-      ['valuesets', 'valueset-lumbar-spine-indications'],
-      ['libraries', 'library-mri-lumbar-spine'],
-      ['questionnaires', 'questionnaire-mri-lumbar-spine'],
-    ]) {
-      const fixture = await readFile(
-        repoPath('terminology', folder, name + '.json'),
-        'utf8',
-      );
-      await apiClient.putPayerResource(JSON.parse(fixture) as FhirResource);
-    }
-    return null;
+    return ensureDtrForm('lumbar-spine-indications', 'mri-lumbar-spine');
+  },
+  async ensureEchocardiogramDtrFixtures(): Promise<null> {
+    return ensureDtrForm('echocardiogram-indications', 'echocardiogram');
   },
   async ensurePlanNetFixtures(): Promise<null> {
     const taxonomy = await readCodeSystem('nucc-provider-taxonomy');

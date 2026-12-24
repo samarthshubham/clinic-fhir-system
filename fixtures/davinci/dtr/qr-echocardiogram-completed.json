@@ -1,0 +1,420 @@
+{
+  "resourceType": "QuestionnaireResponse",
+  "id": "1",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/dtr-questionnaireresponse"
+    ]
+  },
+  "extension": [
+    {
+      "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/qr-coverage",
+      "valueReference": {
+        "reference": "Coverage/coverage-aisha-chen"
+      }
+    },
+    {
+      "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/intendedUse",
+      "valueCodeableConcept": {
+        "coding": [
+          {
+            "system": "http://hl7.org/fhir/us/davinci-crd/CodeSystem/coverage-information-codes",
+            "code": "withpa",
+            "display": "Include in prior authorization"
+          }
+        ]
+      }
+    },
+    {
+      "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/qr-context",
+      "valueReference": {
+        "reference": "ServiceRequest/echo-aisha-chen"
+      }
+    },
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-signature",
+      "valueSignature": {
+        "type": [
+          {
+            "system": "urn:iso-astm:E1762-95:2013",
+            "code": "1.2.840.10065.1.12.1.1",
+            "display": "Author's Signature"
+          }
+        ],
+        "when": "2026-12-24T09:30:00+00:00",
+        "who": {
+          "reference": "Practitioner/pr-anika-patel"
+        }
+      }
+    }
+  ],
+  "questionnaire": "http://praxishealthplan.example/fhir/Questionnaire/echocardiogram|1.0.0",
+  "status": "completed",
+  "subject": {
+    "reference": "Patient/seed-aisha-chen"
+  },
+  "authored": "2026-12-24T09:30:00+00:00",
+  "author": {
+    "reference": "Practitioner/pr-anika-patel"
+  },
+  "item": [
+    {
+      "linkId": "indication",
+      "text": "Indication for the echocardiogram",
+      "answer": [
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+              "extension": [
+                {
+                  "url": "source",
+                  "valueCode": "auto-client"
+                }
+              ]
+            }
+          ],
+          "valueString": "Heart failure"
+        }
+      ]
+    },
+    {
+      "linkId": "indication-condition",
+      "text": "Chart diagnosis that supports the indication",
+      "answer": [
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+              "extension": [
+                {
+                  "url": "source",
+                  "valueCode": "manual"
+                },
+                {
+                  "url": "author",
+                  "extension": [
+                    {
+                      "url": "practitioner",
+                      "valueReference": {
+                        "reference": "Practitioner/pr-anika-patel"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "valueReference": {
+            "reference": "Condition/condition-84114007",
+            "display": "Heart failure"
+          }
+        }
+      ]
+    },
+    {
+      "linkId": "chart-indication-found",
+      "text": "An indication for the echocardiogram is on the chart",
+      "answer": [
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+              "extension": [
+                {
+                  "url": "source",
+                  "valueCode": "auto-client"
+                }
+              ]
+            }
+          ],
+          "valueBoolean": true
+        }
+      ]
+    },
+    {
+      "linkId": "symptoms-new-or-worse",
+      "text": "Are the symptoms new or worse since the last evaluation?",
+      "answer": [
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+              "extension": [
+                {
+                  "url": "source",
+                  "valueCode": "manual"
+                },
+                {
+                  "url": "author",
+                  "extension": [
+                    {
+                      "url": "practitioner",
+                      "valueReference": {
+                        "reference": "Practitioner/pr-anika-patel"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "valueBoolean": true
+        }
+      ]
+    },
+    {
+      "linkId": "current-symptoms",
+      "text": "Current symptoms",
+      "answer": [
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+              "extension": [
+                {
+                  "url": "source",
+                  "valueCode": "manual"
+                },
+                {
+                  "url": "author",
+                  "extension": [
+                    {
+                      "url": "practitioner",
+                      "valueReference": {
+                        "reference": "Practitioner/pr-anika-patel"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "valueCoding": {
+            "system": "http://praxishealthplan.example/fhir/CodeSystem/dtr-answers",
+            "code": "dyspnea-on-exertion",
+            "display": "Dyspnea on exertion"
+          }
+        },
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+              "extension": [
+                {
+                  "url": "source",
+                  "valueCode": "manual"
+                },
+                {
+                  "url": "author",
+                  "extension": [
+                    {
+                      "url": "practitioner",
+                      "valueReference": {
+                        "reference": "Practitioner/pr-anika-patel"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "valueCoding": {
+            "system": "http://praxishealthplan.example/fhir/CodeSystem/dtr-answers",
+            "code": "palpitations",
+            "display": "Palpitations"
+          }
+        }
+      ]
+    },
+    {
+      "linkId": "prior-echocardiogram",
+      "text": "Prior echocardiogram",
+      "item": [
+        {
+          "linkId": "prior-echo-done",
+          "text": "Has the patient had an echocardiogram before?",
+          "answer": [
+            {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+                  "extension": [
+                    {
+                      "url": "source",
+                      "valueCode": "manual"
+                    },
+                    {
+                      "url": "author",
+                      "extension": [
+                        {
+                          "url": "practitioner",
+                          "valueReference": {
+                            "reference": "Practitioner/pr-anika-patel"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "valueBoolean": true
+            }
+          ]
+        },
+        {
+          "linkId": "prior-echo-date",
+          "text": "Date of the most recent echocardiogram",
+          "answer": [
+            {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+                  "extension": [
+                    {
+                      "url": "source",
+                      "valueCode": "manual"
+                    },
+                    {
+                      "url": "author",
+                      "extension": [
+                        {
+                          "url": "practitioner",
+                          "valueReference": {
+                            "reference": "Practitioner/pr-anika-patel"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "valueDate": "2025-06-10"
+            }
+          ]
+        },
+        {
+          "linkId": "prior-echo-report",
+          "text": "Report of the most recent echocardiogram (PDF)",
+          "answer": [
+            {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+                  "extension": [
+                    {
+                      "url": "source",
+                      "valueCode": "manual"
+                    },
+                    {
+                      "url": "author",
+                      "extension": [
+                        {
+                          "url": "practitioner",
+                          "valueReference": {
+                            "reference": "Practitioner/pr-anika-patel"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "valueAttachment": {
+                "contentType": "application/pdf",
+                "data": "JVBERi0xLjQKJSBlY2hvY2FyZGlvZ3JhbSByZXBvcnQK",
+                "size": 33,
+                "title": "echo-2025-06-10.pdf"
+              }
+            }
+          ]
+        },
+        {
+          "linkId": "last-ejection-fraction",
+          "text": "Last left ventricular ejection fraction (%)",
+          "answer": [
+            {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+                  "extension": [
+                    {
+                      "url": "source",
+                      "valueCode": "manual"
+                    },
+                    {
+                      "url": "author",
+                      "extension": [
+                        {
+                          "url": "practitioner",
+                          "valueReference": {
+                            "reference": "Practitioner/pr-anika-patel"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "valueDecimal": 35
+            }
+          ]
+        },
+        {
+          "linkId": "reduced-ejection-fraction-plan",
+          "text": "Treatment changes since the ejection fraction below 40%",
+          "answer": [
+            {
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+                  "extension": [
+                    {
+                      "url": "source",
+                      "valueCode": "manual"
+                    },
+                    {
+                      "url": "author",
+                      "extension": [
+                        {
+                          "url": "practitioner",
+                          "valueReference": {
+                            "reference": "Practitioner/pr-anika-patel"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "valueString": "Started sacubitril-valsartan in July"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "linkId": "review-network",
+      "text": "Network that reviews the request",
+      "answer": [
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/information-origin",
+              "extension": [
+                {
+                  "url": "source",
+                  "valueCode": "auto-client"
+                }
+              ]
+            }
+          ],
+          "valueReference": {
+            "reference": "http://praxishealthplan.example/fhir/Organization/praxis-standard-network",
+            "display": "Praxis Standard Network"
+          }
+        }
+      ]
+    }
+  ]
+}

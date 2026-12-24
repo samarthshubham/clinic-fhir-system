@@ -13,6 +13,7 @@ import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
 import io.github.samarthshubham.payer.service.CoverageAssertionService;
+import io.github.samarthshubham.payer.service.QuestionnairePackageService;
 import io.github.samarthshubham.payer.service.TokenService;
 import io.github.samarthshubham.payer.support.FhirClientStub;
 import io.github.samarthshubham.payer.support.TestAuth;
@@ -23,12 +24,14 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CanonicalType;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.CoverageEligibilityResponse;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Library;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.UrlType;
 import org.hl7.fhir.r4.model.ValueSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -97,6 +100,17 @@ class QuestionnairePackageInteropTest {
     Parameters output =
         questionnairePackage(fixture(Parameters.class, "dtr/questionnaire-package-input.json"));
 
+    Questionnaire published =
+        (Questionnaire)
+            ((Bundle) output.getParameter("packagebundle").getResource())
+                .getEntryFirstRep()
+                .getResource();
+    Extension terminologyServer =
+        published.getExtensionByUrl(
+            "http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer");
+    assertThat(terminologyServer.getValue().primitiveValue())
+        .isEqualTo("http://localhost:" + port + "/fhir");
+    terminologyServer.setValue(new UrlType(QuestionnairePackageService.PAYER_BASE));
     assertMatchesGolden(output, "dtr/questionnaire-package-output-cgm.json");
     assertThat(PAYER_HAPI.lastSearchCriteria(Questionnaire.class)).contains("url=" + CGM);
   }

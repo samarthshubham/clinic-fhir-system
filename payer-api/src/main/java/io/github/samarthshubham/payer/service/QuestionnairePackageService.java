@@ -22,6 +22,7 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DeviceRequest;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Library;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.MetadataResource;
@@ -32,6 +33,7 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.hl7.fhir.r4.model.UrlType;
 import org.hl7.fhir.r4.model.ValueSet;
 import org.springframework.stereotype.Service;
 
@@ -54,6 +56,10 @@ public class QuestionnairePackageService {
   static final String COVERAGE_INFORMATION_CODES =
       "http://hl7.org/fhir/us/davinci-crd/CodeSystem/coverage-information-codes";
   static final String CQF_LIBRARY = "http://hl7.org/fhir/StructureDefinition/cqf-library";
+  static final String TERMINOLOGY_SERVER =
+      "http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer";
+  static final String UNIT_VALUE_SET =
+      "http://hl7.org/fhir/StructureDefinition/questionnaire-unitValueSet";
 
   private final CanonicalResources canonicalResources;
   private final ValueSetExpansionService expansions;
@@ -158,8 +164,8 @@ public class QuestionnairePackageService {
     List<Library> libraries =
         canonicalResources.search(
             Library.class,
-            definitions.values().stream()
-                .flatMap(QuestionnairePackageService::libraryUrls)
+            definitions.entrySet().stream()
+                .flatMap(entry -> libraryUrls(entry.getKey(), entry.getValue()))
                 .toList());
     List<ValueSet> valueSets =
         canonicalResources.search(
@@ -170,7 +176,7 @@ public class QuestionnairePackageService {
         (questionnaire, packageOrders) -> {
           Questionnaire definition = definitions.get(questionnaire);
           List<Library> packageLibraries =
-              resolve(libraries, libraryUrls(definition).toList(), outcome);
+              resolve(libraries, libraryUrls(questionnaire, definition).toList(), outcome);
           List<ValueSet> packageValueSets =
               resolve(valueSets, valueSetUrls(definition.getItem()).toList(), outcome);
           if (changedSince == null
@@ -184,7 +190,7 @@ public class QuestionnairePackageService {
                 .setName("packagebundle")
                 .setResource(
                     packageBundle(
-                        AdaptiveForm.withEndpoint(questionnaire, fhirBase),
+                        published(questionnaire, fhirBase),
                         coverage,
                         packageOrders,
                         packageLibraries,
@@ -243,8 +249,13 @@ public class QuestionnairePackageService {
     return resolved;
   }
 
-  private static Stream<String> libraryUrls(Questionnaire questionnaire) {
-    return questionnaire.getExtensionsByUrl(CQF_LIBRARY).stream()
+  /**
+   * The form's Libraries: an adaptive form's own and those of the question set it is built from.
+   */
+  private static Stream<String> libraryUrls(Questionnaire questionnaire, Questionnaire definition) {
+    return Stream.of(questionnaire, definition)
+        .distinct()
+        .flatMap(form -> form.getExtensionsByUrl(CQF_LIBRARY).stream())
         .map(extension -> ((CanonicalType) extension.getValue()).getValue())
         .filter(Objects::nonNull);
   }
@@ -253,11 +264,30 @@ public class QuestionnairePackageService {
     return items.stream()
         .flatMap(
             item ->
-                Stream.concat(
-                    item.hasAnswerValueSet() && !item.getAnswerValueSet().startsWith("#")
-                        ? Stream.of(item.getAnswerValueSet())
-                        : Stream.empty(),
-                    valueSetUrls(item.getItem())));
+                Stream.of(
+                        Stream.of(item.getAnswerValueSet()),
+                        item.getExtensionsByUrl(UNIT_VALUE_SET).stream()
+                            .map(extension -> extension.getValue().primitiveValue()),
+                        valueSetUrls(item.getItem()))
+                    .flatMap(urls -> urls))
+        .filter(url -> url != null && !url.startsWith("#"));
+  }
+
+  /**
+   * The Questionnaire as this server publishes it: its adaptive endpoint and preferred terminology
+   * server point at this server's FHIR base.
+   */
+  private static Questionnaire published(Questionnaire questionnaire, String fhirBase) {
+    Questionnaire published = AdaptiveForm.withEndpoint(questionnaire, fhirBase);
+    Extension server = published.getExtensionByUrl(TERMINOLOGY_SERVER);
+    if (fhirBase == null
+        || server == null
+        || !PAYER_BASE.equals(server.getValue().primitiveValue())) {
+      return published;
+    }
+    published = published == questionnaire ? questionnaire.copy() : published;
+    published.getExtensionByUrl(TERMINOLOGY_SERVER).setValue(new UrlType(fhirBase));
+    return published;
   }
 
   private static boolean changedSince(
