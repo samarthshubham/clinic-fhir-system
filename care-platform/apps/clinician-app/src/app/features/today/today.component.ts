@@ -34,7 +34,11 @@ import { PatientService } from '@features/patients/services/patient.service';
 import { toIsoDay } from '@features/schedule/schedule-dates';
 import { ScheduledAppointment } from '@features/schedule/schedule.model';
 import { ScheduleService } from '@features/schedule/schedule.service';
-import { NextPatientDetails, nextPatientDetails } from './next-patient';
+import {
+  NextPatientDetails,
+  nextPatientDetails,
+  nextVisit,
+} from './next-patient';
 import { AttentionItem, attentionItems } from './today-items';
 
 interface Attention {
@@ -47,8 +51,6 @@ interface NextPatient {
   visit: ScheduledAppointment;
   details: NextPatientDetails | null;
 }
-
-const UPCOMING = ['booked', 'arrived'];
 
 @Component({
   selector: 'cp-today',
@@ -118,8 +120,7 @@ export class TodayComponent {
     () => this.rows().filter((visit) => visit.status !== 'cancelled').length,
   );
   protected readonly nextId = computed(
-    () =>
-      this.rows().find((visit) => UPCOMING.includes(visit.status ?? ''))?.id,
+    () => nextVisit(this.rows(), this.now)?.id,
   );
 
   protected readonly attention = toSignal<Attention | null>(
@@ -150,11 +151,7 @@ export class TodayComponent {
     this.isClinical
       ? this.visits$.pipe(
           map((visits) =>
-            Array.isArray(visits)
-              ? (visits.find((visit) =>
-                  UPCOMING.includes(visit.status ?? ''),
-                ) ?? null)
-              : null,
+            Array.isArray(visits) ? nextVisit(visits, this.now) : null,
           ),
           distinctUntilChanged((a, b) => a?.id === b?.id),
           switchMap((visit) => this.nextPatient(visit)),
