@@ -59,6 +59,11 @@ $patient-dark: mat.define-theme(
   --px-warn: #b45309;
   --px-crit: #b91c1c;
   --px-ok: #15803d;
+  --px-pill-ok-text: #146c34;
+  --px-pill-warn-text: #9f4a08;
+  --px-pill-crit-text: var(--px-crit);
+  --px-pill-info-text: var(--px-accent);
+  --px-pill-muted-text: #62676e;
   --px-shadow:
     0 1px 2px rgba(15, 17, 20, 0.04), 0 0 0 1px rgba(15, 17, 20, 0.04);
   --px-shadow-md:
@@ -78,6 +83,11 @@ $patient-dark: mat.define-theme(
   --px-text: #ecedef;
   --px-text-muted: #9aa0a8;
   --px-text-subtle: #6c727a;
+  --px-pill-ok-text: #4ade80;
+  --px-pill-warn-text: #fbbf24;
+  --px-pill-crit-text: #f87171;
+  --px-pill-info-text: #2dd4bf;
+  --px-pill-muted-text: var(--px-text-muted);
   --px-shadow:
     0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.04);
   --px-shadow-md:
@@ -238,23 +248,23 @@ body {
 }
 .pa-pill-ok {
   background: color-mix(in srgb, var(--px-ok), transparent 86%);
-  color: var(--px-ok);
+  color: var(--px-pill-ok-text);
 }
 .pa-pill-warn {
   background: color-mix(in srgb, var(--px-warn), transparent 84%);
-  color: var(--px-warn);
+  color: var(--px-pill-warn-text);
 }
 .pa-pill-crit {
   background: color-mix(in srgb, var(--px-crit), transparent 84%);
-  color: var(--px-crit);
+  color: var(--px-pill-crit-text);
 }
 .pa-pill-info {
   background: color-mix(in srgb, var(--px-accent), transparent 86%);
-  color: var(--px-accent);
+  color: var(--px-pill-info-text);
 }
 .pa-pill-muted {
   background: var(--px-surface-3);
-  color: var(--px-text-muted);
+  color: var(--px-pill-muted-text);
 }
 .pa-pill-dot {
   width: 6px;
