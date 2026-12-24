@@ -29,7 +29,7 @@
       },
       "contained" : [ {
         "resourceType" : "Patient",
-        "id" : "seed-sandra-okafor",
+        "id" : "patient-okafor",
         "meta" : {
           "profile" : [ "http://hl7.org/fhir/us/davinci-crd/StructureDefinition/profile-patient" ]
         },
@@ -53,7 +53,7 @@
         "birthDate" : "1980-02-19"
       }, {
         "resourceType" : "Practitioner",
-        "id" : "seed-default-practitioner",
+        "id" : "practitioner-patel",
         "meta" : {
           "profile" : [ "http://hl7.org/fhir/us/davinci-crd/StructureDefinition/profile-practitioner" ]
         },
@@ -112,7 +112,7 @@
       "end" : "2026-11-18T10:45:00Z",
       "participant" : [ {
         "actor" : {
-          "reference" : "#seed-sandra-okafor"
+          "reference" : "#patient-okafor"
         },
         "status" : "needs-action"
       }, {
@@ -124,7 +124,7 @@
           } ]
         } ],
         "actor" : {
-          "reference" : "#seed-default-practitioner"
+          "reference" : "#practitioner-patel"
         },
         "status" : "accepted"
       } ]

@@ -1112,6 +1112,22 @@ Labels: `payer` `davinci` `backend` · Size: S
   - [ ] ELM alternative expressions and the sync check
   - [ ] Inferno ELM check rerun
 
+#### E9-S20 · Resolve the Inferno CRD appointment-book contained participant failures
+Labels: `payer` `davinci` · Size: S
+- **AC**
+  - [ ] The cause of each failing check in the Inferno CRD Server appointment-book group (`crd_v221_service_response_validation`, `crd_v221_coverage_info_system_action_validation`) is identified as a payer, clinic, fixture or kit and validator problem
+  - [ ] The appointment-book Coverage Information system action returns the request's Appointment, contained participants included, with only the coverage-information extension added (CRD 2.2.1 resp-37)
+  - [ ] Every check that fails because of the payer, the clinic or the fixture passes in `python3 infra/inferno/run.py crd`, and its entry leaves `infra/inferno/known-failures.json`
+  - [ ] Every check that still fails because of the kit or the validator keeps its entry with the precise reason and has a row in Known conformance gaps in `docs/16-payer-test-strategy.md` citing the source
+  - [ ] No other CRD check changes result
+- **Tests:** a payer-api interop test that the returned Appointment equals the request's apart from the coverage-information extension; ig-validate on changed fixtures; the Inferno CRD suite before and after
+- **Data:** the CRD appointment-book request and response fixtures
+- **Refs:** NFR-CONF-2; [CRD 2.2.1 Coverage Information](https://hl7.org/fhir/us/davinci-crd/2.2.1/en/cards.html#coverage-information-response-type); [CRD Appointment without Order profile](https://hl7.org/fhir/us/davinci-crd/2.2.1/en/StructureDefinition-profile-appointment-no-order.html); E9-S7; E9-S23
+- **Tasks**
+  - [ ] Root cause per check
+  - [ ] Fixes or documented gaps
+  - [ ] Inferno CRD rerun
+
 #### E9-S21 · Clear the Inferno PDex member-match failures
 Labels: `payer` `davinci` `backend` · Size: S
 - **AC**
@@ -1460,5 +1476,5 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S21 #249, S22 #253, S23 #254, S24 #256, S25 #262, S26 #286 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S20 #242, S21 #249, S22 #253, S23 #254, S24 #256, S25 #262, S26 #286 |
 | E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |

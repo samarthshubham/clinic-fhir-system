@@ -218,6 +218,31 @@ class CdsHooksInteropTest {
   }
 
   @Test
+  void appointmentBookReturnsTheRequestAppointmentWithOnlyCoverageInformationAdded()
+      throws Exception {
+    givenPayerCoverage("PHP-10005", Coverage.CoverageStatus.ACTIVE, "2025-11-11", null);
+    JsonNode appointment =
+        objectMapper
+            .readTree(fixture("appointment-book-request.json"))
+            .at("/context/appointments/entry/0/resource");
+
+    ObjectNode returned =
+        (ObjectNode)
+            okJson(
+                    post(
+                        "/cds-services/appointment-book-crd",
+                        fixture("appointment-book-request.json"),
+                        clinicApi()))
+                .at("/systemActions/0/resource");
+
+    assertThat(returned.remove("extension").findValuesAsText("url"))
+        .containsOnlyOnce(CoverageDecisions.COVERAGE_INFORMATION);
+    assertThat(returned).isEqualTo(appointment);
+    assertThat(returned.at("/participant/0/actor/reference").asText())
+        .isEqualTo("#" + returned.at("/contained/0/id").asText());
+  }
+
+  @Test
   void appointmentBookWithoutAppointmentsIsABadRequest() throws Exception {
     ObjectNode request =
         (ObjectNode) objectMapper.readTree(fixture("appointment-book-request.json"));
