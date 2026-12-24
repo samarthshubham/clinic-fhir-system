@@ -51,6 +51,36 @@ function status(code: number): Response {
   return new Response(null, { status: code });
 }
 
+function priorAuthRecord(id: string, patient: string) {
+  return {
+    resource: {
+      id,
+      entry: [
+        {
+          resource: {
+            entry: [{ resource: { patient: { reference: patient } } }],
+          },
+        },
+      ],
+    },
+  };
+}
+
+function priorAuthRecords(
+  records: ReturnType<typeof priorAuthRecord>[],
+  next?: string,
+): Response {
+  return new Response(
+    JSON.stringify({
+      entry: records,
+      link: next ? [{ relation: 'next', url: next }] : [],
+    }),
+    { status: 200 },
+  );
+}
+
+const PRIOR_AUTH_SEARCH = `${HAPI}/Bundle?identifier=http%3A%2F%2Fpraxis.clinic%2Ffhir%2Fidentifier%2Fpas-decision%7C&_count=100`;
+
 function requests(): string[] {
   return fetchMock.mock.calls.map(
     ([url, init]) => `${init?.method ?? 'GET'} ${String(url)}`,
@@ -83,6 +113,7 @@ describe('sweepBeforeRun', () => {
     fetchMock
       .mockResolvedValueOnce(bundle('p1'))
       .mockResolvedValueOnce(bundle('pr1'))
+      .mockResolvedValueOnce(priorAuthRecords([]))
       .mockResolvedValueOnce(status(204));
 
     await sweepBeforeRun();
@@ -95,8 +126,74 @@ describe('sweepBeforeRun', () => {
     expect(requests()).toEqual([
       `GET ${HAPI}/Patient?family=E2E-&_count=100&_elements=id`,
       `GET ${HAPI}/Practitioner?family=E2E-&_count=100&_elements=id`,
+      `GET ${PRIOR_AUTH_SEARCH}`,
       `DELETE ${HAPI}/Practitioner/pr1`,
     ]);
+  });
+
+  it('removes prior authorization records whose patient no longer exists', async () => {
+    const { sweepBeforeRun } = await loadTasks();
+    const nextPage = `${HAPI}?_getpages=abc&_getpagesoffset=100`;
+    fetchMock
+      .mockResolvedValueOnce(bundle())
+      .mockResolvedValueOnce(bundle())
+      .mockResolvedValueOnce(
+        priorAuthRecords(
+          [
+            priorAuthRecord('b1', `${HAPI}/Patient/removed`),
+            priorAuthRecord('b2', 'Patient/kept'),
+          ],
+          nextPage,
+        ),
+      )
+      .mockResolvedValueOnce(
+        priorAuthRecords([priorAuthRecord('b3', 'Patient/removed')]),
+      )
+      .mockResolvedValueOnce(status(410))
+      .mockResolvedValueOnce(status(200))
+      .mockResolvedValue(status(200));
+
+    await sweepBeforeRun();
+
+    expect(requests().slice(2)).toEqual([
+      `GET ${PRIOR_AUTH_SEARCH}`,
+      `GET ${nextPage}`,
+      `GET ${HAPI}/Patient/removed?_elements=id`,
+      `GET ${HAPI}/Patient/kept?_elements=id`,
+      `DELETE ${HAPI}/Bundle/b1?_cascade=delete`,
+      `DELETE ${HAPI}/Bundle/b3?_cascade=delete`,
+    ]);
+    expect(console.log).toHaveBeenCalledWith(
+      'Removed 2 prior authorization record(s) of deleted patients',
+    );
+  });
+
+  it('keeps the records and fails when a patient cannot be checked', async () => {
+    const { sweepBeforeRun } = await loadTasks();
+    fetchMock
+      .mockResolvedValueOnce(bundle())
+      .mockResolvedValueOnce(bundle())
+      .mockResolvedValueOnce(
+        priorAuthRecords([priorAuthRecord('b1', 'Patient/p9')]),
+      )
+      .mockResolvedValueOnce(status(503));
+
+    await expect(sweepBeforeRun()).rejects.toThrow(
+      'GET Patient/p9 failed [503]',
+    );
+    expect(requests()).toHaveLength(4);
+  });
+
+  it('fails when the prior authorization search fails', async () => {
+    const { sweepBeforeRun } = await loadTasks();
+    fetchMock
+      .mockResolvedValueOnce(bundle())
+      .mockResolvedValueOnce(bundle())
+      .mockResolvedValueOnce(status(500));
+
+    await expect(sweepBeforeRun()).rejects.toThrow(
+      'Prior authorization record search failed [500]',
+    );
   });
 
   it('also cascade-deletes E2E- members on the payer HAPI when asked', async () => {
@@ -104,13 +201,14 @@ describe('sweepBeforeRun', () => {
     fetchMock
       .mockResolvedValueOnce(bundle())
       .mockResolvedValueOnce(bundle())
+      .mockResolvedValueOnce(priorAuthRecords([]))
       .mockResolvedValueOnce(bundle('m1', 'm2'))
       .mockResolvedValueOnce(status(200))
       .mockResolvedValueOnce(status(404));
 
     await sweepBeforeRun({ payer: true });
 
-    expect(requests().slice(2)).toEqual([
+    expect(requests().slice(3)).toEqual([
       `GET ${PAYER_HAPI}/Patient?family=E2E-&_count=100&_elements=id`,
       `DELETE ${PAYER_HAPI}/Patient/m1?_cascade=delete`,
       `DELETE ${PAYER_HAPI}/Patient/m2?_cascade=delete`,
@@ -131,6 +229,7 @@ describe('sweepBeforeRun', () => {
     fetchMock
       .mockResolvedValueOnce(bundle())
       .mockResolvedValueOnce(bundle('pr1'))
+      .mockResolvedValueOnce(priorAuthRecords([]))
       .mockResolvedValueOnce(status(500));
 
     await expect(sweepBeforeRun()).rejects.toThrow(
@@ -142,7 +241,9 @@ describe('sweepBeforeRun', () => {
 describe('cleanUpAfterSpec', () => {
   it('deletes tracked provider and payer data after a passing spec', async () => {
     const { cleanUpAfterSpec, e2eTasks } = await loadTasks();
-    fetchMock.mockResolvedValue(status(200));
+    fetchMock.mockImplementation(async (url) =>
+      url === PRIOR_AUTH_SEARCH ? priorAuthRecords([]) : status(200),
+    );
     e2eTasks.trackTestData({
       patientIds: ['p1'],
       practitionerIds: ['pr1'],
@@ -154,6 +255,7 @@ describe('cleanUpAfterSpec', () => {
 
     expect(cascadeDeletePatient).toHaveBeenCalledWith('p1');
     expect(requests()).toEqual([
+      `GET ${PRIOR_AUTH_SEARCH}`,
       `DELETE ${HAPI}/Practitioner/pr1`,
       `DELETE ${HAPI}/Task/t1?_cascade=delete`,
       `DELETE ${HAPI}/Bundle/b1?_cascade=delete`,
@@ -313,6 +415,7 @@ describe('e2eTasks', () => {
       gender: 'female',
     };
 
+    fetchMock.mockResolvedValue(priorAuthRecords([]));
     await e2eTasks.upsertTestPatient(patient);
     await cleanUpAfterSpec(0);
 

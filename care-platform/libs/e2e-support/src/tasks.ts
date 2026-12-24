@@ -23,6 +23,7 @@ import {
 const HAPI = 'http://localhost:8080/fhir';
 const PAYER_HAPI = 'http://localhost:8081/fhir';
 const HAPI_CONTAINER = 'clinic-hapi-fhir';
+const PRIOR_AUTH_SEARCH = `${HAPI}/Bundle?identifier=${encodeURIComponent('http://praxis.clinic/fhir/identifier/pas-decision|')}&_count=100`;
 const TEST_FAMILY_PREFIX = 'E2E-';
 const LOGIN_PATIENT_IDS = ['e2e-patient-1', 'e2e-patient-2'];
 
@@ -147,8 +148,79 @@ function deleteTestResource(
   });
 }
 
+interface PriorAuthRecordPage {
+  entry?: Array<{
+    resource: {
+      id: string;
+      entry: Array<{
+        resource: {
+          entry: Array<{ resource: { patient: { reference: string } } }>;
+        };
+      }>;
+    };
+  }>;
+  link?: Array<{ relation: string; url: string }>;
+}
+
+async function priorAuthRecords(): Promise<
+  Array<{ id: string; patient: string }>
+> {
+  const records: Array<{ id: string; patient: string }> = [];
+  let url: string | undefined = PRIOR_AUTH_SEARCH;
+  while (url) {
+    const response: Response = await fetch(url, {
+      headers: {
+        Accept: 'application/fhir+json',
+        'Cache-Control': 'no-cache',
+      },
+    });
+    if (!response.ok)
+      throw new Error(
+        `Prior authorization record search failed [${response.status}]`,
+      );
+    const page = (await response.json()) as PriorAuthRecordPage;
+    for (const { resource } of page.entry ?? []) {
+      const claim = resource.entry[0].resource.entry[0].resource;
+      records.push({
+        id: resource.id,
+        patient: claim.patient.reference.split('/').slice(-2).join('/'),
+      });
+    }
+    url = page.link?.find((link) => link.relation === 'next')?.url;
+  }
+  return records;
+}
+
+async function patientExists(reference: string): Promise<boolean> {
+  const response = await fetch(`${HAPI}/${reference}?_elements=id`, {
+    headers: { Accept: 'application/fhir+json' },
+  });
+  if (response.status === 404 || response.status === 410) return false;
+  if (!response.ok)
+    throw new Error(`GET ${reference} failed [${response.status}]`);
+  return true;
+}
+
+// clinic-api keeps each tracked prior authorization as a Bundle that HAPI's patient delete does not reach.
+async function deleteOrphanedPriorAuths(): Promise<void> {
+  const records = await priorAuthRecords();
+  const existing = new Map<string, boolean>();
+  for (const { patient } of records) {
+    if (!existing.has(patient))
+      existing.set(patient, await patientExists(patient));
+  }
+  const orphans = records.filter(({ patient }) => !existing.get(patient));
+  for (const { id } of orphans)
+    await deleteTestResource('provider', `Bundle/${id}`);
+  if (orphans.length > 0)
+    console.log(
+      `Removed ${orphans.length} prior authorization record(s) of deleted patients`,
+    );
+}
+
 async function deleteData(data: TrackedData): Promise<void> {
   for (const id of data.patientIds ?? []) await deletePatient(id);
+  if (data.patientIds?.length) await deleteOrphanedPriorAuths();
   for (const id of data.practitionerIds ?? []) await deletePractitioner(id);
   for (const reference of data.providerResources ?? [])
     await deleteTestResource('provider', reference);
