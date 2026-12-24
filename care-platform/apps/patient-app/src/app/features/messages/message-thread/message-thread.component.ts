@@ -1,3 +1,4 @@
+import { TextFieldModule } from '@angular/cdk/text-field';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -61,6 +62,7 @@ type SendState = { status: 'idle' | 'sending' | 'error'; id: string };
     MatInputModule,
     MatProgressBarModule,
     RouterLink,
+    TextFieldModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

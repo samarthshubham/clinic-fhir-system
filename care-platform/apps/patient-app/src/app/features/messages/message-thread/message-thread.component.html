@@ -65,6 +65,8 @@
         <textarea
           matInput
           rows="1"
+          cdkTextareaAutosize
+          cdkAutosizeMaxRows="4"
           [formControl]="message"
           maxlength="2000"
           aria-label="Write a message"
@@ -75,6 +77,7 @@
       </mat-form-field>
       <button
         mat-mini-fab
+        class="app-thread__send"
         type="submit"
         aria-label="Send"
         [disabled]="sending()"

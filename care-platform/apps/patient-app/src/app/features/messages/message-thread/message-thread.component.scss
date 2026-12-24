@@ -91,6 +91,19 @@
 
 .app-thread__field {
   flex: 1;
+  --mat-form-field-outlined-container-shape: 24px;
+
+  textarea {
+    resize: none;
+  }
+}
+
+.app-thread__send {
+  flex: 0 0 auto;
+  border-radius: 50%;
+  --mat-fab-small-container-color: var(--px-accent);
+  --mat-fab-small-foreground-color: white;
+  --mat-fab-small-container-shape: 50%;
 }
 
 .app-thread__error,
