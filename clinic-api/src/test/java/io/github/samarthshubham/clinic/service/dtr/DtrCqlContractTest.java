@@ -7,27 +7,33 @@ import ca.uhn.fhir.context.FhirContext;
 import io.github.samarthshubham.clinic.client.DtrPackage;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.hl7.fhir.r4.model.Base;
+import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CanonicalType;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.Expression;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Library;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.Questionnaire.QuestionnaireItemComponent;
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.ValueSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class DtrCqlContractTest {
@@ -46,7 +52,7 @@ class DtrCqlContractTest {
         "mri-lumbar-spine",
         "polysomnography"
       })
-  void everyPayerLibraryStatementEvaluatesAndEveryCqlItemNamesOne(String form) {
+  void everyCqlExpressionOfAFormNamesALibraryStatementAndEvaluatesOnAnEmptyChart(String form) {
     Questionnaire questionnaire =
         DtrFixtures.parse(
             Questionnaire.class, "terminology/questionnaires/questionnaire-" + form + ".json");
@@ -55,14 +61,24 @@ class DtrCqlContractTest {
     assertThat(questionnaire.getExtensionsByUrl(DtrCqlEvaluator.CQF_LIBRARY))
         .extracting(extension -> ((CanonicalType) extension.getValue()).getValue())
         .containsExactly(library.getUrl() + "|" + library.getVersion());
-    List<String> statements = statements(library);
-    assertThat(cqlIdentifiers(questionnaire.getItem())).isSubsetOf(statements);
+    assertThat(library.getDataRequirement()).isNotEmpty();
+    List<Expression> expressions = cqlExpressions(questionnaire);
+    assertThat(expressions)
+        .extracting(DtrCqlContractTest::statementName)
+        .isSubsetOf(statements(library));
 
     DtrPackage questionnairePackage =
         new DtrPackage(questionnaire, null, valueSets(), List.of(library));
-    for (String statement : statements) {
-      assertThat(evaluate(questionnairePackage, "\"" + statement + "\"", List.of()))
-          .as("%s.%s", library.getName(), statement)
+    Map<String, List<Base>> emptyChart = new HashMap<>();
+    emptyChart.put("patient", List.of(patient()));
+    emptyChart.put("resource", List.of(new QuestionnaireResponse()));
+    questionnaire.getExtensionsByUrl(DtrPrepopulationService.VARIABLE).stream()
+        .map(variable -> (Expression) variable.getValue())
+        .filter(variable -> DtrExpressionEvaluator.FHIR_QUERY.equals(variable.getLanguage()))
+        .forEach(variable -> emptyChart.put(variable.getName(), List.of(new Bundle())));
+    for (Expression expression : expressions) {
+      assertThat(evaluator.evaluate(questionnairePackage, expression, emptyChart))
+          .as(expression.getExpression())
           .isNotNull();
     }
   }
@@ -92,7 +108,7 @@ class DtrCqlContractTest {
         .isInstanceOfSatisfying(
             DateTimeType.class,
             onset -> assertThat(onset.getValueAsString()).isEqualTo("2026-08-18"));
-    assertThat(evaluate(mri, "Primary Diagnosis", List.of())).isEmpty();
+    assertThat(evaluate(mri, "Primary Diagnosis", List.of(new Bundle()))).isEmpty();
   }
 
   @Test
@@ -102,28 +118,124 @@ class DtrCqlContractTest {
 
     assertThatThrownBy(() -> evaluate(mri, "OtherLibrary.\"Primary Diagnosis\"", List.of()))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> evaluate(withoutLibrary, "Primary Diagnosis", List.of()))
+    assertThatThrownBy(() -> evaluate(withoutLibrary, "Primary Diagnosis", List.of(new Bundle())))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> evaluate(mri, "Missing Statement", List.of()))
+    assertThatThrownBy(() -> evaluate(mri, "Missing Statement", List.of(new Bundle())))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
-  void cqlNeedsTheLaunchPatientAndSupportedDataRequirements() {
-    DtrPackage mri = DtrFixtures.mriPackage();
-    Library observations = mri.libraries().getFirst().copy();
-    observations.addDataRequirement().setType("Observation");
-    DtrPackage withObservations =
-        new DtrPackage(mri.questionnaire(), null, List.of(), List.of(observations));
+  void cqlNeedsTheLaunchPatient() {
     Expression primaryDiagnosis =
         new Expression()
             .setLanguage(DtrCqlEvaluator.CQL_IDENTIFIER)
             .setExpression("Primary Diagnosis");
 
-    assertThatThrownBy(() -> evaluator.evaluate(mri, primaryDiagnosis, Map.of()))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> evaluate(withObservations, "Primary Diagnosis", List.of()))
-        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () -> evaluator.evaluate(DtrFixtures.mriPackage(), primaryDiagnosis, Map.of()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("CQL needs a launch patient");
+  }
+
+  @Test
+  void aStatementReadsOnlyDeclaredDataThatAFormQueryFetched() {
+    DtrPackage mri = DtrFixtures.mriPackage();
+    Library undeclared = mri.libraries().getFirst().copy();
+    undeclared
+        .getDataRequirement()
+        .removeIf(requirement -> "Encounter".equals(requirement.getType()));
+    DtrPackage withoutEncounters =
+        new DtrPackage(mri.questionnaire(), null, List.of(), List.of(undeclared));
+    DtrPackage polysomnography = DtrFixtures.polysomnographyPackage();
+
+    assertThatThrownBy(() -> evaluate(withoutEncounters, "Therapy End", List.of(new Bundle())))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Unsupported CQL data requirement Encounter");
+    assertThat(evaluate(withoutEncounters, "Primary Diagnosis", List.of(new Bundle()))).isEmpty();
+    assertThatThrownBy(() -> evaluate(polysomnography, "Comorbidities", List.of(new Bundle())))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Unsupported CQL data requirement Condition");
+  }
+
+  @Test
+  void aStatementWhoseQueryFailedIsNotEvaluated() {
+    assertThatThrownBy(() -> evaluate(DtrFixtures.mriPackage(), "Neurological Deficit", List.of()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("CQL data for Condition is unavailable");
+  }
+
+  @Test
+  void aLibraryWithoutCompiledElmIsNotEvaluated() {
+    DtrPackage mri = DtrFixtures.mriPackage();
+    Library cqlOnly = mri.libraries().getFirst().copy();
+    cqlOnly
+        .getContent()
+        .removeIf(content -> DtrCqlEvaluator.ELM_JSON.equals(content.getContentType()));
+    DtrPackage withoutElm = new DtrPackage(mri.questionnaire(), null, List.of(), List.of(cqlOnly));
+
+    assertThatThrownBy(() -> evaluate(withoutElm, "Primary Diagnosis", List.of(new Bundle())))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("CQL Library has no compiled ELM");
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "{\"type\":\"ExpressionRef\",\"libraryName\":\"Common\",\"name\":\"Conditions\"}"
+            + "|CQL statements from other libraries are not supported",
+        "{\"type\":\"Retrieve\",\"dataType\":\"{urn:example:model}Claim\"}"
+            + "|Unsupported CQL data type {urn:example:model}Claim",
+        "not json|CQL Library ELM is not JSON"
+      })
+  void elmThatCannotBeCheckedIsNotEvaluated(String expression, String message) {
+    DtrPackage mri = DtrFixtures.mriPackage();
+    Library library = mri.libraries().getFirst().copy();
+    String elm =
+        expression.startsWith("{")
+            ? "{\"library\":{\"statements\":{\"def\":[{\"name\":\"Primary Diagnosis\","
+                + "\"expression\":"
+                + expression
+                + "}]}}}"
+            : expression;
+    library.getContent().stream()
+        .filter(content -> DtrCqlEvaluator.ELM_JSON.equals(content.getContentType()))
+        .forEach(content -> content.setData(elm.getBytes(StandardCharsets.UTF_8)));
+    DtrPackage crafted = new DtrPackage(mri.questionnaire(), null, List.of(), List.of(library));
+
+    assertThatThrownBy(() -> evaluate(crafted, "Primary Diagnosis", List.of(new Bundle())))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(message);
+  }
+
+  @Test
+  void theAnswersSoFarReachTheLibraryAsItsQuestionnaireResponseParameter() {
+    DtrPackage echo = DtrFixtures.echocardiogramPackage();
+    QuestionnaireResponse response = new QuestionnaireResponse();
+    response
+        .addItem()
+        .setLinkId("prior-echocardiogram")
+        .addItem()
+        .setLinkId("last-ejection-fraction")
+        .addAnswer()
+        .setValue(new DecimalType("35"));
+    Expression reduced =
+        new Expression()
+            .setLanguage(DtrCqlEvaluator.CQL)
+            .setExpression("\"EchocardiogramPrepopulation\".\"Reduced Ejection Fraction\"");
+
+    assertThat(
+            evaluator.evaluate(
+                echo,
+                reduced,
+                Map.of("patient", List.of(patient()), "resource", List.of(response))))
+        .singleElement()
+        .isInstanceOfSatisfying(
+            BooleanType.class, flag -> assertThat(flag.booleanValue()).isTrue());
+    assertThat(evaluator.evaluate(echo, reduced, Map.of("patient", List.of(patient()))))
+        .singleElement()
+        .isInstanceOfSatisfying(
+            BooleanType.class, flag -> assertThat(flag.booleanValue()).isFalse());
   }
 
   private List<Base> evaluate(
@@ -150,19 +262,30 @@ class DtrCqlContractTest {
     return statements;
   }
 
-  private static List<String> cqlIdentifiers(List<QuestionnaireItemComponent> items) {
-    List<String> identifiers = new ArrayList<>();
-    for (QuestionnaireItemComponent item : items) {
-      if (item.getExtensionByUrl(DtrPrepopulationService.INITIAL_EXPRESSION) != null
-          && item.getExtensionByUrl(DtrPrepopulationService.INITIAL_EXPRESSION).getValue()
-              instanceof Expression expression
+  private static List<Expression> cqlExpressions(Questionnaire questionnaire) {
+    List<Expression> expressions = new ArrayList<>();
+    collectCql(questionnaire.getExtension(), expressions);
+    questionnaire.getItem().forEach(item -> collectCql(item, expressions));
+    return expressions;
+  }
+
+  private static void collectCql(QuestionnaireItemComponent item, List<Expression> expressions) {
+    collectCql(item.getExtension(), expressions);
+    item.getItem().forEach(child -> collectCql(child, expressions));
+  }
+
+  private static void collectCql(List<Extension> extensions, List<Expression> expressions) {
+    for (Extension extension : extensions) {
+      if (extension.getValue() instanceof Expression expression
           && DtrCqlEvaluator.isCql(expression)) {
-        identifiers.add(
-            expression.getExpression().replaceFirst("^\"[^\"]+\"\\.", "").replace("\"", ""));
+        expressions.add(expression);
       }
-      identifiers.addAll(cqlIdentifiers(item.getItem()));
+      collectCql(extension.getExtension(), expressions);
     }
-    return identifiers;
+  }
+
+  private static String statementName(Expression expression) {
+    return expression.getExpression().replaceFirst("^\"[^\"]+\"\\.", "").replace("\"", "");
   }
 
   private static List<ValueSet> valueSets() {

@@ -32,6 +32,17 @@
   "date": "2026-12-23",
   "publisher": "Praxis Health Plan",
   "description": "CQL that prefills the home oxygen therapy documentation from the patient's chart.",
+  "dataRequirement": [
+    {
+      "type": "Condition",
+      "codeFilter": [
+        {
+          "path": "code",
+          "valueSet": "http://praxishealthplan.example/fhir/ValueSet/home-oxygen-indications"
+        }
+      ]
+    }
+  ],
   "content": [
     {
       "contentType": "text/cql",

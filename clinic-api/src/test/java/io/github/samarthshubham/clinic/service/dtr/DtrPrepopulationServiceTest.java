@@ -424,8 +424,10 @@ class DtrPrepopulationServiceTest {
     DtrFormState state = service.evaluate(echo, PATIENT_ID, Map.of());
 
     assertThat(state.enabledByExpression()).containsEntry("reduced-ejection-fraction-plan", false);
-    assertThat(state.candidates().get("indication-condition")).isEmpty();
+    assertThat(state.candidates()).doesNotContainKey("indication-condition");
     assertThat(output)
+        .contains(
+            "candidateExpression failed (questionnaire echocardiogram, linkId indication-condition)")
         .contains("enableWhenExpression failed")
         .contains("linkId reduced-ejection-fraction-plan");
   }
@@ -533,6 +535,8 @@ class DtrPrepopulationServiceTest {
 
   private static MedicationStatement medication(String name, String status, String start) {
     MedicationStatement medication = new MedicationStatement();
+    medication.setId("medication-" + start);
+    medication.setSubject(new Reference("Patient/" + PATIENT_ID));
     medication.setStatus(MedicationStatement.MedicationStatementStatus.fromCode(status));
     medication.setMedication(new CodeableConcept().setText(name));
     medication.setEffective(new Period().setStartElement(new DateTimeType(start)));
@@ -541,6 +545,8 @@ class DtrPrepopulationServiceTest {
 
   private static Encounter encounter(String reason, String date) {
     Encounter encounter = new Encounter();
+    encounter.setId("encounter-" + date);
+    encounter.setSubject(new Reference("Patient/" + PATIENT_ID));
     encounter.setStatus(Encounter.EncounterStatus.FINISHED);
     encounter.addReasonCode().setText(reason);
     encounter.setPeriod(new Period().setStartElement(new DateTimeType(date)));
@@ -549,6 +555,8 @@ class DtrPrepopulationServiceTest {
 
   private static DiagnosticReport report(String title, String issued) {
     DiagnosticReport report = new DiagnosticReport();
+    report.setId("report-" + issued.substring(0, 10));
+    report.setSubject(new Reference("Patient/" + PATIENT_ID));
     report.setStatus(DiagnosticReport.DiagnosticReportStatus.FINAL);
     report.setCode(new CodeableConcept().setText(title));
     report.setIssuedElement(new InstantType(issued));

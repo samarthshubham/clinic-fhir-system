@@ -61,7 +61,8 @@ clinic-api/         Spring Boot backend (Maven)
                     QuestionnaireResponse, `information-origin` = auto-client; evaluates calculated, enableWhen,
                     candidate and context expressions and `itemPopulationContext` into a DtrFormState), DtrExpressionEvaluator
                     (FHIRPath `initialExpression` / `variable` and `x-fhir-query` via the HL7 FHIRPathEngine),
-                    DtrCqlEvaluator (`text/cql` / `text/cql-identifier` statements from the package CQL Libraries via `cqf-fhir-cr`),
+                    DtrCqlEvaluator (`text/cql` / `text/cql-identifier` statements from the package CQL Libraries via `cqf-fhir-cr`;
+                    a statement reads only declared types the form's `x-fhir-query` variables fetched, and the answers so far as the Library's QuestionnaireResponse parameter),
                     DtrService (order documentation: QuestionnaireResponse in the provider HAPI, linked to the
                     order with `qr-context`; enableWhen, required items, information-origin per answer, signature,
                     lookupQuestionnaire candidates, ValueSets from the payer's preferred terminology server)

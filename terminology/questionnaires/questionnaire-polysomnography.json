@@ -165,26 +165,19 @@
           "linkId": "bmi",
           "extension": [
             {
-              "url": "http://hl7.org/fhir/StructureDefinition/variable",
-              "valueExpression": {
-                "name": "weightKg",
-                "language": "text/fhirpath",
-                "expression": "%resource.repeat(item).where(linkId = 'body-weight').answer.value.select(iif(code = '[lb_av]', value * 0.45359237, value))"
-              }
-            },
-            {
-              "url": "http://hl7.org/fhir/StructureDefinition/variable",
-              "valueExpression": {
-                "name": "heightM",
-                "language": "text/fhirpath",
-                "expression": "%resource.repeat(item).where(linkId = 'body-height').answer.value.select(iif(code = '[in_i]', value * 0.0254, value / 100))"
-              }
-            },
-            {
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression",
               "valueExpression": {
-                "language": "text/fhirpath",
-                "expression": "iif(%weightKg.exists() and %heightM.exists(), (%weightKg / (%heightM * %heightM)).round(1), {})"
+                "language": "text/cql",
+                "expression": "\"PolysomnographyPrepopulation\".\"Body Mass Index\"",
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
+                    "valueExpression": {
+                      "language": "application/elm+json",
+                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Round\",\"operand\":{\"type\":\"Divide\",\"operand\":[{\"type\":\"ExpressionRef\",\"locator\":\"33:9-33:19\",\"name\":\"Weight Kg\"},{\"type\":\"Multiply\",\"operand\":[{\"type\":\"ExpressionRef\",\"locator\":\"33:24-33:33\",\"name\":\"Height M\"},{\"type\":\"ExpressionRef\",\"locator\":\"33:37-33:46\",\"name\":\"Height M\"}],\"locator\":\"33:23-33:47\"}],\"locator\":\"33:9-33:47\"},\"precision\":{\"type\":\"Literal\",\"locator\":\"33:50\",\"valueType\":\"{urn:hl7-org:elm-types:r1}Integer\",\"value\":\"1\"},\"locator\":\"33:3-33:51\"},\"locator\":\"32:1-33:51\",\"name\":\"Body Mass Index\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                    }
+                  }
+                ]
               }
             }
           ],

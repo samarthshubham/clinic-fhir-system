@@ -122,7 +122,7 @@ class DtrLibraryElmTest {
   void theMriFormHasCqlExpressionsToCheck() throws IOException {
     assertThat(
             cqlExpressions(read("terminology/questionnaires/questionnaire-mri-lumbar-spine.json")))
-        .hasSize(2);
+        .hasSize(7);
   }
 
   @Test

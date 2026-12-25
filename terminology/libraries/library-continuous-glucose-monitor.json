@@ -32,6 +32,17 @@
   "date": "2026-11-01",
   "publisher": "Praxis Health Plan",
   "description": "CQL that prefills the continuous glucose monitor documentation from the patient's chart.",
+  "dataRequirement": [
+    {
+      "type": "Condition",
+      "codeFilter": [
+        {
+          "path": "code",
+          "valueSet": "http://praxishealthplan.example/fhir/ValueSet/diabetes-types"
+        }
+      ]
+    }
+  ],
   "content": [
     {
       "contentType": "text/cql",
