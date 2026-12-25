@@ -29,7 +29,7 @@
       },
       "contained" : [ {
         "resourceType" : "Patient",
-        "id" : "patient-okafor",
+        "id" : "patient",
         "meta" : {
           "profile" : [ "http://hl7.org/fhir/us/davinci-crd/StructureDefinition/profile-patient" ]
         },
@@ -53,7 +53,7 @@
         "birthDate" : "1980-02-19"
       }, {
         "resourceType" : "Practitioner",
-        "id" : "practitioner-patel",
+        "id" : "practitioner",
         "meta" : {
           "profile" : [ "http://hl7.org/fhir/us/davinci-crd/StructureDefinition/profile-practitioner" ]
         },
@@ -108,13 +108,13 @@
         "text" : "MRI lumbar spine without contrast"
       } ],
       "description" : "MRI lumbar spine without contrast",
-      "start" : "2026-11-18T10:00:00Z",
-      "end" : "2026-11-18T10:45:00Z",
+      "start" : "2026-11-18T05:00:00.000-05:00",
+      "end" : "2026-11-18T05:45:00.000-05:00",
       "participant" : [ {
         "actor" : {
-          "reference" : "#patient-okafor"
+          "reference" : "#patient"
         },
-        "status" : "needs-action"
+        "status" : "accepted"
       }, {
         "type" : [ {
           "coding" : [ {
@@ -124,7 +124,7 @@
           } ]
         } ],
         "actor" : {
-          "reference" : "#practitioner-patel"
+          "reference" : "#practitioner"
         },
         "status" : "accepted"
       } ]

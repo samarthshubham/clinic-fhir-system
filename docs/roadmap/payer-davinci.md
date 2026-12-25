@@ -1238,6 +1238,20 @@ Labels: `payer` `davinci` · Size: S
   - [ ] Seed: load order or transaction that survives an empty server, idempotent
   - [ ] Tests, Inferno run, known-failures and docs/16
 
+#### E9-S28 · Send a conformant CRD appointment-book Appointment from clinic-api
+Labels: `payer` `davinci` `backend` · Size: S
+- **AC**
+  - [ ] The appointment-book request clinic-api sends conforms to the CRD 2.2.1 Appointment profile (participant slices, `PPRF` on the primary performer) and passes ig-validate
+  - [ ] A test validates the request built from `AppointmentMapper` output, not only the fixture
+  - [ ] The stored clinic Appointment and the existing schedule and appointment APIs keep working
+- **Tests:** a clinic-api contract test that builds the hook request from `AppointmentMapper` output, with and without a practitioner, and compares it with a golden request that ig-validate checks; the existing appointment, schedule and CRD tests; the Inferno CRD suite before and after
+- **Data:** the CRD appointment-book request and response fixtures
+- **Refs:** NFR-CONF-1; NFR-CONF-2; [CRD 2.2.1 Appointment without Order profile](https://hl7.org/fhir/us/davinci-crd/2.2.1/en/StructureDefinition-profile-appointment-no-order.html); [CRD appointment-book](https://hl7.org/fhir/us/davinci-crd/2.2.1/en/hooks.html#appointment-book); E9-S20
+- **Tasks**
+  - [ ] Participant types and contained participants in the hook request
+  - [ ] Golden requests from mapper output
+  - [ ] Inferno CRD comparison and mapping doc
+
 ### E10 · UI refresh
 
 The three apps get the approved desired screens: the payer app moves to the clinician app's look with the azure accent, the clinician app gets targeted fixes plus new Today, Schedule and Orders pages, and the patient app gets small fixes. Every story keeps what already works: existing routes, controls, states and tests stay, API changes are additive, and new features are built end to end with seed data. Care team messaging is a separate epic outside this roadmap.
@@ -1492,5 +1506,5 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S20 #242, S21 #249, S22 #253, S23 #254, S24 #256, S25 #262, S26 #286, S27 #300 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S20 #242, S21 #249, S22 #253, S23 #254, S24 #256, S25 #262, S26 #286, S27 #300, S28 #301 |
 | E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |

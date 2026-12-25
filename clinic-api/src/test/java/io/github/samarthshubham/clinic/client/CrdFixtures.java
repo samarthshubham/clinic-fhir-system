@@ -3,15 +3,19 @@ package io.github.samarthshubham.clinic.client;
 import ca.uhn.fhir.context.FhirContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.samarthshubham.clinic.dto.AppointmentRequest;
 import io.github.samarthshubham.clinic.dto.ServiceRequestRequest;
+import io.github.samarthshubham.clinic.mapper.AppointmentMapper;
 import io.github.samarthshubham.clinic.mapper.ServiceRequestMapper;
 import io.github.samarthshubham.clinic.support.GoldenFhir;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.hl7.fhir.r4.model.Appointment;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Coverage;
-import org.hl7.fhir.r4.model.Meta;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Resource;
@@ -22,6 +26,7 @@ final class CrdFixtures {
   static final String US_CORE_COVERAGE =
       "http://hl7.org/fhir/us/core/StructureDefinition/us-core-coverage";
   static final LocalDate AUTHORED = LocalDate.of(2026, 11, 11);
+  private static final LocalDateTime MRI_START = LocalDateTime.of(2026, 11, 18, 5, 0);
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -58,18 +63,26 @@ final class CrdFixtures {
     return coverage;
   }
 
-  /**
-   * The golden draft Appointment as clinic-api holds it before the hook: booked, no CRD profile.
-   */
-  static Appointment bookedAppointment(JsonNode hookRequest) {
-    JsonNode draft =
-        hookRequest.path("context").path("appointments").path("entry").path(0).path("resource");
+  static Appointment mappedAppointment(String patientId, String practitionerId) {
     Appointment appointment =
-        FhirContext.forR4Cached()
-            .newJsonParser()
-            .parseResource(Appointment.class, draft.toString());
-    appointment.setMeta(new Meta());
-    appointment.setStatus(Appointment.AppointmentStatus.BOOKED);
+        new AppointmentMapper()
+            .toFhir(
+                new AppointmentRequest(
+                    patientId,
+                    practitionerId,
+                    MRI_START,
+                    MRI_START.plusMinutes(45),
+                    "MRI lumbar spine without contrast",
+                    "booked"));
+    appointment.setId("draft-mri-appointment");
+    return appointment;
+  }
+
+  static Appointment mriAppointment() {
+    Appointment appointment = mappedAppointment("seed-sandra-okafor", "seed-default-practitioner");
+    appointment.addServiceType(
+        new CodeableConcept(new Coding("http://www.ama-assn.org/go/cpt", "72148", null))
+            .setText("MRI lumbar spine without contrast"));
     return appointment;
   }
 

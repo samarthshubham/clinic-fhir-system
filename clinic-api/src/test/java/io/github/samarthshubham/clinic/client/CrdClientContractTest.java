@@ -13,7 +13,6 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.ServiceRequest;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -29,7 +28,8 @@ class CrdClientContractTest {
           mock(RestClient.class),
           mock(PayerTokenClient.class),
           FhirContext.forR4Cached(),
-          objectMapper);
+          objectMapper,
+          "seed-default-org");
 
   static Stream<Arguments> goldenRequests() {
     return Stream.of(
@@ -67,11 +67,20 @@ class CrdClientContractTest {
     assertThat(request).isEqualTo(golden);
   }
 
-  @Test
-  void appointmentBookRequestEqualsTheGoldenFile() throws IOException {
-    JsonNode golden = CrdFixtures.json("appointment-book-request.json");
-    Appointment booked = CrdFixtures.bookedAppointment(golden);
-    booked.setId("draft-mri-appointment");
+  static Stream<Arguments> mappedAppointments() {
+    return Stream.of(
+        Arguments.of("appointment-book-request.json", CrdFixtures.mriAppointment(), true),
+        Arguments.of(
+            "appointment-book-request-unassigned.json",
+            CrdFixtures.mappedAppointment("seed-sandra-okafor", null),
+            false));
+  }
+
+  @ParameterizedTest
+  @MethodSource("mappedAppointments")
+  void appointmentBookRequestFromMapperOutputEqualsTheGoldenFile(
+      String fixture, Appointment booked, boolean assigned) throws IOException {
+    JsonNode golden = CrdFixtures.json(fixture);
 
     JsonNode request =
         client.buildRequest(
@@ -80,11 +89,11 @@ class CrdClientContractTest {
             booked,
             CrdFixtures.patient(golden),
             CrdFixtures.coverage(golden),
-            CrdFixtures.practitioner(golden));
+            assigned ? CrdFixtures.practitioner(golden) : null);
 
     Files.createDirectories(OUTPUT_DIR);
     Files.writeString(
-        OUTPUT_DIR.resolve("appointment-book-request.json"),
+        OUTPUT_DIR.resolve(fixture),
         objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(request) + "\n");
     assertThat(request).isEqualTo(golden);
   }

@@ -6,6 +6,8 @@ import java.time.ZoneId;
 import java.util.Date;
 import java.util.Objects;
 import org.hl7.fhir.r4.model.Appointment;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Reference;
 import org.springframework.stereotype.Component;
 
@@ -33,10 +35,19 @@ public class AppointmentMapper {
       Appointment.AppointmentParticipantComponent providerParticipant =
           new Appointment.AppointmentParticipantComponent();
       providerParticipant.setActor(new Reference("Practitioner/" + request.practitionerId()));
+      providerParticipant.addType(primaryPerformer());
       providerParticipant.setStatus(Appointment.ParticipationStatus.ACCEPTED);
       appointment.addParticipant(providerParticipant);
     }
     return appointment;
+  }
+
+  public static CodeableConcept primaryPerformer() {
+    return new CodeableConcept(
+        new Coding(
+            "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+            "PPRF",
+            "primary performer"));
   }
 
   public AppointmentResponse toResponse(Appointment appointment) {
