@@ -456,6 +456,7 @@ export const e2eTasks = {
       );
     }
 
+    const resources: FhirResource[] = [];
     for (const name of [
       'organization-group',
       'organization-payer',
@@ -486,8 +487,9 @@ export const e2eTasks = {
         resource['id'] = plan.id;
         resource['period'] = period;
       }
-      await apiClient.putPayerResource(resource);
+      resources.push(resource);
     }
+    await apiClient.putPayerTransaction(resources);
     return null;
   },
   async stopFhir(): Promise<null> {

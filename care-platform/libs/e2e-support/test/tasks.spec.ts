@@ -14,6 +14,7 @@ const { cascadeDeletePatient, upsertPatient, execFileSync, payer } = vi.hoisted(
       ensureMemberCoverage: vi.fn(),
       findClaimHistoryCoverage: vi.fn(),
       putPayerResource: vi.fn(),
+      putPayerTransaction: vi.fn(),
     },
   }),
 );
@@ -594,6 +595,7 @@ describe('ensurePlanNetFixtures', () => {
     payer.ensureInsurancePlan.mockResolvedValue({ id: 'existing-plan' });
     payer.findInsurancePlan.mockResolvedValue({ period });
     payer.putPayerResource.mockClear();
+    payer.putPayerTransaction.mockClear();
   });
 
   it('publishes the directory while retaining seeded resources and plan identity', async () => {
@@ -607,11 +609,14 @@ describe('ensurePlanNetFixtures', () => {
     expect(seedTerminology).toHaveBeenCalledWith(PAYER_HAPI, taxonomy);
     expect(waitForFragmentLookups).toHaveBeenCalledWith(PAYER_HAPI, [taxonomy]);
     expect(waitForFragmentLookups).toHaveBeenCalledBefore(
-      payer.putPayerResource,
+      payer.putPayerTransaction,
     );
     expect(requests()).toEqual([`GET ${formularyUrl}`]);
-    expect(payer.putPayerResource).toHaveBeenCalledTimes(14);
-    expect(payer.putPayerResource).toHaveBeenCalledWith(
+    expect(payer.putPayerResource).not.toHaveBeenCalled();
+    expect(payer.putPayerTransaction).toHaveBeenCalledTimes(1);
+    const [[resources]] = payer.putPayerTransaction.mock.calls;
+    expect(resources).toHaveLength(14);
+    expect(resources).toContainEqual(
       expect.objectContaining({
         resourceType: 'InsurancePlan',
         id: 'existing-plan',
@@ -628,18 +633,14 @@ describe('ensurePlanNetFixtures', () => {
       fetchMock.mockResolvedValueOnce(status(code));
 
       await expect(e2eTasks.ensurePlanNetFixtures()).resolves.toBeNull();
-      expect(payer.putPayerResource).toHaveBeenNthCalledWith(
-        1,
+      expect(payer.putPayerResource).toHaveBeenCalledWith(
         expect.objectContaining({
           resourceType: 'InsurancePlan',
           id: 'praxis-formulary-2026',
         }),
       );
-      expect(payer.putPayerResource).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          resourceType: 'InsurancePlan',
-          id: 'existing-plan',
-        }),
+      expect(payer.putPayerResource).toHaveBeenCalledBefore(
+        payer.putPayerTransaction,
       );
     },
   );
@@ -652,5 +653,6 @@ describe('ensurePlanNetFixtures', () => {
       `GET ${formularyUrl} failed [503]`,
     );
     expect(payer.putPayerResource).not.toHaveBeenCalled();
+    expect(payer.putPayerTransaction).not.toHaveBeenCalled();
   });
 });
