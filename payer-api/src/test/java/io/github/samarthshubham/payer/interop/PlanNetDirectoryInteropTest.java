@@ -34,6 +34,7 @@ import org.hl7.fhir.r4.model.CapabilityStatement;
 import org.hl7.fhir.r4.model.Endpoint;
 import org.hl7.fhir.r4.model.Enumerations.SearchParamType;
 import org.hl7.fhir.r4.model.OperationOutcome;
+import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Resource;
@@ -220,6 +221,39 @@ class PlanNetDirectoryInteropTest {
     var urls = ArgumentCaptor.forClass(String.class);
     verify(payerHapi.search(), org.mockito.Mockito.atLeastOnce()).byUrl(urls.capture());
     String query = path.substring(path.indexOf('?') + 1);
+    assertThat(URLDecoder.decode(urls.getValue(), StandardCharsets.UTF_8)).contains(query);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "endpoint=Endpoint/praxis-clinic-directory",
+        "endpoint.organization=Organization/praxis-clinic"
+      })
+  void findsOrganizationsAndNetworksByDirectoryEndpoint(String query) throws Exception {
+    Bundle upstream = new Bundle().setType(Bundle.BundleType.SEARCHSET).setTotal(2);
+    Stream.of("organization-clinic", "organization-network")
+        .forEach(
+            filename ->
+                upstream
+                    .addEntry()
+                    .setResource(fixture(filename))
+                    .getSearch()
+                    .setMode(Bundle.SearchEntryMode.MATCH));
+    when(payerHapi.search().byUrl(anyString()).returnBundle(Bundle.class).execute())
+        .thenReturn(upstream);
+
+    var response = get("/Organization?" + query);
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    Bundle result = FHIR.newJsonParser().parseResource(Bundle.class, response.body());
+    assertThat(result.getEntry())
+        .extracting(entry -> (Organization) entry.getResource())
+        .extracting(
+            organization -> organization.getEndpointFirstRep().getReferenceElement().getValue())
+        .containsExactly("Endpoint/praxis-clinic-directory", "Endpoint/praxis-clinic-directory");
+    var urls = ArgumentCaptor.forClass(String.class);
+    verify(payerHapi.search(), org.mockito.Mockito.atLeastOnce()).byUrl(urls.capture());
     assertThat(URLDecoder.decode(urls.getValue(), StandardCharsets.UTF_8)).contains(query);
   }
 

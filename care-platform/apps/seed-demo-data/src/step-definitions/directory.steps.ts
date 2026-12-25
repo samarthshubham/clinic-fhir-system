@@ -11,6 +11,7 @@ Given(
     const payerId = this.payerOrganizationId;
     if (!payerId) throw new Error('No payerOrganizationId');
 
+    const resources: FhirResource[] = [];
     for (const { file } of dataTable.hashes()) {
       const resource = JSON.parse(
         readFileSync(repoPath('fixtures/davinci/plan-net', file), 'utf8'),
@@ -29,9 +30,10 @@ Given(
         resource['id'] = plan.id;
         resource['period'] = plan.period;
       }
-      await apiClient.putPayerResource(resource);
+      resources.push(resource);
       this.log(`${resource.resourceType}/${String(resource['id'])} (${file})`);
     }
+    await apiClient.putPayerTransaction(resources);
   },
 );
 

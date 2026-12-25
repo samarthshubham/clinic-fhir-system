@@ -29,6 +29,11 @@
   "partOf": {
     "reference": "Organization/praxis-health-group"
   },
+  "endpoint": [
+    {
+      "reference": "Endpoint/praxis-clinic-directory"
+    }
+  ],
   "identifier": [
     {
       "type": {
