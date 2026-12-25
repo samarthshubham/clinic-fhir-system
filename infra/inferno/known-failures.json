@@ -18,13 +18,6 @@
     },
     {
       "run": "dtr_payer_server_v220_questionnaire_operations",
-      "test_id": "dtr_payer_server_v220-dtr_payer_server_v220_questionnaire_operations-dtr_payer_v220_questionnaire_design-dtr_v220_payer_questionnaire_expression_language",
-      "result": "fail",
-      "reason": "Some item expressions are FHIRPath, not CQL: in the MRI form, the echocardiogram answer expressions and the polysomnography body mass index (ADR 0005)",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#4-known-conformance-gaps"
-    },
-    {
-      "run": "dtr_payer_server_v220_questionnaire_operations",
       "test_id": "dtr_payer_server_v220-dtr_payer_server_v220_questionnaire_operations-dtr_payer_v220_valueset_expand_support-dtr_v220_payer_value_set_expansion",
       "result": "skip",
       "reason": "The packages return expanded ValueSets, so the kit makes no $expand request to check",

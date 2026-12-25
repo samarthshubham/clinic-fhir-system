@@ -1,25 +1,38 @@
 package io.github.samarthshubham.clinic.service.dtr;
 
 import ca.uhn.fhir.context.FhirContext;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.samarthshubham.clinic.client.DtrPackage;
-import java.util.LinkedHashMap;
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Base;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CanonicalType;
-import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.DataRequirement;
 import org.hl7.fhir.r4.model.Expression;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.IdType;
 import org.hl7.fhir.r4.model.Library;
 import org.hl7.fhir.r4.model.OperationOutcome;
+import org.hl7.fhir.r4.model.ParameterDefinition;
 import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.Resource;
 import org.opencds.cqf.fhir.cql.EvaluationSettings;
 import org.opencds.cqf.fhir.cr.cpg.r4.R4LibraryEvaluationService;
 import org.opencds.cqf.fhir.utility.repository.InMemoryFhirRepository;
@@ -31,6 +44,9 @@ class DtrCqlEvaluator {
   static final String CQL = "text/cql";
   static final String CQL_IDENTIFIER = "text/cql-identifier";
   static final String CQF_LIBRARY = "http://hl7.org/fhir/StructureDefinition/cqf-library";
+  static final String ELM_JSON = "application/elm+json";
+  private static final String FHIR_MODEL = "{http://hl7.org/fhir}";
+  private static final ObjectMapper JSON = new ObjectMapper();
   private static final Pattern QUALIFIED_IDENTIFIER =
       Pattern.compile("^(?:\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_]*))\\.(.+)$");
 
@@ -63,11 +79,7 @@ class DtrCqlEvaluator {
     statement = unquote(statement);
 
     Library selected = referencedLibrary(questionnairePackage, libraryName);
-    if (selected.getDataRequirement().stream()
-        .map(DataRequirement::getType)
-        .anyMatch(type -> !"Condition".equals(type))) {
-      throw new IllegalArgumentException("Unsupported CQL data requirement");
-    }
+    Bundle data = patientData(patient, chartData(questionnairePackage, selected, statement, scope));
 
     Parameters result =
         new R4LibraryEvaluationService(
@@ -76,8 +88,8 @@ class DtrCqlEvaluator {
                 new IdType("Library", selected.getIdElement().getIdPart()),
                 "Patient/" + patient.getIdPart(),
                 List.of(statement),
-                null,
-                patientData(patient, scope),
+                responseParameter(selected, scope),
+                data,
                 null,
                 null,
                 null,
@@ -136,29 +148,169 @@ class DtrCqlEvaluator {
     return repository;
   }
 
-  private static Bundle patientData(Patient patient, Map<String, List<Base>> scope) {
-    Map<String, Condition> conditions = new LinkedHashMap<>();
-    scope.values().stream()
-        .flatMap(List::stream)
-        .filter(Bundle.class::isInstance)
-        .map(Bundle.class::cast)
-        .flatMap(bundle -> bundle.getEntry().stream())
-        .map(Bundle.BundleEntryComponent::getResource)
-        .filter(Condition.class::isInstance)
-        .map(Condition.class::cast)
-        .filter(condition -> belongsTo(condition, patient))
+  /**
+   * The chart resources the statement reads, taken only from the form's own x-fhir-query results:
+   * each type it retrieves must be a Library data requirement that a form query fetched.
+   */
+  private static List<Resource> chartData(
+      DtrPackage questionnairePackage,
+      Library library,
+      String statement,
+      Map<String, List<Base>> scope) {
+    Set<String> declared = new HashSet<>();
+    library.getDataRequirement().stream().map(DataRequirement::getType).forEach(declared::add);
+    Map<String, String> queries = queryVariables(questionnairePackage);
+    List<Resource> resources = new ArrayList<>();
+    for (String type : retrievedTypes(library, statement)) {
+      if ("Patient".equals(type)) {
+        continue;
+      }
+      if (!declared.contains(type) || !queries.containsKey(type)) {
+        throw new IllegalArgumentException("Unsupported CQL data requirement " + type);
+      }
+      List<Bundle> fetched =
+          scope.getOrDefault(queries.get(type), List.of()).stream()
+              .filter(Bundle.class::isInstance)
+              .map(Bundle.class::cast)
+              .toList();
+      if (fetched.isEmpty()) {
+        throw new IllegalArgumentException("CQL data for " + type + " is unavailable");
+      }
+      fetched.stream()
+          .flatMap(bundle -> bundle.getEntry().stream())
+          .map(Bundle.BundleEntryComponent::getResource)
+          .filter(resource -> resource != null && type.equals(resource.fhirType()))
+          .forEach(resources::add);
+    }
+    return resources;
+  }
+
+  /** Resource type to variable name for the form's x-fhir-query variables. */
+  private static Map<String, String> queryVariables(DtrPackage questionnairePackage) {
+    Map<String, String> queries = new HashMap<>();
+    questionnairePackage
+        .questionnaire()
+        .getExtensionsByUrl(DtrPrepopulationService.VARIABLE)
         .forEach(
-            condition -> conditions.putIfAbsent(condition.getIdElement().getIdPart(), condition));
+            variable -> {
+              if (variable.getValue() instanceof Expression expression
+                  && DtrExpressionEvaluator.FHIR_QUERY.equals(expression.getLanguage())
+                  && expression.hasName()
+                  && expression.getExpression().contains("?")) {
+                queries.putIfAbsent(
+                    expression
+                        .getExpression()
+                        .substring(0, expression.getExpression().indexOf('?')),
+                    expression.getName());
+              }
+            });
+    return queries;
+  }
+
+  /** The FHIR types the statement retrieves, following its references within the Library. */
+  private static Set<String> retrievedTypes(Library library, String statement) {
+    Map<String, List<JsonNode>> definitions = new HashMap<>();
+    elm(library)
+        .path("library")
+        .path("statements")
+        .path("def")
+        .forEach(
+            definition ->
+                definitions
+                    .computeIfAbsent(definition.path("name").asText(), k -> new ArrayList<>())
+                    .add(definition));
+    if (!definitions.containsKey(statement)) {
+      throw new IllegalArgumentException("No CQL statement " + statement);
+    }
+    Set<String> types = new TreeSet<>();
+    Set<String> visited = new HashSet<>();
+    Deque<String> pending = new ArrayDeque<>(List.of(statement));
+    while (!pending.isEmpty()) {
+      String name = pending.pop();
+      if (visited.add(name)) {
+        definitions
+            .getOrDefault(name, List.of())
+            .forEach(definition -> collect(definition, types, pending));
+      }
+    }
+    return types;
+  }
+
+  private static void collect(JsonNode node, Set<String> types, Deque<String> pending) {
+    if (node.isObject()) {
+      String type = node.path("type").asText();
+      if (("ExpressionRef".equals(type) || "FunctionRef".equals(type)) && node.has("libraryName")) {
+        throw new IllegalArgumentException("CQL statements from other libraries are not supported");
+      }
+      if ("Retrieve".equals(type)) {
+        String dataType = node.path("dataType").asText();
+        if (!dataType.startsWith(FHIR_MODEL)) {
+          throw new IllegalArgumentException("Unsupported CQL data type " + dataType);
+        }
+        types.add(dataType.substring(FHIR_MODEL.length()));
+      } else if ("ExpressionRef".equals(type) || "FunctionRef".equals(type)) {
+        pending.push(node.path("name").asText());
+      }
+    }
+    node.forEach(child -> collect(child, types, pending));
+  }
+
+  private static JsonNode elm(Library library) {
+    byte[] elm =
+        library.getContent().stream()
+            .filter(content -> ELM_JSON.equals(content.getContentType()))
+            .map(Attachment::getData)
+            .filter(Objects::nonNull)
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("CQL Library has no compiled ELM"));
+    try {
+      return JSON.readTree(elm);
+    } catch (IOException e) {
+      throw new IllegalArgumentException("CQL Library ELM is not JSON", e);
+    }
+  }
+
+  /** The answers so far, for a Library that declares a QuestionnaireResponse input parameter. */
+  private static Parameters responseParameter(Library library, Map<String, List<Base>> scope) {
+    QuestionnaireResponse response =
+        scope.getOrDefault("resource", List.of()).stream()
+            .filter(QuestionnaireResponse.class::isInstance)
+            .map(QuestionnaireResponse.class::cast)
+            .filter(answers -> !answers.isEmpty())
+            .findFirst()
+            .orElse(null);
+    if (response == null) {
+      return null;
+    }
+    Parameters parameters = new Parameters();
+    library.getParameter().stream()
+        .filter(parameter -> parameter.getUse() == ParameterDefinition.ParameterUse.IN)
+        .filter(parameter -> "QuestionnaireResponse".equals(parameter.getType()))
+        .forEach(
+            parameter ->
+                parameters.addParameter().setName(parameter.getName()).setResource(response));
+    return parameters.hasParameter() ? parameters : null;
+  }
+
+  private static Bundle patientData(Patient patient, List<Resource> chart) {
     Bundle data = new Bundle().setType(Bundle.BundleType.COLLECTION);
     data.addEntry().setResource(patient);
-    conditions.values().forEach(condition -> data.addEntry().setResource(condition));
+    chart.stream()
+        .filter(resource -> belongsTo(resource, patient))
+        .forEach(resource -> data.addEntry().setResource(resource));
     return data;
   }
 
-  private static boolean belongsTo(Condition condition, Patient patient) {
-    IdType subject = new IdType(condition.getSubject().getReference());
-    return "Patient".equals(subject.getResourceType())
-        && patient.getIdPart().equals(subject.getIdPart());
+  private static boolean belongsTo(Resource resource, Patient patient) {
+    return resource.getNamedProperty("subject") != null
+        && resource.getNamedProperty("subject").getValues().stream()
+            .filter(Reference.class::isInstance)
+            .map(Reference.class::cast)
+            .map(subject -> new IdType(subject.getReference()))
+            .anyMatch(
+                subject ->
+                    "Patient".equals(subject.getResourceType())
+                        && patient.getIdPart().equals(subject.getIdPart()));
   }
 
   private static String unquote(String identifier) {

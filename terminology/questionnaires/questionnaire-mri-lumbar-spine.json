@@ -73,46 +73,6 @@
       }
     },
     {
-      "url": "http://hl7.org/fhir/StructureDefinition/variable",
-      "valueExpression": {
-        "name": "nsaids",
-        "language": "text/fhirpath",
-        "expression": "%medications.entry.resource.where(medication.text.lower().matches('naproxen|ibuprofen|diclofenac|meloxicam|celecoxib'))"
-      }
-    },
-    {
-      "url": "http://hl7.org/fhir/StructureDefinition/variable",
-      "valueExpression": {
-        "name": "physicalTherapy",
-        "language": "text/fhirpath",
-        "expression": "%encounters.entry.resource.where(status = 'finished' and reasonCode.text.lower().contains('physical therapy'))"
-      }
-    },
-    {
-      "url": "http://hl7.org/fhir/StructureDefinition/variable",
-      "valueExpression": {
-        "name": "therapyStart",
-        "language": "text/fhirpath",
-        "expression": "iif(%nsaids.exists() and (%physicalTherapy.empty() or %nsaids.first().effective.start <= %physicalTherapy.first().period.start), %nsaids.first().effective.start, %physicalTherapy.first().period.start)"
-      }
-    },
-    {
-      "url": "http://hl7.org/fhir/StructureDefinition/variable",
-      "valueExpression": {
-        "name": "therapyEnd",
-        "language": "text/fhirpath",
-        "expression": "%physicalTherapy.last().period.start"
-      }
-    },
-    {
-      "url": "http://hl7.org/fhir/StructureDefinition/variable",
-      "valueExpression": {
-        "name": "lumbarImaging",
-        "language": "text/fhirpath",
-        "expression": "%reports.entry.resource.where(code.text.lower().contains('lumbar')).first()"
-      }
-    },
-    {
       "url": "http://hl7.org/fhir/StructureDefinition/cqf-library",
       "valueCanonical": "http://praxishealthplan.example/fhir/Library/mri-lumbar-spine-prepopulation|1.0.0"
     },
@@ -178,7 +138,7 @@
                     "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
                     "valueExpression": {
                       "language": "application/elm+json",
-                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Property\",\"source\":{\"type\":\"Property\",\"source\":{\"type\":\"First\",\"source\":{\"type\":\"ExpressionRef\",\"locator\":\"13:9-13:33\",\"name\":\"Lumbar Spine Conditions\"},\"locator\":\"13:3-13:34\"},\"locator\":\"13:3-13:39\",\"path\":\"code\"},\"locator\":\"13:3-13:44\",\"path\":\"text\"},\"locator\":\"12:1-13:44\",\"name\":\"Primary Diagnosis\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Property\",\"source\":{\"type\":\"Property\",\"source\":{\"type\":\"First\",\"source\":{\"type\":\"ExpressionRef\",\"locator\":\"18:9-18:33\",\"name\":\"Lumbar Spine Conditions\"},\"locator\":\"18:3-18:34\"},\"locator\":\"18:3-18:39\",\"path\":\"code\"},\"locator\":\"18:3-18:44\",\"path\":\"text\"},\"locator\":\"17:1-18:44\",\"name\":\"Primary Diagnosis\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
                     }
                   }
                 ]
@@ -203,7 +163,7 @@
                     "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
                     "valueExpression": {
                       "language": "application/elm+json",
-                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Property\",\"source\":{\"type\":\"First\",\"source\":{\"type\":\"ExpressionRef\",\"locator\":\"16:9-16:33\",\"name\":\"Lumbar Spine Conditions\"},\"locator\":\"16:3-16:34\"},\"locator\":\"16:3-16:40\",\"path\":\"onset\"},\"locator\":\"15:1-16:40\",\"name\":\"Symptom Onset\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Property\",\"source\":{\"type\":\"First\",\"source\":{\"type\":\"ExpressionRef\",\"locator\":\"21:9-21:33\",\"name\":\"Lumbar Spine Conditions\"},\"locator\":\"21:3-21:34\"},\"locator\":\"21:3-21:40\",\"path\":\"onset\"},\"locator\":\"20:1-21:40\",\"name\":\"Symptom Onset\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
                     }
                   }
                 ]
@@ -240,8 +200,17 @@
             {
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
-                "language": "text/fhirpath",
-                "expression": "iif(%therapyStart.exists() and %therapyEnd.exists(), 0.repeat(iif($this < 520, $this + 1, {})).where(%therapyStart <= %therapyEnd - ($this.toString() + ' weeks').toQuantity()).count(), {})"
+                "language": "text/cql",
+                "expression": "\"MRILumbarSpinePrepopulation\".\"Conservative Therapy Weeks\"",
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
+                    "valueExpression": {
+                      "language": "application/elm+json",
+                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"If\",\"condition\":{\"type\":\"Or\",\"operand\":[{\"type\":\"IsNull\",\"operand\":{\"type\":\"ExpressionRef\",\"locator\":\"41:6-41:20\",\"name\":\"Therapy Start\"},\"locator\":\"41:6-41:28\"},{\"type\":\"IsNull\",\"operand\":{\"type\":\"ExpressionRef\",\"locator\":\"41:33-41:45\",\"name\":\"Therapy End\"},\"locator\":\"41:33-41:53\"}],\"locator\":\"41:6-41:53\"},\"then\":{\"type\":\"As\",\"operand\":{\"type\":\"Null\",\"locator\":\"41:60-41:63\"},\"asType\":\"{urn:hl7-org:elm-types:r1}Integer\"},\"else\":{\"type\":\"Min\",\"source\":{\"type\":\"List\",\"element\":[{\"type\":\"Literal\",\"locator\":\"42:14-42:16\",\"valueType\":\"{urn:hl7-org:elm-types:r1}Integer\",\"value\":\"520\"},{\"type\":\"Max\",\"source\":{\"type\":\"List\",\"element\":[{\"type\":\"Literal\",\"locator\":\"42:25\",\"valueType\":\"{urn:hl7-org:elm-types:r1}Integer\",\"value\":\"0\"},{\"type\":\"DurationBetween\",\"operand\":[{\"type\":\"ExpressionRef\",\"locator\":\"42:42-42:56\",\"name\":\"Therapy Start\"},{\"type\":\"ExpressionRef\",\"locator\":\"42:62-42:74\",\"name\":\"Therapy End\"}],\"locator\":\"42:28-42:74\",\"precision\":\"Week\"}],\"locator\":\"42:23-42:76\"},\"locator\":\"42:19-42:77\"}],\"locator\":\"42:12-42:79\"},\"locator\":\"42:8-42:80\"},\"locator\":\"41:3-42:80\"},\"locator\":\"40:1-42:80\",\"name\":\"Conservative Therapy Weeks\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                    }
+                  }
+                ]
               }
             }
           ],
@@ -255,8 +224,17 @@
             {
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
-                "language": "text/fhirpath",
-                "expression": "%qitem.answerOption.value.where((code = 'physical-therapy' and %physicalTherapy.exists()) or (code = 'nsaids-other-analgesics' and %nsaids.exists()))"
+                "language": "text/cql",
+                "expression": "\"MRILumbarSpinePrepopulation\".\"Conservative Therapy Types\"",
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
+                    "valueExpression": {
+                      "language": "application/elm+json",
+                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Query\",\"source\":[{\"type\":\"AliasedQuerySource\",\"expression\":{\"type\":\"List\",\"element\":[{\"type\":\"If\",\"condition\":{\"type\":\"Exists\",\"operand\":{\"type\":\"ExpressionRef\",\"locator\":\"45:16-45:33\",\"name\":\"Physical Therapy\"},\"locator\":\"45:9-45:33\"},\"then\":{\"type\":\"CodeRef\",\"locator\":\"45:40-45:57\",\"name\":\"Physical therapy\"},\"else\":{\"type\":\"As\",\"operand\":{\"type\":\"Null\",\"locator\":\"45:64-45:67\"},\"asType\":\"{urn:hl7-org:elm-types:r1}Code\"},\"locator\":\"45:6-45:67\"},{\"type\":\"If\",\"condition\":{\"type\":\"Exists\",\"operand\":{\"type\":\"ExpressionRef\",\"locator\":\"46:15-46:22\",\"name\":\"NSAIDs\"},\"locator\":\"46:8-46:22\"},\"then\":{\"type\":\"CodeRef\",\"locator\":\"46:29-46:56\",\"name\":\"NSAIDs or other analgesics\"},\"else\":{\"type\":\"As\",\"operand\":{\"type\":\"Null\",\"locator\":\"46:63-46:66\"},\"asType\":\"{urn:hl7-org:elm-types:r1}Code\"},\"locator\":\"46:5-46:66\"}],\"locator\":\"45:3-46:69\"},\"locator\":\"45:3-46:71\",\"alias\":\"T\"}],\"where\":{\"type\":\"Not\",\"operand\":{\"type\":\"IsNull\",\"operand\":{\"type\":\"AliasRef\",\"locator\":\"47:11\",\"name\":\"T\"},\"locator\":\"47:11-47:23\"},\"locator\":\"47:5-47:23\"},\"locator\":\"45:3-47:23\"},\"locator\":\"44:1-47:23\",\"name\":\"Conservative Therapy Types\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                    }
+                  }
+                ]
               }
             }
           ],
@@ -327,8 +305,17 @@
             {
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
-                "language": "text/fhirpath",
-                "expression": "iif(%conditions.exists(), %conditions.entry.resource.where(code.coding.where(code in ('192970008' | '6077001')).exists()).exists(), {})"
+                "language": "text/cql",
+                "expression": "\"MRILumbarSpinePrepopulation\".\"Neurological Deficit\"",
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
+                    "valueExpression": {
+                      "language": "application/elm+json",
+                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Exists\",\"operand\":{\"type\":\"Query\",\"source\":[{\"type\":\"AliasedQuerySource\",\"expression\":{\"type\":\"Retrieve\",\"locator\":\"50:10-50:20\",\"dataType\":\"{http://hl7.org/fhir}Condition\",\"templateId\":\"http://hl7.org/fhir/StructureDefinition/Condition\"},\"locator\":\"50:10-50:22\",\"alias\":\"C\"}],\"where\":{\"type\":\"Exists\",\"operand\":{\"type\":\"Query\",\"source\":[{\"type\":\"AliasedQuerySource\",\"expression\":{\"type\":\"Property\",\"source\":{\"type\":\"Property\",\"path\":\"code\",\"scope\":\"C\"},\"locator\":\"51:18-51:30\",\"path\":\"coding\"},\"locator\":\"51:18-51:33\",\"alias\":\"CC\"}],\"where\":{\"type\":\"In\",\"operand\":[{\"type\":\"Property\",\"source\":{\"type\":\"Property\",\"locator\":\"51:41-51:47\",\"path\":\"code\",\"scope\":\"CC\"},\"locator\":\"51:41-51:53\",\"path\":\"value\"},{\"type\":\"List\",\"element\":[{\"type\":\"Literal\",\"locator\":\"51:60-51:70\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"192970008\"},{\"type\":\"Literal\",\"locator\":\"51:73-51:81\",\"valueType\":\"{urn:hl7-org:elm-types:r1}String\",\"value\":\"6077001\"}],\"locator\":\"51:58-51:83\"}],\"locator\":\"51:35-51:83\"},\"locator\":\"51:17-51:84\"},\"locator\":\"51:5-51:84\"},\"locator\":\"50:9-51:85\"},\"locator\":\"50:3-51:85\"},\"locator\":\"49:1-51:85\",\"name\":\"Neurological Deficit\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                    }
+                  }
+                ]
               }
             }
           ],
@@ -362,8 +349,17 @@
             {
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
-                "language": "text/fhirpath",
-                "expression": "iif(%reports.exists(), %lumbarImaging.exists(), {})"
+                "language": "text/cql",
+                "expression": "\"MRILumbarSpinePrepopulation\".\"Prior Imaging Done\"",
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
+                    "valueExpression": {
+                      "language": "application/elm+json",
+                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Not\",\"operand\":{\"type\":\"IsNull\",\"operand\":{\"type\":\"ExpressionRef\",\"locator\":\"59:3-59:18\",\"name\":\"Lumbar Imaging\"},\"locator\":\"59:3-59:30\"},\"locator\":\"59:3-59:30\"},\"locator\":\"58:1-59:30\",\"name\":\"Prior Imaging Done\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                    }
+                  }
+                ]
               }
             }
           ],
@@ -377,8 +373,17 @@
             {
               "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
               "valueExpression": {
-                "language": "text/fhirpath",
-                "expression": "%lumbarImaging.issued"
+                "language": "text/cql",
+                "expression": "\"MRILumbarSpinePrepopulation\".\"Prior Imaging Date\"",
+                "extension": [
+                  {
+                    "url": "http://hl7.org/fhir/us/davinci-dtr/StructureDefinition/alternativeExpression",
+                    "valueExpression": {
+                      "language": "application/elm+json",
+                      "expression": "{\"type\":\"ExpressionDef\",\"expression\":{\"type\":\"Property\",\"source\":{\"type\":\"ExpressionRef\",\"locator\":\"62:3-62:18\",\"name\":\"Lumbar Imaging\"},\"locator\":\"62:3-62:25\",\"path\":\"issued\"},\"locator\":\"61:1-62:25\",\"name\":\"Prior Imaging Date\",\"context\":\"Patient\",\"accessLevel\":\"Public\"}"
+                    }
+                  }
+                ]
               }
             }
           ],

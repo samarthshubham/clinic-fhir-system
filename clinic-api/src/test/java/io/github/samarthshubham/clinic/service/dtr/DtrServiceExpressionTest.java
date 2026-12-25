@@ -336,6 +336,36 @@ class DtrServiceExpressionTest {
   }
 
   @Test
+  void theBodyMassIndexFromTheCqlLibraryIsCalculatedOnEvaluateAndOnComplete() {
+    questionnairePackage = DtrFixtures.polysomnographyPackage();
+    DocumentationItemAnswers weight = answers("body-weight", quantity("80", "kg"));
+    DocumentationItemAnswers height = answers("body-height", quantity("180", "cm"));
+
+    DocumentationResponse evaluated =
+        service.evaluateDocumentation(ORDER_ID, request(weight, height), CLINICIAN);
+
+    assertThat(item(evaluated, "bmi").answers().getFirst().value().valueDecimal())
+        .isEqualByComparingTo("24.7");
+    assertThat(fhir.created()).isEmpty();
+
+    service.completeDocumentation(
+        ORDER_ID,
+        request(
+            answers("witnessed-apnea", bool(true)),
+            answers("epworth-score", DtrServiceTest.integer(14)),
+            weight,
+            height,
+            answers("home-sleep-test-done", bool(false)),
+            answers("in-lab-reason", text("Severe daytime sleepiness while driving"))),
+        CLINICIAN);
+
+    QuestionnaireResponse saved = fhir.stored(QuestionnaireResponse.class, "1");
+    assertThat(saved.getStatus()).isEqualTo(QuestionnaireResponseStatus.COMPLETED);
+    assertThat(answer(saved, "bmi").getValueDecimalType().getValue()).isEqualByComparingTo("24.7");
+    assertThat(DocumentationMapper.origin(answer(saved, "bmi"))).isEqualTo("auto-client");
+  }
+
+  @Test
   void aValueSetMissingFromThePackageIsExpandedByThePayerTerminologyServer() {
     DtrPackage sleep = DtrFixtures.polysomnographyPackage();
     questionnairePackage =

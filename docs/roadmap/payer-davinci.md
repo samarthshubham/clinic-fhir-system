@@ -1268,6 +1268,26 @@ Labels: `payer` `davinci` · Size: S
   - [ ] Resolvable qualification issuers
   - [ ] Tests, Inferno run, known-failures and docs/16
 
+#### E9-S30 · Write the remaining DTR Questionnaire expressions in CQL
+Labels: `payer` `davinci` · Size: M
+
+- **AC**
+  - [ ] The MRI (10), echocardiogram (2) and polysomnography (3) FHIRPath expressions are CQL statements in their Libraries, with compiled ELM, unless DTR 2.2.0 explicitly allows FHIRPath for that expression type (then the PR cites the IG text)
+  - [ ] Prefill, calculated answers, candidate options and `enableWhenExpression` give the same results as before for the seeded demo patients (parity tests per form)
+  - [ ] Live evaluation (`POST …/documentation/evaluate`, save, complete) still works with expressions over the answers so far
+  - [ ] Libraries declare their `dataRequirement`s; clinic-api reads no resource type the form does not name
+  - [ ] Questionnaires and Libraries pass ig-validate and load into the payer HAPI; `DtrLibraryElmTest` stays green
+  - [ ] `dtr_v220_payer_questionnaire_expression_language` passes in `python3 infra/inferno/run.py dtr`, its entry leaves `known-failures.json`, and no new DTR failure appears
+  - [ ] ADR 0005 has the update section above
+- **Tests:** clinic-api parity tests per form (FHIRPath answers vs CQL answers); evaluate/save/complete tests for the calculated items; ig-validate on `terminology/questionnaires` and `terminology/libraries`; clinician DTR e2e features; the Inferno DTR suite before and after
+- **Data:** `terminology/questionnaires/questionnaire-{mri-lumbar-spine,echocardiogram,polysomnography}.json`, `terminology/libraries/library-*.json`
+- **Refs:** NFR-CONF-2; ADR 0005; DTR 2.2.0 Questionnaire profiles and CQL guidance; E3-S5; E9-S14; E9-S15; E9-S19
+- **Tasks**
+  - [ ] Confirm per expression type what DTR 2.2.0 requires
+  - [ ] CQL statements + ELM per form
+  - [ ] QuestionnaireResponse parameter for answer-based expressions
+  - [ ] Parity tests, e2e, Inferno, ADR
+
 ### E10 · UI refresh
 
 The three apps get the approved desired screens: the payer app moves to the clinician app's look with the azure accent, the clinician app gets targeted fixes plus new Today, Schedule and Orders pages, and the patient app gets small fixes. Every story keeps what already works: existing routes, controls, states and tests stay, API changes are additive, and new features are built end to end with seed data. Care team messaging is a separate epic outside this roadmap.
@@ -1522,5 +1542,5 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S20 #242, S21 #249, S22 #253, S23 #254, S24 #256, S25 #262, S26 #286, S27 #300, S28 #301, S29 #306 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S20 #242, S21 #249, S22 #253, S23 #254, S24 #256, S25 #262, S26 #286, S27 #300, S28 #301, S29 #306, S30 #308 |
 | E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |
