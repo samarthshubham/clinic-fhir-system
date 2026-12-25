@@ -37,10 +37,15 @@ jobs:
           cache: npm
           cache-dependency-path: care-platform/package-lock.json
 
+      - name: Fetch the payer IG packages
+        id: payer-igs
+        uses: ./.github/actions/payer-ig-packages
+
       - name: Start FHIR servers
         run: |
-          docker compose -f infra/docker-compose.yml up -d postgres hapi-fhir hapi-fhir-payer
+          docker compose -f infra/docker-compose.yml -f ${{ steps.payer-igs.outputs.compose-file }} up -d postgres hapi-fhir hapi-fhir-payer
           WAIT_SECONDS=600 bash infra/payer/smoke.sh
+          docker compose -f infra/docker-compose.yml logs hapi-fhir-payer | grep -F /ig-packages/
           curl --fail --retry 60 --retry-all-errors --retry-delay 5 http://localhost:8080/fhir/metadata -o /dev/null
 
       - name: Build development APIs

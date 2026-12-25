@@ -32,21 +32,6 @@ download_validator() {
   fi
 }
 
-ig_arguments() {
-  local compose=$repo_root/infra/docker-compose.yml
-  local key
-  for key in $(sed -nE 's/^ *hapi\.fhir\.implementationguides\.([a-z0-9]+)\.name:.*/\1/p' "$compose"); do
-    local name version
-    name=$(sed -nE "s/^ *hapi\.fhir\.implementationguides\.$key\.name: *([^ ]+).*/\1/p" "$compose")
-    version=$(sed -nE "s/^ *hapi\.fhir\.implementationguides\.$key\.version: *([^ ]+).*/\1/p" "$compose")
-    if [[ -z "$name" || -z "$version" ]]; then
-      echo "::error::IG '$key' in $compose has no name or version" >&2
-      exit 1
-    fi
-    printf -- '-ig\n%s#%s\n' "$name" "$version"
-  done
-}
-
 collect_files() {
   local target
   for target in "$@"; do
@@ -122,11 +107,11 @@ fi
 expanded=$(expand_inputs "${json_files[@]}")
 mapfile -t files <<<"$expanded"
 
-mapfile -t igs < <(ig_arguments)
-if [[ ${#igs[@]} -eq 0 ]]; then
-  echo "::error::No implementation guides found in infra/docker-compose.yml" >&2
-  exit 1
-fi
+ig_list=$(bash "$repo_root/.github/scripts/ig-validate-igs.sh")
+igs=()
+while read -r _ name version; do
+  igs+=(-ig "$name#$version")
+done <<<"$ig_list"
 
 download_validator
 mkdir -p "$tx_cache"

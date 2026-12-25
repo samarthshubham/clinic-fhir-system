@@ -31,7 +31,7 @@ touches() {
   grep -qE "$1" <<<"$files"
 }
 
-if touches '^infra/(docker-compose\.yml|postgres/|payer/)|^\.github/(workflows/e2e\.yml|scripts/e2e-suites\.sh)$|^care-platform/(package(-lock)?\.json|nx\.json|tsconfig\.base\.json|libs/)'; then
+if touches '^infra/(docker-compose\.yml|postgres/|payer/)|^\.github/(workflows/e2e\.yml|scripts/(e2e-suites|ig-validate-igs|payer-ig-packages)\.sh|actions/payer-ig-packages/)|^care-platform/(package(-lock)?\.json|nx\.json|tsconfig\.base\.json|libs/)'; then
   finish "$ALL_SUITES" "shared infrastructure, libraries or e2e config changed"
 fi
 

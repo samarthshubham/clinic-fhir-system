@@ -11,6 +11,9 @@ on:
       - 'infra/**'
       - '.github/workflows/e2e.yml'
       - '.github/scripts/e2e-suites.sh'
+      - '.github/scripts/ig-validate-igs.sh'
+      - '.github/scripts/payer-ig-packages.sh'
+      - '.github/actions/payer-ig-packages/**'
   pull_request:
     paths:
       - 'clinic-api/**'
@@ -19,6 +22,9 @@ on:
       - 'infra/**'
       - '.github/workflows/e2e.yml'
       - '.github/scripts/e2e-suites.sh'
+      - '.github/scripts/ig-validate-igs.sh'
+      - '.github/scripts/payer-ig-packages.sh'
+      - '.github/actions/payer-ig-packages/**'
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -60,12 +66,16 @@ jobs:
           cache: npm
           cache-dependency-path: care-platform/package-lock.json
 
+      - name: Fetch the payer IG packages
+        id: payer-igs
+        uses: ./.github/actions/payer-ig-packages
+
       - name: Start PostgreSQL and both HAPI FHIR servers
         env:
           # Search parameters load before any test data on the fresh payer database.
           HAPI_PAYER_REINDEX_EXISTING: 'false'
         run: |
-          docker compose -f infra/docker-compose.yml up -d postgres hapi-fhir hapi-fhir-payer
+          docker compose -f infra/docker-compose.yml -f ${{ steps.payer-igs.outputs.compose-file }} up -d postgres hapi-fhir hapi-fhir-payer
           for i in $(seq 1 60); do
             curl -sf http://localhost:8080/fhir/metadata > /dev/null && exit 0
             sleep 5
@@ -105,7 +115,10 @@ jobs:
 
       - name: Wait for the payer HAPI to load its IG packages
         run: |
-          WAIT_SECONDS=600 bash infra/payer/smoke.sh && exit 0
+          if WAIT_SECONDS=600 bash infra/payer/smoke.sh; then
+            docker compose -f infra/docker-compose.yml logs hapi-fhir-payer | grep -F /ig-packages/
+            exit 0
+          fi
           docker compose -f infra/docker-compose.yml logs hapi-fhir-payer
           exit 1
 
