@@ -6,23 +6,26 @@ Feature: Seed payer — Plan-Net directory
   Scenario: Publish the Praxis provider directory
     Given payer organization "PHP01" named "Praxis Health Plan" is in the payer HAPI
     And the payer HAPI has these Plan-Net fixtures:
-      | file                          |
-      | organization-group.json       |
-      | organization-payer.json       |
-      | organization-clinic.json      |
-      | location-illinois.json        |
-      | location-campus.json          |
-      | organization-network.json     |
-      | endpoint.json                 |
-      | location-clinic.json          |
-      | healthcare-service.json       |
-      | practitioner.json             |
-      | practitioner-clinician.json   |
-      | practitioner-role-aisha.json  |
-      | practitioner-role-anika.json  |
-      | organization-affiliation.json |
-      | insurance-plan.json           |
-      | insurance-plan-silver.json    |
+      | file                                       |
+      | search-parameter-organization-address.json |
+      | organization-group.json                    |
+      | organization-payer.json                    |
+      | organization-clinic.json                   |
+      | location-illinois.json                     |
+      | location-campus.json                       |
+      | organization-network.json                  |
+      | endpoint.json                              |
+      | location-clinic.json                       |
+      | healthcare-service.json                    |
+      | practitioner.json                          |
+      | practitioner-clinician.json                |
+      | practitioner-role-aisha.json               |
+      | practitioner-role-anika.json               |
+      | organization-affiliation.json              |
+      | insurance-plan.json                        |
+      | insurance-plan-silver.json                 |
+      | organization-licensing-board.json          |
+      | organization-specialty-board.json          |
     Then the public directory has these search matches:
       | type                    | query                                      | id                            |
       | Practitioner            | given=Aisha&family=Patel                   | aisha-patel                   |
@@ -47,6 +50,8 @@ Feature: Seed payer — Plan-Net directory
       | OrganizationAffiliation | participating-organization.partof=Organization/praxis-health-group | praxis-clinic-affiliation     |
       | OrganizationAffiliation | network.partof=Organization/praxis-health-group | praxis-clinic-affiliation     |
       | Organization            | partof.type=prvgrp                         | praxis-standard-network       |
+      | Organization            | address=400%20Example%20Avenue%5C%2C%20Springfield%5C%2C%20IL%2062701%5C%2C%20US | praxis-clinic |
+      | Organization            | partof.address=200%20Example%20Plaza%5C%2C%20Springfield%5C%2C%20IL%2062701%5C%2C%20US | praxis-clinic |
     And the public directory returns these insurance plans:
       | query                                           | plan            |
       | owned-by.name=Praxis%20Health%20Plan            | Praxis Gold PPO |

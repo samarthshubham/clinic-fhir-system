@@ -24,6 +24,7 @@
   "address": [
     {
       "use": "work",
+      "text": "400 Example Avenue, Springfield, IL 62701, US",
       "line": [
         "400 Example Avenue"
       ],
@@ -75,7 +76,8 @@
         {
           "url": "issuer",
           "valueReference": {
-            "display": "State of Illinois"
+            "reference": "Organization/lakemere-licensing-board",
+            "display": "Lakemere Medical Licensing Board"
           }
         },
         {

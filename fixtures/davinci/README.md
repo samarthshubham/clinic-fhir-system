@@ -56,7 +56,7 @@ Each file starts from an example in the published IG package (all CC0-1.0) and i
 | `plan-net/insurance-plan.json` | `InsurancePlan/AcmeQHPGold` extended to the PayerInsurancePlan profile with a drug benefit and formulary reference | hl7.fhir.us.davinci-pdex-plan-net#1.2.0, hl7.fhir.us.davinci-drug-formulary#2.1.0 |
 | `plan-net/practitioner.json` | `Practitioner/JoeSmith` | hl7.fhir.us.davinci-pdex-plan-net#1.2.0 |
 | `plan-net/location-illinois.json` | State coverage area shared by both catalogs | hl7.fhir.us.davinci-pdex-plan-net#1.2.0, hl7.fhir.us.davinci-drug-formulary#2.1.0 |
-| Other `plan-net/*.json` | Praxis directory, including the parent organization, clinic, network, clinicians, affiliations, campus and service locations | hl7.fhir.us.davinci-pdex-plan-net#1.2.0 |
+| Other `plan-net/*.json` | Praxis directory, including the parent organization, clinic, network, clinicians, affiliations, campus and service locations, qualification issuer boards and the `Organization-address` SearchParameter that indexes `address.text` | hl7.fhir.us.davinci-pdex-plan-net#1.2.0 |
 | `formulary/formulary.json` | `InsurancePlan/FormularyD1002` | hl7.fhir.us.davinci-drug-formulary#2.1.0 |
 | `formulary/formulary-drug.json` | `MedicationKnowledge/FormularyDrug-1000091` | hl7.fhir.us.davinci-drug-formulary#2.1.0 |
 | `formulary/formulary-item.json` | `Basic/FormularyItem-D1002-1000091` | hl7.fhir.us.davinci-drug-formulary#2.1.0 |

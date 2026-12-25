@@ -1,0 +1,14 @@
+{
+  "resourceType": "SearchParameter",
+  "id": "Organization-address",
+  "url": "http://hl7.org/fhir/SearchParameter/Organization-address",
+  "name": "address",
+  "status": "active",
+  "description": "Organization address search that also matches address.text, which FHIR R4 lists among the fields of the address parameter.",
+  "code": "address",
+  "base": [
+    "Organization"
+  ],
+  "type": "string",
+  "expression": "Organization.address | Organization.address.text"
+}

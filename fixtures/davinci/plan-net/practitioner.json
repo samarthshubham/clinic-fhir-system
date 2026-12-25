@@ -64,7 +64,8 @@
         "text": "MD"
       },
       "issuer": {
-        "display": "State of Illinois"
+        "reference": "Organization/lakemere-licensing-board",
+        "display": "Lakemere Medical Licensing Board"
       },
       "identifier": [
         {
@@ -111,7 +112,8 @@
         "text": "Board Certified Internal Medicine"
       },
       "issuer": {
-        "display": "American Board of Internal Medicine"
+        "reference": "Organization/hollowell-internal-medicine-board",
+        "display": "Hollowell Board of Internal Medicine"
       }
     }
   ],

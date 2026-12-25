@@ -1248,6 +1248,8 @@ describe('DTR questionnaires', () => {
       'organization-clinic',
       'organization-network',
       'endpoint',
+      'organization-licensing-board',
+      'organization-specialty-board',
     ].map(
       (name) =>
         JSON.parse(

@@ -16,6 +16,13 @@ the clinic-managed Praxis Example Avenue Campus. The payer and clinic apps displ
 practice locations, addresses and organizations from the catalog.
 [Plan-Net 1.2.0](https://hl7.org/fhir/us/davinci-pdex-plan-net/STU1.2/)
 
+FHIR R4 lets the `address` search parameter match `address.text`, but the
+payer HAPI indexes only the address parts. The directory seed therefore
+replaces the `Organization-address` SearchParameter with one that also indexes
+the text, and writes it before the Organizations. Practitioner and
+PractitionerRole qualification issuers are fictional licensing and specialty
+boards published as directory Organizations of type `bus`.
+
 - Payer reviewer or administrator on port 4400. Open **Directory** and search
   by specialty or Springfield. The app calls staff-only
   `GET /api/directory?specialty=&city=` on payer-api.

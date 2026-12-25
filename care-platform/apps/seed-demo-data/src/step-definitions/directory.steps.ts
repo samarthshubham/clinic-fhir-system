@@ -30,7 +30,12 @@ Given(
         resource['id'] = plan.id;
         resource['period'] = plan.period;
       }
-      resources.push(resource);
+      // The transaction must be indexed by it, so it cannot be part of it.
+      if (resource.resourceType === 'SearchParameter') {
+        await apiClient.putPayerResource(resource);
+      } else {
+        resources.push(resource);
+      }
       this.log(`${resource.resourceType}/${String(resource['id'])} (${file})`);
     }
     await apiClient.putPayerTransaction(resources);
