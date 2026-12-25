@@ -19,7 +19,9 @@ practice locations, addresses and organizations from the catalog.
 FHIR R4 lets the `address` search parameter match `address.text`, but the
 payer HAPI indexes only the address parts. The directory seed therefore
 replaces the `Organization-address` SearchParameter with one that also indexes
-the text, and writes it before the Organizations. Practitioner and
+the text, and writes it before the Organizations. Written after the IG
+packages, it takes precedence over `us-core-organization-address`, which covers
+the same parameter. Practitioner and
 PractitionerRole qualification issuers are fictional licensing and specialty
 boards published as directory Organizations of type `bus`.
 
