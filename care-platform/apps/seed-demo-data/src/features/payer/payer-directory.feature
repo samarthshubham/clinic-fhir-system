@@ -50,7 +50,7 @@ Feature: Seed payer — Plan-Net directory
       | OrganizationAffiliation | participating-organization.partof=Organization/praxis-health-group | praxis-clinic-affiliation     |
       | OrganizationAffiliation | network.partof=Organization/praxis-health-group | praxis-clinic-affiliation     |
       | Organization            | partof.type=prvgrp                         | praxis-standard-network       |
-      | Organization            | address=400%20Example%20Avenue%5C%2C%20Springfield%5C%2C%20IL%2062701%5C%2C%20US | praxis-clinic |
+      | Organization            | address=200%20Example%20Plaza%5C%2C%20Springfield%5C%2C%20IL%2062701%5C%2C%20US | praxis-health-group |
       | Organization            | partof.address=200%20Example%20Plaza%5C%2C%20Springfield%5C%2C%20IL%2062701%5C%2C%20US | praxis-clinic |
     And the public directory returns these insurance plans:
       | query                                           | plan            |

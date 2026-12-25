@@ -262,8 +262,8 @@ class PlanNetDirectoryInteropTest {
   @ValueSource(strings = {"address", "partof.address"})
   void searchesByTheWholeAddressTextWithoutSplittingItAtTheCommas(String parameter)
       throws Exception {
-    Organization clinic = (Organization) fixture("organization-clinic");
-    String text = clinic.getAddressFirstRep().getText().replace(",", "\\,");
+    Organization group = (Organization) fixture("organization-group");
+    String text = group.getAddressFirstRep().getText().replace(",", "\\,");
     when(payerHapi.search().byUrl(anyString()).returnBundle(Bundle.class).execute())
         .thenReturn(new Bundle());
 
