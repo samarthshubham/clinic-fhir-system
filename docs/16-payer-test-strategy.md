@@ -94,7 +94,7 @@ The kit (0.13.3) tests PDex 2.0.0 with HRex 1.0.0. The payer follows PDex 2.2.0 
 
 ### Plan-Net 1.1.0 kit against 1.2.0
 
-The kit (0.13.4) tests Plan-Net 1.1.0. The payer validates and publishes 1.2.0. The seed adds the relationships and Must Support examples the kit looks for: telecom with available times and an intermediary, accepting-patients and qualification extensions, hours, holidays, identifiers with types, geolocation and a GeoJSON state boundary. A parent Organization (Praxis Health Group) with `partOf` from the health plan, the clinic and the network, and a clinic-managed campus Location above the practice location, give the `partof` chains their values. The Network is `partOf` the group rather than the health plan because the kit takes one `partof` value from the first Organization with `partOf` and HAPI follows one level, so a Network under the health plan would break `OrganizationAffiliation?network.partof`. The suite now reports 226 passed, 11 failed and 16 skipped (it was 214, 23 and 16):
+The kit (0.13.4) tests Plan-Net 1.1.0. The payer validates and publishes 1.2.0. The seed adds the relationships and Must Support examples the kit looks for: telecom with available times and an intermediary, accepting-patients and qualification extensions, hours, holidays, identifiers with types, geolocation and a GeoJSON state boundary. A parent Organization (Praxis Health Group) with `partOf` from the health plan, the clinic and the network, and a clinic-managed campus Location above the practice location, give the `partof` chains their values. The Network is `partOf` the group rather than the health plan because the kit takes one `partof` value from the first Organization with `partOf` and HAPI follows one level, so a Network under the health plan would break `OrganizationAffiliation?network.partof`. The clinic and the Network name the directory Endpoint, and the Endpoint names the clinic as its managing organization. Neither can be written first into an empty payer HAPI, so the seed loads the directory as one transaction. The suite now reports 232 passed, 9 failed and 12 skipped (it was 226, 11 and 16):
 
 | Group | Passed | Not passed |
 |---|---|---|
@@ -106,8 +106,8 @@ The kit (0.13.4) tests Plan-Net 1.1.0. The payer validates and publishes 1.2.0. 
 | Practitioner | 14 | `qualification.issuer` reference resolution skipped |
 | HealthcareService | 31 | 2 skips from the kit's earlier-results rule |
 | Location | 30 | 1 skip from the kit's earlier-results rule |
-| Network | 17 | 2 forward chains; 2 `endpoint` search skips; Must Support skip for `telecom` and `endpoint` |
-| Organization | 21 | 2 forward chains; 2 `endpoint` search skips; 5 skips from the kit's earlier-results rule; Must Support skip for `address.text` and `endpoint` |
+| Network | 20 | 1 forward chain; Must Support skip for `telecom` |
+| Organization | 24 | 1 forward chain; 5 skips from the kit's earlier-results rule; Must Support skip for `address.text` |
 
 Why the rest does not pass:
 
@@ -118,7 +118,6 @@ Why the rest does not pass:
 | 1.2.0 sets `plannet-Network` `telecom` to 0..0; 1.1.0 lists it as Must Support. | The Network has a contact with a phone number instead, and the payer HAPI rejects a Network telecom. |
 | 1.2.0 slices the qualification sub-extensions directly under `PractitionerRole.extension`; the 1.1.0 kit expects them inside `extension:qualification`. | The seeded role carries the complete qualification extension. |
 | The kit searches `Organization?address` with `address.text`, which the HAPI address search does not index. | Organizations omit `address.text`, so the address and address-chain searches pass. |
-| The directory Endpoint names Praxis Clinic as its managing organization, so an Organization or Network `endpoint` back to it would form a reference cycle that the payer HAPI rejects when the directory loads into an empty server. | The Organizations and the Network carry no `endpoint`; Locations, services, roles, the affiliation and the plan do. The Organization and Network `endpoint.organization` chains and `endpoint` searches therefore find nothing. |
 | `Practitioner.qualification.issuer` is a display, not a resolvable reference. | Unchanged: the issuers are licensing bodies outside the directory. |
 
 ### Formulary 2.0.1 kit against 2.1.0

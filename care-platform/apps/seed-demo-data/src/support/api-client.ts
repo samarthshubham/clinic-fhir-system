@@ -521,6 +521,28 @@ class ApiClient {
     );
   }
 
+  // One transaction, because Organization.endpoint and Endpoint.managingOrganization
+  // point at each other and neither can be written first into an empty server.
+  async putPayerTransaction(resources: FhirResource[]): Promise<void> {
+    const entry = resources.map((resource) => {
+      if (typeof resource['id'] !== 'string') {
+        throw new Error(`The ${resource.resourceType} has no id to PUT under`);
+      }
+      const url = `${resource.resourceType}/${resource['id']}`;
+      return {
+        // The validator resolves the relative references against this.
+        fullUrl: `${PAYER_FHIR}/${url}`,
+        resource,
+        request: { method: 'PUT', url },
+      };
+    });
+    await this.post(PAYER_FHIR, {
+      resourceType: 'Bundle',
+      type: 'transaction',
+      entry,
+    });
+  }
+
   async publicFhirIds(resourceType: string, query: string): Promise<string[]> {
     const url = `${PAYER_API}/fhir/${resourceType}?${query}`;
     const response = await this.fetchWithRetry(url, {

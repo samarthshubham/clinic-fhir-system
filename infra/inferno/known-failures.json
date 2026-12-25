@@ -141,20 +141,6 @@
     },
     {
       "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_network-davinci_plan_net_v110_network_endpoint_search_test",
-      "result": "skip",
-      "reason": "Organizations carry no endpoint, because a reference back to the directory Endpoint would form a cycle",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_network-davinci_plan_net_v110_include_network_organization_endpoint_search_test",
-      "result": "skip",
-      "reason": "Organizations carry no endpoint, because a reference back to the directory Endpoint would form a cycle",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_network-davinci_plan_net_v110_forward_chain_network_partof_name_search_test",
       "result": "fail",
       "reason": "The kit takes the chain value from an unrelated resource; the chain returns results with the values the directory holds",
@@ -162,30 +148,9 @@
     },
     {
       "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_network-davinci_plan_net_v110_forward_chain_network_endpoint_organization_search_test",
-      "result": "fail",
-      "reason": "Organizations carry no endpoint, because a reference back to the directory Endpoint would form a cycle",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_network-davinci_plan_net_v110_network_must_support_test",
       "result": "skip",
-      "reason": "Plan-Net 1.2.0 forbids Network telecom, and the Network carries no endpoint",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_organization-davinci_plan_net_v110_organization_endpoint_search_test",
-      "result": "skip",
-      "reason": "Organizations carry no endpoint, because a reference back to the directory Endpoint would form a cycle",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_organization-davinci_plan_net_v110_include_organization_organization_endpoint_search_test",
-      "result": "skip",
-      "reason": "Organizations carry no endpoint, because a reference back to the directory Endpoint would form a cycle",
+      "reason": "Plan-Net 1.2.0 forbids Network telecom",
       "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
     },
     {
@@ -207,13 +172,6 @@
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_organization-davinci_plan_net_v110_forward_chain_organization_partof_name_search_test",
       "result": "fail",
       "reason": "The kit takes the chain value from an unrelated resource; the chain returns results with the values the directory holds",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_organization-davinci_plan_net_v110_forward_chain_organization_endpoint_organization_search_test",
-      "result": "fail",
-      "reason": "Organizations carry no endpoint, because a reference back to the directory Endpoint would form a cycle",
       "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
     },
     {
@@ -241,7 +199,7 @@
       "run": "suite",
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_organization-davinci_plan_net_v110_organization_must_support_test",
       "result": "skip",
-      "reason": "Organizations omit address.text, which HAPI does not index for address searches, and carry no endpoint",
+      "reason": "Organizations omit address.text, which HAPI does not index for address searches",
       "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
     }
   ],

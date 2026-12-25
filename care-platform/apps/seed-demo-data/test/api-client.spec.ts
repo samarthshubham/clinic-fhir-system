@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiClient } from '../src/support/api-client';
+import { readFileSync } from 'node:fs';
+import { apiClient, FhirResource } from '../src/support/api-client';
+import { repoPath } from '../src/support/repo-paths';
 
 const HAPI = 'http://localhost:8080/fhir';
 const SPRING = 'http://localhost:9090/api';
@@ -1215,6 +1217,75 @@ describe('DTR questionnaires', () => {
       id: 'echocardiogram',
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads the clinic, Network and directory Endpoint cycle into an empty server', async () => {
+    const stored = new Set<string>();
+    fetchMock.mockImplementation(async (url, init) => {
+      const body = JSON.parse(init?.body as string) as FhirResource;
+      const written =
+        body.resourceType === 'Bundle'
+          ? (body['entry'] as Array<{ resource: FhirResource }>).map(
+              ({ resource }) => resource,
+            )
+          : [body];
+      const known = new Set([
+        ...stored,
+        ...written.map((r) => `${r.resourceType}/${r['id']}`),
+      ]);
+      const missing = [
+        ...JSON.stringify(written).matchAll(
+          /"reference":"((?:Organization|Endpoint)\/[^"]+)"/g,
+        ),
+      ].find(([, reference]) => !known.has(reference));
+      if (missing) return textResponse(`${missing[1]} not found`, 400);
+      known.forEach((reference) => stored.add(reference));
+      return jsonResponse({ resourceType: 'Bundle' });
+    });
+    const directory = [
+      'organization-group',
+      'organization-payer',
+      'organization-clinic',
+      'organization-network',
+      'endpoint',
+    ].map(
+      (name) =>
+        JSON.parse(
+          readFileSync(
+            repoPath('fixtures/davinci/plan-net', `${name}.json`),
+            'utf8',
+          ),
+        ) as FhirResource,
+    );
+
+    await expect(apiClient.putPayerResource(directory[2])).rejects.toThrow(
+      'not found',
+    );
+    await apiClient.putPayerTransaction(directory);
+
+    expect(stored).toContain('Endpoint/praxis-clinic-directory');
+    const [, { url, init }] = calls();
+    expect(url).toBe(PAYER_HAPI);
+    expect(init?.method).toBe('POST');
+    const transaction = JSON.parse(init?.body as string);
+    expect(transaction.type).toBe('transaction');
+    expect(transaction.entry[4].request).toEqual({
+      method: 'PUT',
+      url: 'Endpoint/praxis-clinic-directory',
+    });
+    expect(transaction.entry[4].fullUrl).toBe(
+      `${PAYER_HAPI}/Endpoint/praxis-clinic-directory`,
+    );
+    expect(transaction.entry[2].resource.endpoint).toEqual([
+      { reference: 'Endpoint/praxis-clinic-directory' },
+    ]);
+  });
+
+  it('refuses a payer transaction entry without an id', async () => {
+    await expect(
+      apiClient.putPayerTransaction([{ resourceType: 'Library' }]),
+    ).rejects.toThrow('The Library has no id to PUT under');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('refuses to PUT a payer resource without an id', async () => {
