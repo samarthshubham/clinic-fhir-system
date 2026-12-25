@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.samarthshubham.clinic.dto.CrdCard;
+import io.github.samarthshubham.clinic.mapper.AppointmentMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -15,15 +16,19 @@ import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Extension;
+import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Meta;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -60,16 +65,19 @@ public class CrdClient {
   private final PayerTokenClient tokenClient;
   private final FhirContext fhirContext;
   private final ObjectMapper objectMapper;
+  private final String clinicOrganizationId;
 
   public CrdClient(
       RestClient payerApiRestClient,
       PayerTokenClient tokenClient,
       FhirContext fhirContext,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      @Value("${clinic.default-org-id}") String clinicOrganizationId) {
     this.payerApiRestClient = payerApiRestClient;
     this.tokenClient = tokenClient;
     this.fhirContext = fhirContext;
     this.objectMapper = objectMapper;
+    this.clinicOrganizationId = clinicOrganizationId;
   }
 
   public CrdResult orderSign(
@@ -147,7 +155,7 @@ public class CrdClient {
       context.put("userId", "Practitioner/" + practitioner.getIdPart());
     }
     context.put("patientId", patient.getIdPart());
-    context.set(hook.contextKey, tree(parser, draftBundle(draft, coverage)));
+    context.set(hook.contextKey, tree(parser, draftBundle(draft, patient, coverage, practitioner)));
     ObjectNode prefetch = request.putObject("prefetch");
     prefetch.set("patient", tree(parser, prefetchCopy(patient)));
     prefetch.set("coverage", tree(parser, coverageSearchset(coverage)));
@@ -157,7 +165,8 @@ public class CrdClient {
     return request;
   }
 
-  private static Bundle draftBundle(DomainResource draft, Coverage coverage) {
+  private Bundle draftBundle(
+      DomainResource draft, Patient patient, Coverage coverage, Practitioner practitioner) {
     DomainResource copy = draft.copy();
     Bundle bundle = new Bundle().setType(Bundle.BundleType.COLLECTION);
     switch (copy) {
@@ -171,11 +180,52 @@ public class CrdClient {
         bundle.setMeta(new Meta().addProfile(CRD_PROFILES + "profile-bundle-appointment"));
         appointment.setMeta(new Meta().addProfile(CRD_PROFILES + "profile-appointment-no-order"));
         appointment.setStatus(Appointment.AppointmentStatus.PROPOSED);
+        containParticipants(appointment, patient, practitioner);
       }
       default -> throw new IllegalArgumentException("No CRD hook for a draft " + copy.fhirType());
     }
     bundle.addEntry().setFullUrl(fullUrl(copy)).setResource(copy);
     return bundle;
+  }
+
+  // The CRD participant slices resolve each actor, and the context Bundle may hold only
+  // Appointments, so the actors travel as contained resources.
+  private void containParticipants(
+      Appointment appointment, Patient patient, Practitioner practitioner) {
+    for (Appointment.AppointmentParticipantComponent participant : appointment.getParticipant()) {
+      boolean isPatient = participant.getActor().getReference().startsWith("Patient/");
+      participant.setActor(
+          isPatient
+              ? contain(appointment, prefetchCopy(patient), "patient", "profile-patient")
+              : contain(
+                  appointment, prefetchCopy(practitioner), "practitioner", "profile-practitioner"));
+    }
+    if (practitioner == null) {
+      appointment
+          .addParticipant()
+          .addType(AppointmentMapper.primaryPerformer())
+          .setStatus(Appointment.ParticipationStatus.ACCEPTED)
+          .setActor(contain(appointment, clinicLocation(), "location", "profile-location"));
+    }
+  }
+
+  private static Reference contain(
+      DomainResource container, Resource actor, String id, String crdProfile) {
+    actor.setId(id);
+    actor.setMeta(new Meta().addProfile(CRD_PROFILES + crdProfile));
+    container.addContained(actor);
+    return new Reference("#" + id);
+  }
+
+  private Location clinicLocation() {
+    Location location =
+        new Location().setStatus(Location.LocationStatus.ACTIVE).setName("Praxis Clinic");
+    location.addType(
+        new CodeableConcept(
+            new Coding(
+                "http://terminology.hl7.org/CodeSystem/v3-RoleCode", "OF", "Outpatient facility")));
+    location.setManagingOrganization(new Reference("Organization/" + clinicOrganizationId));
+    return location;
   }
 
   private static Bundle coverageSearchset(Coverage coverage) {

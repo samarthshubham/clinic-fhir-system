@@ -79,7 +79,8 @@ class CrdClientTest {
         restClient,
         new PayerTokenClient(restClient, PROPERTIES),
         FhirContext.forR4Cached(),
-        objectMapper);
+        objectMapper,
+        "seed-default-org");
   }
 
   private void expectToken() {
@@ -166,7 +167,7 @@ class CrdClientTest {
 
     CrdResult result =
         client.appointmentBook(
-            CrdFixtures.bookedAppointment(goldenAppointmentBook),
+            CrdFixtures.mriAppointment(),
             CrdFixtures.patient(goldenAppointmentBook),
             CrdFixtures.coverage(goldenAppointmentBook),
             CrdFixtures.practitioner(goldenAppointmentBook));
