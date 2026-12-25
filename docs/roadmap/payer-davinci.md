@@ -1252,6 +1252,22 @@ Labels: `payer` `davinci` `backend` · Size: S
   - [ ] Golden requests from mapper output
   - [ ] Inferno CRD comparison and mapping doc
 
+#### E9-S29 · Fill the last Plan-Net must-support gaps in the directory data
+Labels: `payer` `davinci` · Size: S
+- **AC**
+  - [ ] The cause and the conformant fix of each skip is decided from the Plan-Net 1.2.0 profiles, the kit source and the HAPI search behaviour, and recorded in the PR (Decision lines)
+  - [ ] Organizations carry `address.text` in a form that keeps `Organization?address` and the address chain searches passing, or the entry keeps a corrected reason if no conformant form exists
+  - [ ] `Practitioner.qualification.issuer` (and the PractitionerRole qualification `issuer` extension) resolve to a directory Organization of a Plan-Net type, with fictional names in the project's namespace, or the entry keeps a corrected reason if Plan-Net forbids it
+  - [ ] Fixtures pass ig-validate, the seed loads into an empty and a seeded payer HAPI and stays idempotent (two runs, same counts)
+  - [ ] `python3 infra/inferno/run.py plan-net` shows the fixed checks passing, their entries leave `infra/inferno/known-failures.json`, and no new failure appears; docs/16 §4 rows are updated
+- **Tests:** ig-validate on `fixtures/davinci/plan-net`; a payer-api directory test for the address search with `address.text` present and for issuer resolution; the Inferno Plan-Net suite before and after
+- **Data:** `fixtures/davinci/plan-net/organization-*.json`, `practitioner.json`, `practitioner-role-*.json`, and any new issuer Organization; the directory seed transaction
+- **Refs:** NFR-CONF-2; [Plan-Net 1.2.0 Organization](https://hl7.org/fhir/us/davinci-pdex-plan-net/STU1.2/StructureDefinition-plannet-Organization.html); [Plan-Net 1.2.0 Practitioner](https://hl7.org/fhir/us/davinci-pdex-plan-net/STU1.2/StructureDefinition-plannet-Practitioner.html); E9-S10; E9-S26; E9-S27
+- **Tasks**
+  - [ ] `address.text` without breaking the address searches
+  - [ ] Resolvable qualification issuers
+  - [ ] Tests, Inferno run, known-failures and docs/16
+
 ### E10 · UI refresh
 
 The three apps get the approved desired screens: the payer app moves to the clinician app's look with the azure accent, the clinician app gets targeted fixes plus new Today, Schedule and Orders pages, and the patient app gets small fixes. Every story keeps what already works: existing routes, controls, states and tests stay, API changes are additive, and new features are built end to end with seed data. Care team messaging is a separate epic outside this roadmap.
@@ -1506,5 +1522,5 @@ Each epic is a GitHub issue labelled `epic`, with its stories attached as sub-is
 | E6 | #94 | S1 #95, S2 #96, S3 #97, S4 #98, S5 #99, S6 #100 |
 | E7 | #101 | S1 #102, S2 #103, S3 #104, S4 #105 |
 | E8 | #106 | S1 #107, S2 #108, S3 #109, S4 #110, S5 #111 |
-| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S20 #242, S21 #249, S22 #253, S23 #254, S24 #256, S25 #262, S26 #286, S27 #300, S28 #301 |
+| E9 | #195 | S1 #159, S2 #153, S3 #142, S4 #182, S5 #180, S6 #181, S7 #179, S8 #187, S9 #185, S10 #186, S11 #183, S12 #184, S13 #210, S14 #211, S15 #212, S16 #201, S17 #207, S18 #208, S19 #247, S20 #242, S21 #249, S22 #253, S23 #254, S24 #256, S25 #262, S26 #286, S27 #300, S28 #301, S29 #306 |
 | E10 | #214 | S1 #215, S2 #216, S3 #217, S4 #218, S5 #219, S6 #220, S7 #221, S8 #222, S9 #223, S10 #224, S11 #225, S12 #226, S13 #227, S14 #228, S15 #238 |

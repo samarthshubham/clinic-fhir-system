@@ -22,6 +22,7 @@ import io.github.samarthshubham.payer.service.AuditEventService.InteropAudit;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -255,6 +256,56 @@ class PlanNetDirectoryInteropTest {
     var urls = ArgumentCaptor.forClass(String.class);
     verify(payerHapi.search(), org.mockito.Mockito.atLeastOnce()).byUrl(urls.capture());
     assertThat(URLDecoder.decode(urls.getValue(), StandardCharsets.UTF_8)).contains(query);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"address", "partof.address"})
+  void searchesByTheWholeAddressTextWithoutSplittingItAtTheCommas(String parameter)
+      throws Exception {
+    Organization group = (Organization) fixture("organization-group");
+    String text = group.getAddressFirstRep().getText().replace(",", "\\,");
+    when(payerHapi.search().byUrl(anyString()).returnBundle(Bundle.class).execute())
+        .thenReturn(new Bundle());
+
+    var response =
+        get(
+            "/Organization?"
+                + parameter
+                + "="
+                + URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20"));
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    var urls = ArgumentCaptor.forClass(String.class);
+    verify(payerHapi.search(), org.mockito.Mockito.atLeastOnce()).byUrl(urls.capture());
+    assertThat(URLDecoder.decode(urls.getValue(), StandardCharsets.UTF_8))
+        .contains(parameter + "=" + text);
+  }
+
+  @Test
+  void practitionerQualificationIssuersResolveToPublicOrganizations() throws Exception {
+    Practitioner practitioner = (Practitioner) fixture("practitioner");
+    doReturn(practitioner).when(payerHapi).read(Practitioner.class, "aisha-patel");
+    for (String filename :
+        List.of("organization-licensing-board", "organization-specialty-board")) {
+      Resource board = fixture(filename);
+      doReturn(board).when(payerHapi).read(Organization.class, board.getIdElement().getIdPart());
+    }
+
+    var published =
+        FHIR.newJsonParser()
+            .parseResource(Practitioner.class, get("/Practitioner/aisha-patel").body());
+
+    assertThat(published.getQualification())
+        .hasSize(2)
+        .allSatisfy(
+            qualification -> {
+              var response = get("/" + qualification.getIssuer().getReference());
+              assertThat(response.statusCode()).isEqualTo(200);
+              Organization issuer =
+                  FHIR.newJsonParser().parseResource(Organization.class, response.body());
+              assertThat(issuer.getName()).isEqualTo(qualification.getIssuer().getDisplay());
+              assertThat(issuer.getTypeFirstRep().getCodingFirstRep().getCode()).isEqualTo("bus");
+            });
   }
 
   @Test

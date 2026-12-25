@@ -456,6 +456,18 @@ export const e2eTasks = {
       );
     }
 
+    // The transaction must be indexed by it, so it cannot be part of it.
+    await apiClient.putPayerResource(
+      JSON.parse(
+        await readFile(
+          repoPath(
+            'fixtures/davinci/plan-net/search-parameter-organization-address.json',
+          ),
+          'utf8',
+        ),
+      ) as FhirResource,
+    );
+
     const resources: FhirResource[] = [];
     for (const name of [
       'organization-group',
@@ -472,6 +484,8 @@ export const e2eTasks = {
       'practitioner-role-aisha',
       'practitioner-role-anika',
       'insurance-plan',
+      'organization-licensing-board',
+      'organization-specialty-board',
     ]) {
       const fixture = await readFile(
         repoPath('fixtures/davinci/plan-net', name + '.json'),

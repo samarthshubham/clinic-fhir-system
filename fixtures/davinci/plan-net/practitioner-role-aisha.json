@@ -60,7 +60,8 @@
         {
           "url": "issuer",
           "valueReference": {
-            "display": "American Board of Internal Medicine"
+            "reference": "Organization/hollowell-internal-medicine-board",
+            "display": "Hollowell Board of Internal Medicine"
           }
         },
         {

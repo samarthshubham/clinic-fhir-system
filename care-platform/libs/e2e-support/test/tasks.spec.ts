@@ -612,10 +612,18 @@ describe('ensurePlanNetFixtures', () => {
       payer.putPayerTransaction,
     );
     expect(requests()).toEqual([`GET ${formularyUrl}`]);
-    expect(payer.putPayerResource).not.toHaveBeenCalled();
+    expect(payer.putPayerResource).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        resourceType: 'SearchParameter',
+        id: 'Organization-address',
+      }),
+    );
+    expect(payer.putPayerResource).toHaveBeenCalledBefore(
+      payer.putPayerTransaction,
+    );
     expect(payer.putPayerTransaction).toHaveBeenCalledTimes(1);
     const [[resources]] = payer.putPayerTransaction.mock.calls;
-    expect(resources).toHaveLength(14);
+    expect(resources).toHaveLength(16);
     expect(resources).toContainEqual(
       expect.objectContaining({
         resourceType: 'InsurancePlan',

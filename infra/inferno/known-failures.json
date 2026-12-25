@@ -113,13 +113,6 @@
     },
     {
       "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_practitioner-davinci_plan_net_v110_practitioner_reference_resolution_test",
-      "result": "skip",
-      "reason": "Practitioner.qualification.issuer is a display, not a resolvable reference",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_healthcare_service-davinci_plan_net_v110_revinclude_healthcare_service_organization_affiliation_service_search_test",
       "result": "skip",
       "reason": "The kit only looks at OrganizationAffiliation resources gathered earlier in the same group",
@@ -193,13 +186,6 @@
       "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_organization-davinci_plan_net_v110_organization_reverse_chain_org_affil_participating_organization_specialty_search_test",
       "result": "skip",
       "reason": "The kit only looks at OrganizationAffiliation resources gathered earlier in the same group",
-      "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
-    },
-    {
-      "run": "suite",
-      "test_id": "davinci_plan_net_server_v110-davinci_plan_net_v110_organization-davinci_plan_net_v110_organization_must_support_test",
-      "result": "skip",
-      "reason": "Organizations omit address.text, which HAPI does not index for address searches",
       "link": "https://github.com/samarthshubham/clinic-fhir-system/blob/main/docs/16-payer-test-strategy.md#plan-net-110-kit-against-120"
     }
   ],

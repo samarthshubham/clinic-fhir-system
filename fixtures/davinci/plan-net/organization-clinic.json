@@ -75,7 +75,8 @@
         {
           "url": "issuer",
           "valueReference": {
-            "display": "State of Illinois"
+            "reference": "Organization/lakemere-licensing-board",
+            "display": "Lakemere Medical Licensing Board"
           }
         },
         {
