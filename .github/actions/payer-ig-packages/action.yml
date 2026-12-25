@@ -1,0 +1,34 @@
+name: Payer IG packages
+description: Restores or downloads the payer HAPI's IG packages and writes a compose override that installs them from files.
+
+outputs:
+  compose-file:
+    description: Compose override to pass after infra/docker-compose.yml
+    value: ${{ runner.temp }}/payer-ig-packages/compose.yml
+
+runs:
+  using: composite
+  steps:
+    - name: Name the cache after the IG versions
+      id: igs
+      shell: bash
+      run: echo "hash=$(bash .github/scripts/ig-validate-igs.sh | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the IG packages
+      id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/payer-ig-packages/*.tgz
+        key: payer-ig-packages-${{ steps.igs.outputs.hash }}
+        restore-keys: payer-ig-packages-
+
+    - name: Download the missing IG packages
+      shell: bash
+      run: bash .github/scripts/payer-ig-packages.sh "$RUNNER_TEMP/payer-ig-packages"
+
+    - name: Save the IG packages
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/payer-ig-packages/*.tgz
+        key: payer-ig-packages-${{ steps.igs.outputs.hash }}
