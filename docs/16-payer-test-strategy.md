@@ -32,7 +32,7 @@ The existing gates still apply, extended to payer-api and payer-app:
 2. **Golden fixtures** in `fixtures/davinci/{provider,crd,dtr,pas,cdex,pdex,plan-net,formulary}/`.
    - They start from the official IG examples and are adapted to the demo identities.
    - Both Maven modules load them as test resources. clinic-api tests check that what it *builds* equals the golden file; payer-api tests check that it *accepts* the golden file and answers with the golden response.
-   - The `ig-validate` job validates every file.
+   - The `ig-validate` job validates every file. The validator evaluates `enableWhenExpression` only in FHIRPath and stops on the CQL that DTR requires, so a QuestionnaireResponse to a form with a CQL `enableWhenExpression` (the echocardiogram) is validated against its profiles in a second run without the form; clinic-api's `DtrService` tests check those answers against the form.
    - Changing a golden file is a contract change, and the PR has to say so.
 3. **Demo seed** in `apps/seed-demo-data`: idempotent Gherkin features.
 

@@ -131,7 +131,42 @@ fi
 download_validator
 mkdir -p "$tx_cache"
 
-echo "Validating ${#files[@]} files against: ${igs[*]//-ig/}"
-timeout "${VALIDATOR_TIMEOUT:-900}" java -Xmx3g -Djava.net.preferIPv4Stack=true -jar "$jar" "${files[@]}" \
-  -version 4.0.1 "${igs[@]}" -txCache "$tx_cache" -advisor-file "$repo_root/.github/scripts/ig-validate-advisor.txt" \
-  -output-style compact
+# The validator evaluates enableWhenExpression only in FHIRPath and stops with an exception on CQL,
+# which DTR 2.2.0 spec-18 requires. Responses to such a form are validated against their profiles
+# in a second run that does not evaluate the form; clinic-api checks those answers against the form.
+cql_enable_when_forms() {
+  jq -r 'select(.resourceType == "Questionnaire")
+    | select([.. | objects | select(.url? == "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression")
+      | .valueExpression.language] | any(. != "text/fhirpath"))
+    | .url' "$@"
+}
+
+answers_form_in() {
+  local file=$1 forms=$2
+  jq -e --argjson forms "$forms" '[.. | objects | select(.resourceType? == "QuestionnaireResponse")
+    | (.questionnaire // "" | split("|")[0])] | any(. as $q | $forms | index($q))' "$file" >/dev/null
+}
+
+forms=$(cql_enable_when_forms "${files[@]}" "$repo_root"/terminology/questionnaires/*.json | sort -u | jq -R . | jq -sc .)
+form_files=()
+response_files=()
+for file in "${files[@]}"; do
+  if answers_form_in "$file" "$forms"; then
+    response_files+=("$file")
+  else
+    form_files+=("$file")
+  fi
+done
+
+validate() {
+  timeout "${VALIDATOR_TIMEOUT:-900}" java -Xmx3g -Djava.net.preferIPv4Stack=true -jar "$jar" "$@" \
+    -version 4.0.1 "${igs[@]}" -txCache "$tx_cache" -advisor-file "$repo_root/.github/scripts/ig-validate-advisor.txt" \
+    -output-style compact
+}
+
+echo "Validating ${#form_files[@]} files against: ${igs[*]//-ig/}"
+validate "${form_files[@]}"
+if [[ ${#response_files[@]} -gt 0 ]]; then
+  echo "Validating ${#response_files[@]} responses to forms with a CQL enableWhenExpression, without evaluating the form"
+  validate "${response_files[@]}" -questionnaire none
+fi
