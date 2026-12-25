@@ -3,6 +3,7 @@ package io.github.samarthshubham.clinic.service;
 import static io.github.samarthshubham.clinic.support.FhirClientStub.bundleOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -16,6 +17,7 @@ import io.github.samarthshubham.clinic.mapper.PatientMapper;
 import io.github.samarthshubham.clinic.mapper.PractitionerMapper;
 import io.github.samarthshubham.clinic.support.FhirClientStub;
 import java.time.Duration;
+import java.util.List;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.Identifier;
@@ -25,6 +27,9 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CrdServiceTest {
 
@@ -51,6 +56,7 @@ class CrdServiceTest {
                 "praxis-health-plan"));
     fhir.givenStored(new Patient(), "p1");
     fhir.givenStored(new Practitioner(), "dr1");
+    fhir.givenStored(new Practitioner(), "user-frontdesk");
   }
 
   private void givenActiveCoverage() {
@@ -93,18 +99,51 @@ class CrdServiceTest {
   }
 
   @Test
-  void checkAppointmentCallsAppointmentBookWithoutAPractitionerWhenNoneIsGiven() {
+  void checkAppointmentWithoutAPractitionerStillSendsTheBookingUser() {
     givenActiveCoverage();
+    CrdResult answer = new CrdResult(List.of(), List.of());
     when(crdClient.appointmentBook(
-            any(Appointment.class), any(Patient.class), any(Coverage.class), isNull()))
-        .thenReturn(CrdResult.none());
+            any(Appointment.class),
+            any(Patient.class),
+            any(Coverage.class),
+            isNull(),
+            argThat(user -> "user-frontdesk".equals(user.getIdPart()))))
+        .thenReturn(answer);
 
-    assertThat(service.checkAppointment(new Appointment(), "p1", null)).isEqualTo(CrdResult.none());
+    assertThat(service.checkAppointment(new Appointment(), "p1", null, "user-frontdesk"))
+        .isSameAs(answer);
+  }
+
+  @Test
+  void checkAppointmentSendsTheBookedPractitionerAndTheBookingUserApart() {
+    givenActiveCoverage();
+    CrdResult answer = new CrdResult(List.of(), List.of());
+    when(crdClient.appointmentBook(
+            any(Appointment.class),
+            any(Patient.class),
+            any(Coverage.class),
+            argThat(performer -> "dr1".equals(performer.getIdPart())),
+            argThat(user -> "user-frontdesk".equals(user.getIdPart()))))
+        .thenReturn(answer);
+
+    assertThat(service.checkAppointment(new Appointment(), "p1", "dr1", "user-frontdesk"))
+        .isSameAs(answer);
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = "user-unknown")
+  void aLoginWithoutAPractitionerSendsNoAppointmentBook(String bookingPractitionerId) {
+    givenActiveCoverage();
+
+    assertThat(service.checkAppointment(new Appointment(), "p1", "dr1", bookingPractitionerId))
+        .isEqualTo(CrdResult.coverageUnknown());
+    verifyNoInteractions(crdClient);
   }
 
   @Test
   void checkAppointmentWithoutCoverageSkipsTheHook() {
-    assertThat(service.checkAppointment(new Appointment(), "p1", "dr1"))
+    assertThat(service.checkAppointment(new Appointment(), "p1", "dr1", "user-frontdesk"))
         .isEqualTo(CrdResult.none());
     verifyNoInteractions(crdClient);
   }
@@ -115,7 +154,7 @@ class CrdServiceTest {
     ServiceRequest order = new ServiceRequest();
 
     assertThat(service.checkOrder(order, "p1", "dr1")).isEqualTo(CrdResult.none());
-    assertThat(service.checkAppointment(new Appointment(), "p1", "dr1"))
+    assertThat(service.checkAppointment(new Appointment(), "p1", "dr1", "user-frontdesk"))
         .isEqualTo(CrdResult.none());
     assertThat(order.hasInsurance()).isFalse();
     verifyNoInteractions(crdClient);

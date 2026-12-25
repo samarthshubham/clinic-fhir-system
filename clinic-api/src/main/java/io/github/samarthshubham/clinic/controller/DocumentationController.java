@@ -40,7 +40,8 @@ public class DocumentationController {
       @PathVariable @NotBlank String id,
       @Valid @RequestBody DocumentationRequest request,
       @AuthenticationPrincipal Jwt jwt) {
-    return ResponseEntity.ok(dtrService.saveDocumentation(id, request, practitionerId(jwt)));
+    return ResponseEntity.ok(
+        dtrService.saveDocumentation(id, request, JwtConfig.practitionerId(jwt)));
   }
 
   @PreAuthorize("hasAuthority('order:write')")
@@ -49,7 +50,8 @@ public class DocumentationController {
       @PathVariable @NotBlank String id,
       @Valid @RequestBody(required = false) DocumentationRequest request,
       @AuthenticationPrincipal Jwt jwt) {
-    return ResponseEntity.ok(dtrService.completeDocumentation(id, request, practitionerId(jwt)));
+    return ResponseEntity.ok(
+        dtrService.completeDocumentation(id, request, JwtConfig.practitionerId(jwt)));
   }
 
   @PreAuthorize("hasAuthority('clinical:read')")
@@ -58,10 +60,7 @@ public class DocumentationController {
       @PathVariable @NotBlank String id,
       @Valid @RequestBody DocumentationRequest request,
       @AuthenticationPrincipal Jwt jwt) {
-    return ResponseEntity.ok(dtrService.evaluateDocumentation(id, request, practitionerId(jwt)));
-  }
-
-  private static String practitionerId(Jwt jwt) {
-    return jwt == null ? null : jwt.getClaimAsString(JwtConfig.PRACTITIONER_ID_CLAIM);
+    return ResponseEntity.ok(
+        dtrService.evaluateDocumentation(id, request, JwtConfig.practitionerId(jwt)));
   }
 }

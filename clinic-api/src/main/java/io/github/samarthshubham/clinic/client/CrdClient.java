@@ -82,12 +82,16 @@ public class CrdClient {
 
   public CrdResult orderSign(
       ServiceRequest order, Patient patient, Coverage coverage, Practitioner practitioner) {
-    return call(Hook.ORDER_SIGN, order, patient, coverage, practitioner);
+    return call(Hook.ORDER_SIGN, order, patient, coverage, practitioner, practitioner);
   }
 
   public CrdResult appointmentBook(
-      Appointment appointment, Patient patient, Coverage coverage, Practitioner practitioner) {
-    return call(Hook.APPOINTMENT_BOOK, appointment, patient, coverage, practitioner);
+      Appointment appointment,
+      Patient patient,
+      Coverage coverage,
+      Practitioner performer,
+      Practitioner bookingUser) {
+    return call(Hook.APPOINTMENT_BOOK, appointment, patient, coverage, performer, bookingUser);
   }
 
   private CrdResult call(
@@ -95,14 +99,16 @@ public class CrdClient {
       DomainResource resource,
       Patient patient,
       Coverage coverage,
-      Practitioner practitioner) {
+      Practitioner practitioner,
+      Practitioner user) {
     String hookInstance = UUID.randomUUID().toString();
     DomainResource draft = resource.copy();
     draft.setId("draft-" + hookInstance);
     String draftReference = draft.fhirType() + "/" + draft.getIdPart();
     try {
       JsonNode response =
-          post(hook, buildRequest(hook, hookInstance, draft, patient, coverage, practitioner));
+          post(
+              hook, buildRequest(hook, hookInstance, draft, patient, coverage, practitioner, user));
       return parseResponse(response, draftReference);
     } catch (RestClientException | PayerApiException | DataFormatException e) {
       log.warn(
@@ -145,22 +151,23 @@ public class CrdClient {
       DomainResource draft,
       Patient patient,
       Coverage coverage,
-      Practitioner practitioner) {
+      Practitioner practitioner,
+      Practitioner user) {
     IParser parser = fhirContext.newJsonParser();
     ObjectNode request = objectMapper.createObjectNode();
     request.put("hookInstance", hookInstance);
     request.put("hook", hook.name);
     ObjectNode context = request.putObject("context");
-    if (practitioner != null) {
-      context.put("userId", "Practitioner/" + practitioner.getIdPart());
+    if (user != null) {
+      context.put("userId", "Practitioner/" + user.getIdPart());
     }
     context.put("patientId", patient.getIdPart());
     context.set(hook.contextKey, tree(parser, draftBundle(draft, patient, coverage, practitioner)));
     ObjectNode prefetch = request.putObject("prefetch");
     prefetch.set("patient", tree(parser, prefetchCopy(patient)));
     prefetch.set("coverage", tree(parser, coverageSearchset(coverage)));
-    if (practitioner != null) {
-      prefetch.set("practitioner", tree(parser, prefetchCopy(practitioner)));
+    if (user != null) {
+      prefetch.set("practitioner", tree(parser, prefetchCopy(user)));
     }
     return request;
   }

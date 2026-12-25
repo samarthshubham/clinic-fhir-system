@@ -170,6 +170,7 @@ class CrdClientTest {
             CrdFixtures.mriAppointment(),
             CrdFixtures.patient(goldenAppointmentBook),
             CrdFixtures.coverage(goldenAppointmentBook),
+            CrdFixtures.practitioner(goldenAppointmentBook),
             CrdFixtures.practitioner(goldenAppointmentBook));
 
     server.verify();

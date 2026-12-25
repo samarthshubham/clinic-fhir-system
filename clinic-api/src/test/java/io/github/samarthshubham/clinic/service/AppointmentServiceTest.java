@@ -48,7 +48,7 @@ class AppointmentServiceTest {
   void setUp() {
     fhir = new FhirClientStub();
     crd = mock(CrdService.class);
-    when(crd.checkAppointment(any(), any(), any())).thenReturn(CrdResult.none());
+    when(crd.checkAppointment(any(), any(), any(), any())).thenReturn(CrdResult.none());
     service =
         new AppointmentService(
             fhir.client(),
@@ -62,12 +62,13 @@ class AppointmentServiceTest {
   @Test
   void createCallsAppointmentBookAndStoresTheCoverageInformation() {
     Extension coverageInformation = new Extension(CrdClient.COVERAGE_INFORMATION);
-    when(crd.checkAppointment(any(Appointment.class), eq("p1"), eq("dr1")))
+    when(crd.checkAppointment(any(Appointment.class), eq("p1"), eq("dr1"), eq("user-frontdesk")))
         .thenReturn(new CrdResult(List.of(coverageInformation), List.of()));
     LocalDateTime start = LocalDateTime.of(2026, 6, 1, 9, 30);
 
     service.createAppointment(
-        new AppointmentRequest("p1", "dr1", start, start.plusMinutes(30), "MRI", "booked"));
+        new AppointmentRequest("p1", "dr1", start, start.plusMinutes(30), "MRI", "booked"),
+        "user-frontdesk");
 
     Appointment stored = fhir.stored(Appointment.class, "1");
     assertThat(stored.getExtensionsByUrl(CrdClient.COVERAGE_INFORMATION)).hasSize(1);
@@ -78,7 +79,7 @@ class AppointmentServiceTest {
     LocalDateTime start = LocalDateTime.of(2026, 6, 1, 9, 30);
     AppointmentResponse appointment =
         service.createAppointment(
-            new AppointmentRequest("p1", null, start, start.plusMinutes(30), null, "booked"));
+            new AppointmentRequest("p1", null, start, start.plusMinutes(30), null, "booked"), null);
 
     assertThat(fhir.created()).singleElement().isInstanceOf(Appointment.class);
     assertThat(appointment.id()).isEqualTo("1");

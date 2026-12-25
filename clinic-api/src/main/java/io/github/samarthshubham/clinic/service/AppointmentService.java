@@ -170,13 +170,18 @@ public class AppointmentService {
     return name.isEmpty() ? null : name;
   }
 
-  public AppointmentResponse createAppointment(AppointmentRequest request) {
+  public AppointmentResponse createAppointment(
+      AppointmentRequest request, String bookingPractitionerId) {
     Appointment appointment = appointmentMapper.toFhir(request);
     appointment
         .getExtension()
         .addAll(
             crdService
-                .checkAppointment(appointment, request.patientId(), request.practitionerId())
+                .checkAppointment(
+                    appointment,
+                    request.patientId(),
+                    request.practitionerId(),
+                    bookingPractitionerId)
                 .coverageInformation());
     var outcome = fhirClient.create().resource(appointment).execute();
     String id = outcome.getId().getIdPart();

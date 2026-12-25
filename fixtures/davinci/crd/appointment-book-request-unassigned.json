@@ -2,6 +2,7 @@
   "hookInstance": "9d4a1f63-2c8b-4e57-b0a9-6f31d5c7e248",
   "hook": "appointment-book",
   "context": {
+    "userId": "Practitioner/user-frontdesk",
     "patientId": "seed-sandra-okafor",
     "appointments": {
       "resourceType": "Bundle",
@@ -226,6 +227,37 @@
           },
           "search": {
             "mode": "match"
+          }
+        }
+      ]
+    },
+    "practitioner": {
+      "resourceType": "Practitioner",
+      "id": "user-frontdesk",
+      "meta": {
+        "profile": [
+          "http://hl7.org/fhir/us/core/StructureDefinition/us-core-practitioner"
+        ]
+      },
+      "identifier": [
+        {
+          "use": "secondary",
+          "system": "http://praxis.clinic/fhir/identifier/username",
+          "value": "frontdesk"
+        }
+      ],
+      "name": [
+        {
+          "family": "Lee",
+          "given": [
+            "Jordan"
+          ]
+        }
+      ],
+      "qualification": [
+        {
+          "code": {
+            "text": "Front desk"
           }
         }
       ]

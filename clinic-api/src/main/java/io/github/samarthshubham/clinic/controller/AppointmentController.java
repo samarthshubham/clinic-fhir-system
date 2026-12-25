@@ -1,5 +1,6 @@
 package io.github.samarthshubham.clinic.controller;
 
+import io.github.samarthshubham.clinic.config.JwtConfig;
 import io.github.samarthshubham.clinic.dto.AppointmentRequest;
 import io.github.samarthshubham.clinic.dto.AppointmentResponse;
 import io.github.samarthshubham.clinic.dto.AppointmentStatusRequest;
@@ -14,6 +15,8 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,9 +38,9 @@ public class AppointmentController {
   @PreAuthorize("hasAuthority('appointment:write')")
   @PostMapping
   public ResponseEntity<AppointmentResponse> createAppointment(
-      @Valid @RequestBody AppointmentRequest request) {
+      @Valid @RequestBody AppointmentRequest request, @AuthenticationPrincipal Jwt jwt) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(appointmentService.createAppointment(request));
+        .body(appointmentService.createAppointment(request, JwtConfig.practitionerId(jwt)));
   }
 
   @PreAuthorize("hasAuthority('appointment:read') or @patientAccess.isSelf(#patientId)")

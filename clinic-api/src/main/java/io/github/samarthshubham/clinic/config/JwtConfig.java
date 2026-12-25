@@ -75,6 +75,10 @@ public class JwtConfig {
     return decoder;
   }
 
+  public static String practitionerId(Jwt jwt) {
+    return jwt == null ? null : jwt.getClaimAsString(PRACTITIONER_ID_CLAIM);
+  }
+
   private static List<Role> rolesOf(Jwt jwt) {
     List<String> roles = jwt.getClaimAsStringList(ROLES_CLAIM);
     return roles == null ? List.of() : roles.stream().map(Role::valueOf).toList();
