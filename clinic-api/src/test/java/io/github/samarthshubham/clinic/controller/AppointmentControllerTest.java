@@ -2,10 +2,13 @@ package io.github.samarthshubham.clinic.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
+import io.github.samarthshubham.clinic.config.JwtConfig;
 import io.github.samarthshubham.clinic.config.SecurityConfig;
 import io.github.samarthshubham.clinic.dto.AppointmentRequest;
 import io.github.samarthshubham.clinic.dto.AppointmentResponse;
@@ -13,6 +16,7 @@ import io.github.samarthshubham.clinic.dto.PageResponse;
 import io.github.samarthshubham.clinic.dto.ScheduledAppointment;
 import io.github.samarthshubham.clinic.exception.StatusTransitionException;
 import io.github.samarthshubham.clinic.security.Role;
+import io.github.samarthshubham.clinic.security.RolePermissions;
 import io.github.samarthshubham.clinic.service.AppointmentService;
 import io.github.samarthshubham.clinic.support.WithRole;
 import java.time.LocalDate;
@@ -57,11 +61,16 @@ class AppointmentControllerTest {
 
   @Test
   void createReturnsCreatedWithAppointmentResponse() {
-    when(appointmentService.createAppointment(any())).thenReturn(FOLLOW_UP);
+    when(appointmentService.createAppointment(any(), eq("user-frontdesk"))).thenReturn(FOLLOW_UP);
 
     assertThat(
             mvc.post()
                 .uri("/api/appointments")
+                .with(
+                    jwt()
+                        .jwt(
+                            token -> token.claim(JwtConfig.PRACTITIONER_ID_CLAIM, "user-frontdesk"))
+                        .authorities(RolePermissions.authoritiesFor(List.of(Role.FRONT_DESK))))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -80,7 +89,8 @@ class AppointmentControllerTest {
                 LocalDateTime.of(2024, 6, 1, 9, 0),
                 LocalDateTime.of(2024, 6, 1, 9, 30),
                 "Follow-up",
-                "booked"));
+                "booked"),
+            "user-frontdesk");
   }
 
   @Test

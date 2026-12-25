@@ -3,7 +3,9 @@ package io.github.samarthshubham.clinic.service;
 import io.github.samarthshubham.clinic.client.CrdClient;
 import io.github.samarthshubham.clinic.client.CrdResult;
 import io.github.samarthshubham.clinic.config.PayerApiProperties;
+import io.github.samarthshubham.clinic.exception.ResourceNotFoundException;
 import io.github.samarthshubham.clinic.mapper.CoverageMapper;
+import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.Identifier;
@@ -12,6 +14,7 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class CrdService {
 
@@ -50,13 +53,27 @@ public class CrdService {
   }
 
   public CrdResult checkAppointment(
-      Appointment appointment, String patientId, String practitionerId) {
+      Appointment appointment,
+      String patientId,
+      String practitionerId,
+      String bookingPractitionerId) {
     Coverage coverage = activeCoverageWithPayer(patientId);
     if (coverage == null) {
       return CrdResult.none();
     }
+    Practitioner bookingUser = bookingUser(bookingPractitionerId);
+    if (bookingUser == null) {
+      log.warn(
+          "CRD appointment-book skipped for Patient/{}: the booking login has no Practitioner",
+          patientId);
+      return CrdResult.coverageUnknown();
+    }
     return crdClient.appointmentBook(
-        appointment, patientService.findPatient(patientId), coverage, practitioner(practitionerId));
+        appointment,
+        patientService.findPatient(patientId),
+        coverage,
+        practitioner(practitionerId),
+        bookingUser);
   }
 
   public Coverage activeCoverageWithPayer(String patientId) {
@@ -69,6 +86,14 @@ public class CrdService {
         CoverageMapper.PAYER_SYSTEM.equals(payer.getSystem())
             && payerApiProperties.payerId().equals(payer.getValue());
     return withPayer ? coverage : null;
+  }
+
+  private Practitioner bookingUser(String practitionerId) {
+    try {
+      return practitioner(practitionerId);
+    } catch (ResourceNotFoundException e) {
+      return null;
+    }
   }
 
   private Practitioner practitioner(String practitionerId) {

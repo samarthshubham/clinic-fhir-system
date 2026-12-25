@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -58,6 +59,7 @@ class CrdClientContractTest {
             draft,
             CrdFixtures.patient(golden),
             CrdFixtures.coverage(golden),
+            CrdFixtures.practitioner(golden),
             CrdFixtures.practitioner(golden));
 
     Files.createDirectories(OUTPUT_DIR);
@@ -89,12 +91,35 @@ class CrdClientContractTest {
             booked,
             CrdFixtures.patient(golden),
             CrdFixtures.coverage(golden),
-            assigned ? CrdFixtures.practitioner(golden) : null);
+            assigned ? CrdFixtures.practitioner(golden) : null,
+            assigned ? CrdFixtures.practitioner(golden) : CrdFixtures.frontDesk());
 
     Files.createDirectories(OUTPUT_DIR);
     Files.writeString(
         OUTPUT_DIR.resolve(fixture),
         objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(request) + "\n");
     assertThat(request).isEqualTo(golden);
+  }
+
+  @Test
+  void appointmentBookNamesTheBookingUserRatherThanTheBookedPractitioner() {
+    JsonNode golden = CrdFixtures.json("appointment-book-request.json");
+
+    JsonNode request =
+        client.buildRequest(
+            CrdClient.Hook.APPOINTMENT_BOOK,
+            golden.path("hookInstance").asText(),
+            CrdFixtures.mriAppointment(),
+            CrdFixtures.patient(golden),
+            CrdFixtures.coverage(golden),
+            CrdFixtures.practitioner(golden),
+            CrdFixtures.frontDesk());
+
+    assertThat(request.path("context").path("userId").asText())
+        .isEqualTo("Practitioner/user-frontdesk");
+    assertThat(request.path("prefetch").path("practitioner").path("id").asText())
+        .isEqualTo("user-frontdesk");
+    assertThat(request.path("context").path("appointments"))
+        .isEqualTo(golden.path("context").path("appointments"));
   }
 }

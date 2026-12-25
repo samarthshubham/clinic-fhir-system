@@ -4,8 +4,10 @@ import ca.uhn.fhir.context.FhirContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.samarthshubham.clinic.dto.AppointmentRequest;
+import io.github.samarthshubham.clinic.dto.PractitionerRequest;
 import io.github.samarthshubham.clinic.dto.ServiceRequestRequest;
 import io.github.samarthshubham.clinic.mapper.AppointmentMapper;
+import io.github.samarthshubham.clinic.mapper.PractitionerMapper;
 import io.github.samarthshubham.clinic.mapper.ServiceRequestMapper;
 import io.github.samarthshubham.clinic.support.GoldenFhir;
 import java.io.IOException;
@@ -50,6 +52,14 @@ final class CrdFixtures {
 
   static Practitioner practitioner(JsonNode hookRequest) {
     return stored(Practitioner.class, hookRequest.path("prefetch").path("practitioner"));
+  }
+
+  static Practitioner frontDesk() {
+    return new PractitionerMapper()
+        .toStaffFhir(
+            "user-frontdesk",
+            "frontdesk",
+            new PractitionerRequest("Jordan", "Lee", "Front desk", null, null));
   }
 
   /** The prefetched Coverage as clinic-api stores it: US Core profile, HAPI version metadata. */
