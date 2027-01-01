@@ -18,7 +18,7 @@
 
 	<properties>
 		<java.version>25</java.version>
-		<hapi.fhir.version>7.4.0</hapi.fhir.version>
+		<hapi.fhir.version>9.0.1</hapi.fhir.version>
 	</properties>
 
 	<dependencies>
