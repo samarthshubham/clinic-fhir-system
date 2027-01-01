@@ -13,7 +13,8 @@ jobs:
     if: |
       github.event.pull_request.draft == false &&
       !contains(github.event.pull_request.title, 'WIP') &&
-      !startsWith(github.event.pull_request.title, 'wip')
+      !startsWith(github.event.pull_request.title, 'wip') &&
+      github.actor != 'dependabot[bot]'
 
     runs-on: ubuntu-latest
     permissions:
