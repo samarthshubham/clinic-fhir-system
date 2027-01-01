@@ -3,7 +3,9 @@ updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "30 9 1,15 * *"
+      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -11,7 +13,9 @@ updates:
   - package-ecosystem: "npm"
     directory: "/care-platform"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "30 9 1,15 * *"
+      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -19,7 +23,9 @@ updates:
   - package-ecosystem: "maven"
     directory: "/clinic-api"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "30 9 1,15 * *"
+      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -27,7 +33,9 @@ updates:
   - package-ecosystem: "maven"
     directory: "/payer-api"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "30 9 1,15 * *"
+      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -35,7 +43,9 @@ updates:
   - package-ecosystem: "docker"
     directory: "/infra/inferno"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "30 9 1,15 * *"
+      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     groups:
       hapi:
@@ -45,7 +55,9 @@ updates:
   - package-ecosystem: "docker"
     directory: "/infra/payer"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "30 9 1,15 * *"
+      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     groups:
       hapi:
@@ -55,7 +67,9 @@ updates:
   - package-ecosystem: "docker-compose"
     directory: "/infra"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "30 9 1,15 * *"
+      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     groups:
       hapi:
@@ -65,7 +79,9 @@ updates:
   - package-ecosystem: "docker-compose"
     directory: "/infra/inferno"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "30 9 1,15 * *"
+      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -73,7 +89,9 @@ updates:
   - package-ecosystem: "bundler"
     directory: "/infra/inferno"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "30 9 1,15 * *"
+      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -81,7 +99,9 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "cron"
+      cronjob: "30 9 1,15 * *"
+      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
