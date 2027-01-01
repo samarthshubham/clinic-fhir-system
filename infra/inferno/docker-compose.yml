@@ -70,7 +70,7 @@ services:
       inferno:
         condition: service_started
   redis:
-    image: redis:7.4-alpine
+    image: redis:8.12-alpine
   hl7-validator:
     image: infernocommunity/inferno-resource-validator:1.0.84
     environment:
