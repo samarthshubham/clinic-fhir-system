@@ -20,7 +20,7 @@
     "@angular-devkit/core": "~21.2.0",
     "@angular-devkit/schematics": "~21.2.0",
     "@angular/build": "~21.2.0",
-    "@angular/cli": "~21.2.0",
+    "@angular/cli": "~22.3.2",
     "@angular/compiler-cli": "~21.2.0",
     "@angular/language-service": "~21.2.0",
     "@badeball/cypress-cucumber-preprocessor": "^28.0.1",
