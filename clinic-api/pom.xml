@@ -6,7 +6,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>3.5.14</version>
+		<version>3.5.16</version>
 		<relativePath/>
 	</parent>
 
@@ -18,8 +18,8 @@
 
 	<properties>
 		<java.version>25</java.version>
-		<hapi.fhir.version>7.4.0</hapi.fhir.version>
-		<cqf.fhir.version>3.11.0</cqf.fhir.version>
+		<hapi.fhir.version>7.6.1</hapi.fhir.version>
+		<cqf.fhir.version>3.28.1</cqf.fhir.version>
 		<argLine></argLine>
 	</properties>
 
