@@ -18,7 +18,7 @@ services:
       retries: 5
 
   hapi-fhir:
-    image: hapiproject/hapi:v7.4.0
+    image: hapiproject/hapi:v8.0.0
     container_name: clinic-hapi-fhir
     ports:
       - "8080:8080"
