@@ -38,6 +38,8 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 5
     groups:
+      hapi:
+        patterns: ["hapiproject/*"]
       minor-and-patch:
         update-types: ["minor", "patch"]
   - package-ecosystem: "docker"
@@ -46,10 +48,30 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 5
     groups:
+      hapi:
+        patterns: ["hapiproject/*"]
       minor-and-patch:
         update-types: ["minor", "patch"]
   - package-ecosystem: "docker-compose"
     directory: "/infra"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      hapi:
+        patterns: ["hapiproject/*"]
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "docker-compose"
+    directory: "/infra/inferno"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "bundler"
+    directory: "/infra/inferno"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
