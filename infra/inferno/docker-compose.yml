@@ -23,7 +23,7 @@ services:
       - payer-certs:/certs
       - ./tls/create-certs.sh:/tls/create-certs.sh:ro
   payer-tls:
-    image: nginx:1.30-alpine
+    image: nginx:1.31-alpine
     extra_hosts:
       - host.docker.internal:host-gateway
     volumes:
@@ -72,7 +72,7 @@ services:
   redis:
     image: redis:7.4-alpine
   hl7-validator:
-    image: infernocommunity/inferno-resource-validator:1.0.84
+    image: infernocommunity/inferno-resource-validator:1.0.88
     environment:
       JAVA_TOOL_OPTIONS: -Xms256m -Xmx${INFERNO_VALIDATOR_HEAP:-4g} -Djava.net.preferIPv4Stack=true
       VALIDATION_SERVICE_PRESETS_FILE_PATH: ignore-this-do-not-load-presets
