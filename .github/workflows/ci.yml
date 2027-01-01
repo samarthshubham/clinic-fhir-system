@@ -64,13 +64,13 @@ jobs:
           print(f"### Backend line coverage: {covered / (missed + covered):.1%} ({covered}/{missed + covered})")
           EOF
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: backend-coverage
           path: clinic-api/target/site/jacoco/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: clinic-api-fhir-out
           path: clinic-api/target/fhir-out/
@@ -109,13 +109,13 @@ jobs:
           print(f"### payer-api line coverage: {covered / (missed + covered):.1%} ({covered}/{missed + covered})")
           EOF
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: payer-api-coverage
           path: payer-api/target/site/jacoco/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: payer-api-fhir-out
           path: payer-api/target/fhir-out/
@@ -207,31 +207,31 @@ jobs:
       - name: Build
         run: npx nx run-many -t build -p clinician-app payer-app
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: frontend-coverage
           path: care-platform/coverage/clinician-app/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: payer-app-coverage
           path: care-platform/coverage/payer-app/lcov.info
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: seed-demo-data-coverage
           path: care-platform/coverage/seed-demo-data/lcov.info
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: auth-coverage
           path: care-platform/coverage/auth/lcov.info
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-support-coverage

@@ -127,7 +127,7 @@ jobs:
         working-directory: care-platform
         run: npx nx run-many -t e2e -p ${{ needs.changes.outputs.suites }} --parallel=1
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-reports
@@ -136,7 +136,7 @@ jobs:
             care-platform/dist/cypress/
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: api-logs

@@ -78,7 +78,7 @@ jobs:
       - name: Execute the conformance kits
         run: python3 infra/inferno/run.py --output "$RUNNER_TEMP/inferno-reports"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: inferno-reports
@@ -89,7 +89,7 @@ jobs:
         if: failure()
         run: docker compose -f infra/docker-compose.yml logs --no-color hapi-fhir hapi-fhir-payer > "$RUNNER_TEMP/hapi.log"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: server-logs
