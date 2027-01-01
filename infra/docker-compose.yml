@@ -173,7 +173,7 @@ services:
         condition: service_completed_successfully
 
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v3.17.0
     container_name: clinic-prometheus
     ports:
       - "9091:9090"
