@@ -65,7 +65,6 @@
     "axios": "^1.23.0",
     "follow-redirects": "^1.16.3",
     "smol-toml": "^1.9.1",
-    "tar": "^8.2.4",
     "websocket-driver": "^0.8.3",
     "glob": "^15.0.21",
     "@angular/build": {
