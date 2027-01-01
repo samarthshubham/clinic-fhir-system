@@ -1,7 +1,7 @@
 services:
 
   postgres:
-    image: postgres:15
+    image: postgres:19
     container_name: clinic-postgres
     environment:
       POSTGRES_DB: hapi
@@ -52,7 +52,7 @@ services:
         condition: service_healthy
 
   postgres-init:
-    image: postgres:15
+    image: postgres:19
     container_name: clinic-postgres-init
     environment:
       PGHOST: postgres
