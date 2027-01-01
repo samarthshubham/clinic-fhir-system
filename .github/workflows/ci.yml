@@ -18,7 +18,7 @@ jobs:
       frontend: ${{ steps.areas.outputs.frontend }}
       igvalidate: ${{ steps.areas.outputs.igvalidate }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -39,7 +39,7 @@ jobs:
       run:
         working-directory: clinic-api
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:
@@ -84,7 +84,7 @@ jobs:
       run:
         working-directory: payer-api
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:
@@ -127,7 +127,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:
@@ -160,7 +160,7 @@ jobs:
       run:
         working-directory: care-platform
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -248,7 +248,7 @@ jobs:
           echo "::error::changes=${{ needs.changes.result }} backend=${{ needs.backend.result }} payer-api=${{ needs.payer-api.result }} frontend=${{ needs.frontend.result }}"
           exit 1
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
