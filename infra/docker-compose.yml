@@ -188,7 +188,7 @@ services:
       retries: 5
 
   grafana:
-    image: grafana/grafana:11.2.2
+    image: grafana/grafana:13.4.1
     container_name: clinic-grafana
     ports:
       - "3000:3000"
