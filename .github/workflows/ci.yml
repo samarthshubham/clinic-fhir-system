@@ -135,7 +135,7 @@ jobs:
           java-version: '25'
 
       - name: Cache the HL7 validator and FHIR packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cache/hl7-validator
