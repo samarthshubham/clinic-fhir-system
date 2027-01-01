@@ -19,7 +19,7 @@
 	<properties>
 		<java.version>25</java.version>
 		<hapi.fhir.version>7.4.0</hapi.fhir.version>
-		<cqf.fhir.version>3.11.0</cqf.fhir.version>
+		<cqf.fhir.version>3.28.1</cqf.fhir.version>
 		<argLine></argLine>
 	</properties>
 
@@ -85,7 +85,7 @@
 		<dependency>
 			<groupId>org.fhir</groupId>
 			<artifactId>ucum</artifactId>
-			<version>1.0.8</version>
+			<version>1.0.12</version>
 		</dependency>
 
 		<!-- Dev: auto-restart on classpath changes (excluded from production jar) -->
