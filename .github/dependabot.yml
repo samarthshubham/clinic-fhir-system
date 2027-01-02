@@ -63,6 +63,8 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "ruby"
+        versions: [">= 3.4"]
     groups:
       hapi:
         patterns: ["hapiproject/*"]
