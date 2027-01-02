@@ -19,7 +19,7 @@
 	<properties>
 		<java.version>25</java.version>
 		<hapi.fhir.version>7.6.1</hapi.fhir.version>
-		<cqf.fhir.version>3.28.1</cqf.fhir.version>
+		<cqf.fhir.version>3.11.0</cqf.fhir.version>
 		<argLine></argLine>
 	</properties>
 
