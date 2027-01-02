@@ -36,6 +36,7 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "org.opencds.cqf.fhir:*"
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
