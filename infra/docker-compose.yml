@@ -18,7 +18,7 @@ services:
       retries: 5
 
   hapi-fhir:
-    image: hapiproject/hapi:v7.4.0
+    image: hapiproject/hapi:v7.6.0
     container_name: clinic-hapi-fhir
     ports:
       - "8080:8080"
@@ -173,7 +173,7 @@ services:
         condition: service_completed_successfully
 
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v2.55.1
     container_name: clinic-prometheus
     ports:
       - "9091:9090"
@@ -188,7 +188,7 @@ services:
       retries: 5
 
   grafana:
-    image: grafana/grafana:11.2.2
+    image: grafana/grafana:11.6.16
     container_name: clinic-grafana
     ports:
       - "3000:3000"
