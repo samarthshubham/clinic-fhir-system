@@ -81,7 +81,7 @@ services:
     volumes:
       - fhir-package-cache:/home/ktor/.fhir
   fhirpath:
-    image: infernocommunity/fhirpath-service@sha256:8bfdd53894e6708ad4e663175c0805281c968777ac732a9688780c275df71636
+    image: infernocommunity/fhirpath-service@sha256:35701ea2988f7aa63dbbf2b9ce0a0ec4a775ebd47ea1aa1ee5215ac6dde36605
 
 volumes:
   inferno-data:
